@@ -3,32 +3,46 @@
  */
 (function (global) {
   const SLIDE_WIDTH_RATIO = 0.88;
-  const SLIDE_MS = 280;
-  const SLIDE_EXIT_MS = 160;
+  const SLIDE_MS = 420;
+  const SLIDE_EXIT_MS = 120;
   const SLIDE_DRAG_MS = 220;
-  const SLIDE_SNAP_MS = 220;
+  const SLIDE_SNAP_MS = 360;
   const SLIDE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
   /* How far (fraction of pane width) or how fast (px/ms flick) before a release commits. */
-  const COMMIT_RATIO = 0.42;
-  const FLICK_VELOCITY = 0.32;
-  const FLICK_MIN_PROGRESS = 0.18;
+  const COMMIT_RATIO = 0.38;
+  const FLICK_VELOCITY = 0.55;
+  const FLICK_MIN_PROGRESS = 0.3;
   const EDGE_GIVE_RATIO = 0.1;
   const EDGE_BOUNDARY_GIVE_RATIO = 0.16;
   const EDGE_BOUNDARY_STIFFNESS = 2.85;
-  /* Direct finger tracking — side effects (theme/DOM) never run on this path during drag. */
+  /* Wheel deltas are larger than the finger. This keeps one profile within a normal swipe. */
+  /* Finger travel is heavier than the track, so a swipe has weight instead of riding 1:1. */
   const DRAG_TRACK_RATIO = 1;
-  const WHEEL_ENGAGE_PX = 8;
+  /* How much of the remaining distance the track catches each frame. */
+  const SWIPE_FOLLOW = 1;
+  /* Past the next profile the track only gives a little, then stops. */
+  const SWIPE_RUBBER = 0;
+  const WHEEL_ENGAGE_PX = 4;
+  /* A clear horizontal tick starts the slide. It does not have to travel across the sidebar. */
+  const SWIPE_COMMIT_PX = 4;
+  /* How far the swipe has to travel before it counts. Light and hard swipes use the same distance. */
+  const SWIPE_MIN_PX = 8;
+  const SLIDE_LINEAR_MS = 64;
+  /* One trackpad notch or swipe — one pane width, same timing every time. */
+  const WHEEL_PROFILE_SLIDE_MS = 150;
+  /* Mouse thumb wheel (e.g. MX Master) — short cap after unlock. */
+  const WHEEL_STEP_GATE_MS = 50;
+  /* Trackpad: sum horizontal ticks, then one switch — like one mouse notch. */
+  const WHEEL_TRACKPAD_COMMIT_PX = 22;
+  /* Fixed from commit (not extended by ticks) — covers slide + gate so inertia cannot skip a profile. */
+  const WHEEL_TRACKPAD_STEP_COOLDOWN_MS = WHEEL_PROFILE_SLIDE_MS + WHEEL_STEP_GATE_MS;
   /*
    * Debounced end-of-gesture — any wheel tick while engaged resets this. macOS trackpads emit
    * ~one event per 16ms frame, so anything near that ends the gesture while fingers still move.
    */
-  const WHEEL_GESTURE_END_MS = 80;
-  const WHEEL_GESTURE_END_FAST_MS = 60;
-  /* Consecutive smoothly-decaying deltas = OS inertia after the fingers lifted. */
-  const WHEEL_MOMENTUM_DECAY_RUN = 6;
-  const WHEEL_MOMENTUM_DECAY_MIN_RATIO = 0.78;
-  /* Inertia tail after release must not start (or abort) another switch. */
-  const WHEEL_MOMENTUM_QUIET_MS = 140;
+  const WHEEL_GESTURE_END_MS = 56;
+  /* Consecutive small decaying deltas = OS inertia after the fingers lifted. */
+  const WHEEL_MOMENTUM_QUIET_MS = 14;
   /* Strong finger ticks reset the release timer; weaker decaying ticks are inertia. */
   const WHEEL_ACTIVE_DELTA_PX = 1.6;
   /* A fresh gesture must begin with real finger pressure, not a sub-pixel inertia tick. */
@@ -39,15 +53,15 @@
   const PREVIEW_MAX_PINNED_ROWS = 40;
   const PREVIEW_MAX_UNPINNED_ROWS = 24;
   /* One neighbor pane, built from prefetch cache when possible. */
-  const PREVIEW_EAGER_PANES = 1;
+  const PREVIEW_EAGER_PANES = 2;
   /* Release settle runs on the compositor (WAAPI) so main-thread profile work can't stutter it. */
-  const RELEASE_COMMIT_MS = 300;
-  const RELEASE_SNAP_BACK_MS = 240;
-  const RELEASE_MIN_MS = 150;
-  const RELEASE_EASE = 'cubic-bezier(0.22, 0.85, 0.32, 1)';
+  const RELEASE_COMMIT_MS = 52;
+  const RELEASE_SNAP_BACK_MS = 70;
+  const RELEASE_MIN_MS = 40;
+  const RELEASE_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
   /* Initial slope of RELEASE_EASE — lets the settle start at the finger's release speed. */
-  const RELEASE_EASE_SLOPE = 0.85 / 0.22;
-  const THEME_MIX_STEP = 0.08;
+  const RELEASE_EASE_SLOPE = 1 / 0.16;
+  const THEME_MIX_STEP = 0;
 
   function easeOutCubic(t) {
     const x = Math.max(0, Math.min(1, t));
@@ -76,8 +90,16 @@
 
   const profileSwipeMethods = {
     _isProfileSwipeGestureBlocked() {
+      const mainArea = document.getElementById('main-area');
+      const tabBarHorizontal =
+        mainArea?.classList.contains('tab-bar-top') ||
+        mainArea?.classList.contains('tab-bar-bottom') ||
+        this.settings?.tabBarLayout === 'top' ||
+        this.settings?.tabBarLayout === 'bottom' ||
+        this.isTabBarHorizontal?.() === true;
       return !!(
         this.settings?.profileSwipeEnabled === false ||
+        tabBarHorizontal ||
         this._sidebarReorderDragActive ||
         this._favoriteDrag ||
         document.querySelector('.smooth-dragging, .favorite-dragging')
@@ -290,6 +312,7 @@
     },
 
     ensureProfileSwipeChrome() {
+      if (this.isTabBarTop?.()) return;
       this._pinSidebarTopbarOutsideStage();
       if (this.isIncognitoWindow) return;
       if (!this._isProfileSwipeChromeHealthy()) {
@@ -304,6 +327,9 @@
       if (!this._profilePrefetchPending) this._profilePrefetchPending = new Set();
       if (this._profileSwipeLock == null) this._profileSwipeLock = false;
       if (this._profileSwipeFinalizing == null) this._profileSwipeFinalizing = false;
+      if (this._profileWheelStepGateUntil == null) this._profileWheelStepGateUntil = 0;
+      if (this._trackpadWheelAccumX == null) this._trackpadWheelAccumX = 0;
+      if (this._trackpadWheelCooldownUntil == null) this._trackpadWheelCooldownUntil = 0;
       if (this._profileSwitchEpoch == null) this._profileSwitchEpoch = 0;
       if (this._trackOffsetPx == null) this._trackOffsetPx = 0;
       if (this._activeSpringPromise == null) this._activeSpringPromise = null;
@@ -349,7 +375,11 @@
       if (!container) return;
       const nodes = [];
       for (const child of container.children) {
-        if (!child.classList?.contains('tab') && !child.classList?.contains('tab-group')) continue;
+        if (
+            !child.classList?.contains('tab') &&
+            !child.classList?.contains('tab-group') &&
+            !child.classList?.contains('axis-tidy-section')
+        ) continue;
         // Hidden favorite hosts are recreated per profile - do not carry across pools.
         if (child.classList?.contains('tab-favorite-host')) {
           try {
@@ -466,8 +496,8 @@
         .forEach(clearPane);
     },
 
-    _runSwipeDragSideEffects(_px) {
-      /* Theme / preview side effects only — no card tilt or rotation. */
+    _runSwipeDragSideEffects(px) {
+      this._syncProfileSwipeShellThemeForOffset(px);
     },
 
     _syncThemeForSwipeProgress(progress, targetId) {
@@ -646,9 +676,26 @@
       const finishWheel = this._profileWheelFinishHandler;
       if (typeof finishWheel !== 'function') return;
       if (state.endTimer) clearTimeout(state.endTimer);
-      const vel = state.vel || 0;
-      const ms = vel >= FLICK_VELOCITY ? WHEEL_GESTURE_END_FAST_MS : WHEEL_GESTURE_END_MS;
-      state.endTimer = setTimeout(finishWheel, ms);
+      state.endTimer = setTimeout(finishWheel, WHEEL_GESTURE_END_MS);
+    },
+
+    /** The track eases toward the finger instead of jumping with each wheel tick. */
+    _kickSwipeFollow() {
+      if (this._swipeFollowRaf) return;
+      const step = () => {
+        this._swipeFollowRaf = null;
+        const target = this._swipeFollowTarget;
+        if (target == null || this._profileWheelState?.settling) return;
+        const cur = this._trackOffsetPx || 0;
+        const next = cur + (target - cur) * SWIPE_FOLLOW;
+        if (Math.abs(target - next) < 0.5) {
+          this._setTrackTransform(target, { immediate: true, sideEffects: false });
+          return;
+        }
+        this._setTrackTransform(next, { immediate: true, sideEffects: false });
+        this._swipeFollowRaf = requestAnimationFrame(step);
+      };
+      this._swipeFollowRaf = requestAnimationFrame(step);
     },
 
     /** Batch wheel deltas to one transform paint per frame. */
@@ -676,11 +723,10 @@
       }
     },
 
-    /** Cap travel at the end of the profile list, not at the next profile. */
+    /** One profile, plus a short rubber past it. The next profile is never in the track. */
     _clampWheelAccum(accumX, direction) {
       const W = this._stageWidthPx() || 320;
-      const profileCount = Math.max(1, this._swipeTargetIds?.length || 1);
-      const maxNatural = (W * profileCount) / Math.max(0.01, DRAG_TRACK_RATIO);
+      const maxNatural = W / Math.max(0.01, DRAG_TRACK_RATIO) + W * SWIPE_RUBBER;
       const natural = this._wheelNaturalPx(accumX, direction);
       const clamped = Math.max(0, Math.min(maxNatural, natural));
       return direction > 0 ? clamped : -clamped;
@@ -699,7 +745,15 @@
       if (runtime?.settings) return runtime.settings;
       const boot = this._profileBootstrapCache?.get(pid);
       if (boot?.settings) return boot.settings;
-      if (pid === sanitizeProfileId(this.profileId) && this.settings) return this.settings;
+      if (pid === sanitizeProfileId(this.profileId)) {
+        if (
+          (this._profileSwipeThemeActive || this._profileSwipeLock || this._profileSwipeFinalizing) &&
+          runtime?.settings
+        ) {
+          return runtime.settings;
+        }
+        if (this.settings) return this.settings;
+      }
       return null;
     },
 
@@ -746,12 +800,21 @@
 
     _themePackForProfile(profileId) {
       const pid = sanitizeProfileId(profileId);
-      if (this._profileSwipeThemePackCache?.has(pid)) {
-        return this._profileSwipeThemePackCache.get(pid);
-      }
       const settings = this._settingsForProfile(profileId);
-      const pack = settings ? this.resolveProfileSwipeThemePack?.(settings) : null;
-      if (pack) this._profileSwipeThemePackCache.set(pid, pack);
+      const sig = settings
+        ? `${settings.themeColor || ''}|${settings.gradientColor || ''}|${settings.gradientEnabled ? 1 : 0}|${settings.gradientDirection || ''}|${settings.uiTheme || ''}`
+        : '';
+      const cached = this._profileSwipeThemePackCache?.get(pid);
+      if (cached && sig && cached.sourceSig === sig) return cached;
+      if (!settings) {
+        this._profileSwipeThemePackCache?.delete(pid);
+        return null;
+      }
+      const pack = this.resolveProfileSwipeThemePack?.(settings) || null;
+      if (pack) {
+        pack.sourceSig = sig;
+        this._profileSwipeThemePackCache.set(pid, pack);
+      }
       return pack;
     },
 
@@ -797,6 +860,10 @@
         return;
       }
       this._unpinWebPanelRingForProfileSwipe?.();
+      if (this._profileSwipeSettingsSnapshot) {
+        this.settings = this._cloneSettingsForProfileRuntime?.(this._profileSwipeSettingsSnapshot) || this._profileSwipeSettingsSnapshot;
+        this._profileSwipeSettingsSnapshot = null;
+      }
       /* Cancelled swipe - restore outgoing theme without a second paint if chrome already matches. */
       if (this.settings?.themeColor || this.settings?.gradientColor) {
         this.applyCustomThemeFromSettings?.();
@@ -812,48 +879,14 @@
         this._clearProfileSwipeShellThemeState();
         return;
       }
-      const retarget = !!this._profileSwipeThemeActive && opts.retarget;
+      if (!this._profileSwipeSettingsSnapshot && this._cloneSettingsForProfileRuntime) {
+        this._profileSwipeSettingsSnapshot = this._cloneSettingsForProfileRuntime(this.settings);
+      }
       this._profileSwipeThemeActive = true;
       this._swipeShellTargetId = pid;
-      this._swipeShellThemeProgressPeak = 0;
-      this._swipeShellFromPack = this._themePackForProfile(fromId);
-      this._swipeShellToPack = this._themePackForProfile(pid);
-      this._swipeShellLastProgress = -1;
-      this._swipeShellToPackNeedsRefresh = false;
-      this._pinWebPanelRingForProfileSwipe?.();
-      this.armProfileSwipeThemeCrossfade?.(this._swipeShellFromPack, this._swipeShellToPack, {
-        continueMix: retarget ? 0 : undefined
-      });
-      document.body?.classList.add('theme-switching');
     },
 
-    _syncProfileSwipeShellThemeForOffset(offsetPx) {
-      const direction = this._coupledDirection;
-      const targets = this._swipeTargetIds || [];
-      if (!targets.length || !direction || !this._profileSwipeThemeActive) return;
-
-      const travel = this._profileSwipeProgressFromOffset(offsetPx, direction);
-      if (travel <= 0) return;
-      const segment = Math.min(targets.length - 1, Math.max(0, Math.ceil(travel) - 1));
-      const targetId = targets[segment];
-      const fromId = segment === 0 ? this.profileId : targets[segment - 1];
-      const progress = Math.max(0, Math.min(1, travel - segment));
-
-      if (this._swipeShellSegment !== segment || this._swipeShellTargetId !== targetId) {
-        this._swipeShellSegment = segment;
-        this._armProfileSwipeShellTheme(targetId, fromId, { retarget: true });
-      }
-      if (!this._swipeShellFromPack || !this._swipeShellToPack) return;
-
-      /* Soften the mid-pane dissolve so colors feel continuous, not mechanical. */
-      const mix = smoothstep01(progress);
-      const last = this._swipeShellLastProgress;
-      if (last >= 0 && Math.abs(mix - last) < THEME_MIX_STEP && mix > 0.02 && mix < 0.98) {
-        return;
-      }
-      this.setProfileSwipeThemeMix?.(mix, this._swipeShellFromPack, this._swipeShellToPack);
-      this._swipeShellLastProgress = mix;
-    },
+    _syncProfileSwipeShellThemeForOffset() {},
 
     _resolveShellSnapshotForProfileState(cached) {
       const pid = sanitizeProfileId(cached?.profileId || this.profileId);
@@ -894,29 +927,46 @@
       const base = mode === 'snap' ? RELEASE_SNAP_BACK_MS : RELEASE_COMMIT_MS;
       let duration = base * (0.55 + 0.45 * Math.min(1, distance / W));
       const speed = Math.abs(Number(velocity) || 0);
-      if (speed > 0.05) {
-        duration = Math.min(duration, (RELEASE_EASE_SLOPE * distance) / speed);
+      if (speed > 0.2) {
+        duration = Math.min(duration, Math.max(RELEASE_MIN_MS, distance / Math.max(speed, 0.2)));
       }
-      duration = Math.round(Math.max(RELEASE_MIN_MS, duration));
+      duration = Math.round(Math.max(RELEASE_MIN_MS, Math.min(duration, base)));
 
       const from = `translate3d(${fromPx.toFixed(2)}px, 0, 0)`;
       const to = `translate3d(${toPx.toFixed(2)}px, 0, 0)`;
       track.classList.add('axis-track-animating');
       track.style.transition = 'none';
-      track.style.transform = to;
-      this._trackOffsetPx = toPx;
+      track.style.transform = from;
+      this._trackOffsetPx = fromPx;
 
-      const anim = track.animate([{ transform: from }, { transform: to }], {
-        duration,
-        easing: RELEASE_EASE
+      const linearSlide = mode === 'fade' || mode === 'linear';
+      const wheelStep = mode === 'wheel';
+      if (wheelStep) duration = WHEEL_PROFILE_SLIDE_MS;
+      const keyframes = [{ transform: from }, { transform: to }];
+      const anim = track.animate(keyframes, {
+        duration: linearSlide ? SLIDE_LINEAR_MS : duration,
+        easing: wheelStep ? SLIDE_EASE : linearSlide ? 'linear' : RELEASE_EASE
       });
       this._trackWaapi = anim;
+      let themeRaf = 0;
+      const followTheme = () => {
+        if (this._trackWaapi !== anim) return;
+        const timing = anim.effect && anim.effect.getComputedTiming ? anim.effect.getComputedTiming() : null;
+        const p = timing && Number.isFinite(timing.progress) ? timing.progress : 0;
+        this._syncProfileSwipeShellThemeForOffset(fromPx + (toPx - fromPx) * p);
+        if (anim.playState !== 'finished') themeRaf = requestAnimationFrame(followTheme);
+      };
+      themeRaf = requestAnimationFrame(followTheme);
       return new Promise((resolve) => {
         const done = () => {
+          if (themeRaf) cancelAnimationFrame(themeRaf);
           if (this._trackWaapi === anim) {
             this._trackWaapi = null;
             track.classList.remove('axis-track-animating');
+            track.style.transform = to;
+            this._trackOffsetPx = toPx;
           }
+          this._syncProfileSwipeShellThemeForOffset(toPx);
           resolve();
         };
         anim.finished.then(done, done);
@@ -931,8 +981,25 @@
       return this._animateTrackSettle(toPx, { mode });
     },
 
-    _releaseProfileSwipeUi() {
+    _releaseProfileSwipeUi(opts = {}) {
       this._profileSwipeLock = false;
+      if (opts.wheelStepGate !== false) {
+        this._profileWheelStepGateUntil = performance.now() + WHEEL_STEP_GATE_MS;
+      }
+    },
+
+    _isProfileWheelStepGated() {
+      return performance.now() < (this._profileWheelStepGateUntil || 0);
+    },
+
+    /** MX Master side scroll / line-mode wheel — one fat tick = one profile (immediate). */
+    _isMouseWheelProfileStep(e, absX, absY) {
+      if (typeof e.deltaMode === 'number' && e.deltaMode === 1) return absX >= SWIPE_MIN_PX && absX > absY;
+      return absX >= 42 && absX > absY;
+    },
+
+    _trackpadWheelInCooldown() {
+      return performance.now() < (this._trackpadWheelCooldownUntil || 0);
     },
 
     _bumpProfileSwitchEpoch() {
@@ -1071,6 +1138,7 @@
     async _persistOutgoingAndSwitchMain(incomingId, outgoingId, captured) {
       await this._persistOutgoingProfile(outgoingId, captured);
       await window.electronAPI?.switchProfileInWindow?.(incomingId);
+      try { window.electronAPI?.refreshShellTint?.(); } catch (_) {}
     },
 
     _rubber(x, cap) {
@@ -1103,19 +1171,24 @@
       const natural = direction > 0 ? -rawPointerDx : rawPointerDx;
       const rest = hasNeighbor ? this._coupledRestOffset(direction) : 0;
       const atListEdge = this._isProfileListEdge(direction);
-      const maxPages = Math.max(1, this._swipeTargetIds?.length || 1);
-      const maxTravel = maxPages * W;
+      const maxTravel = W;
+      const rubberRoom = W * SWIPE_RUBBER;
       let prog;
 
       if (natural <= 0) {
-        prog = -this._rubber(-natural, W * EDGE_GIVE_RATIO);
+        prog = -this._rubber(-natural, rubberRoom);
       } else if (atListEdge) {
         prog = this._rubberEdge(natural, W);
       } else if (hasNeighbor) {
-        const mapped = natural * DRAG_TRACK_RATIO;
+        const span = Math.max(W, 1);
+        const t = Math.max(0, Math.min(1, natural / span));
+        /* Heavier at the start, still able to reach a commit on a full swipe. */
+        const curved = Math.pow(t, 1.7) * span;
+        const extra = Math.max(0, natural - span);
+        const mapped = (curved + extra) * DRAG_TRACK_RATIO;
         prog = Math.min(maxTravel, mapped);
         if (mapped > maxTravel) {
-          prog = maxTravel + this._rubberEdge(mapped - maxTravel, W);
+          prog = maxTravel + this._rubber(mapped - maxTravel, rubberRoom);
         }
       } else {
         prog = Math.min(W, natural * DRAG_TRACK_RATIO);
@@ -1261,7 +1334,7 @@
         sep.className = 'tabs-separator';
       }
       sep.classList.add('tabs-separator--preview');
-      sep.style.display = hasPinnedAbove ? 'block' : 'none';
+      sep.style.display = hasPinnedAbove ? 'flex' : 'none';
       sep.querySelector('.clear-unpinned-btn')?.remove();
       container.appendChild(sep);
       const liveNewTab = document.getElementById('sidebar-new-tab-btn');
@@ -1563,13 +1636,26 @@
       else preview.appendChild(section);
     },
 
+    _storePreviewSectionCache(profileId, section) {
+      const pid = sanitizeProfileId(profileId);
+      if (!pid || !section) return;
+      if (!this._profilePreviewSectionCache) this._profilePreviewSectionCache = new Map();
+      if (this._profilePreviewSectionCache.has(pid)) this._profilePreviewSectionCache.delete(pid);
+      this._profilePreviewSectionCache.set(pid, section.cloneNode(true));
+      while (this._profilePreviewSectionCache.size > 3) {
+        const oldest = this._profilePreviewSectionCache.keys().next().value;
+        if (oldest == null || oldest === pid) break;
+        this._profilePreviewSectionCache.delete(oldest);
+      }
+    },
+
     _warmNeighborPreviewSectionCache(profileId) {
       const pid = sanitizeProfileId(profileId);
       if (!pid) return;
       if (!this._profilePreviewSectionCache) this._profilePreviewSectionCache = new Map();
       if (this._profilePreviewSectionCache.has(pid)) return;
       const { section, ready } = this._buildPreviewSection(pid);
-      if (ready && section) this._profilePreviewSectionCache.set(pid, section.cloneNode(true));
+      if (ready && section) this._storePreviewSectionCache(pid, section);
     },
 
     _cloneCachedPreviewSection(profileId) {
@@ -1593,7 +1679,7 @@
       const { section, ready } = this._buildPreviewSection(pid);
       preview.replaceChildren(section);
       preview.dataset.needsHydration = ready ? '0' : '1';
-      if (ready) this._profilePreviewSectionCache?.set(pid, section.cloneNode(true));
+      if (ready) this._storePreviewSectionCache(pid, section);
       if (!ready) void this._hydratePreviewPane(pid);
     },
 
@@ -1603,7 +1689,7 @@
       /* Keep the current pane + one ahead filled so the next profile is ready before you land. */
       const needThrough = Math.min(
         previews.length - 1,
-        travel < 0.04 ? 0 : Math.max(0, Math.ceil(travel + 0.45))
+        travel < 0.02 ? 0 : Math.max(0, Math.ceil(travel + 0.12))
       );
       if (needThrough <= (this._lastPreviewFillThrough ?? -1)) return;
       this._lastPreviewFillThrough = needThrough;
@@ -1630,7 +1716,7 @@
       }
       if (!ids.length) return false;
 
-      const eager = singleStep ? ids.length : Math.min(ids.length, PREVIEW_EAGER_PANES);
+      const eager = Math.min(ids.length, singleStep ? ids.length : Math.max(PREVIEW_EAGER_PANES, 2));
       const previews = ids.map((pid, index) => {
         const preview = document.createElement('div');
         preview.className = 'sidebar-profile-pane sidebar-profile-pane--preview';
@@ -1649,7 +1735,7 @@
             const { section, ready } = this._buildPreviewSection(pid);
             preview.appendChild(section);
             preview.dataset.needsHydration = ready ? '0' : '1';
-            if (ready) this._profilePreviewSectionCache?.set(pid, section.cloneNode(true));
+            if (ready) this._storePreviewSectionCache(pid, section);
           }
         } else {
           /* Cheap empty shell - tab DOM fills in as travel approaches this pane. */
@@ -1672,6 +1758,9 @@
       this._coupledPaneCount = ids.length + 1;
       track.style.setProperty('--axis-swipe-pane-count', String(this._coupledPaneCount));
       this._coupledDirection = direction;
+      ids.forEach((pid) => {
+        void this._prefetchProfileBootstrap?.(pid);
+      });
       previews
         .filter((preview) => preview.dataset.needsHydration === '1')
         .forEach((preview) => void this._hydratePreviewPane(preview.dataset.previewFor));
@@ -1699,7 +1788,10 @@
     },
 
     /** Arm the coupled slide: stage ready, neighbor preview built, drag classes on. */
-    _beginCoupledTransition(direction, targetId, { singleStep = false, skipTheme = false } = {}) {
+    _beginCoupledTransition(direction, targetId, { singleStep = false, skipTheme = false, ownedCommit = false } = {}) {
+      try {
+        this._snapshotRunningProfile?.();
+      } catch (_) {}
       const pid = sanitizeProfileId(targetId);
       const track = this._track();
       const reuseCarousel =
@@ -1709,7 +1801,7 @@
         this._coupledDirection === direction &&
         this._profilePreviewEls?.[0]?.dataset?.previewFor === pid;
 
-      if (!reuseCarousel && this._profileSwipeFinalizing) {
+      if (!reuseCarousel && this._profileSwipeFinalizing && !ownedCommit) {
         this._abortInFlightProfileSwitch();
       }
       this._swipeResetGen = (this._swipeResetGen || 0) + 1;
@@ -1790,19 +1882,35 @@
      * synchronously so tabs never blank out.
      */
     _finalizeCoupledTransition(activated) {
-      if (this._swipeShellToPack) {
-        this.setProfileSwipeThemeMix?.(1, this._swipeShellFromPack, this._swipeShellToPack);
-        this._paintRealThemeFromSwipePack?.(this._swipeShellToPack);
-      }
-
       /*
-       * Keep the live pane hidden until the track is snapped and the preview is gone.
-       * Paint live chrome while the overlay still covers, then peel - avoids an opaque flash.
+       * The swipe mix is a translucent stand-in. Leaving it up paints the profile you
+       * left (red glass) over the one you landed on. Drop it, then paint that profile’s
+       * own theme, including the window tint.
        */
+      this._swipeShellFromPack = null;
+      this._swipeShellToPack = null;
+      this._profileSwipeThemeActive = false;
+      const app = document.getElementById('app');
+      const mainArea = document.getElementById('main-area');
+      for (const el of [app, mainArea]) {
+        if (!el?.style) continue;
+        el.style.removeProperty('background');
+        el.style.removeProperty('backdrop-filter');
+        el.style.removeProperty('-webkit-backdrop-filter');
+      }
+      try {
+        if (this.settings?.themeColor || this.settings?.gradientColor) {
+          this.applyCustomThemeFromSettings?.();
+        } else {
+          this.resetToBlackTheme?.();
+        }
+      } catch (_) {}
+
       this._resetProfileSwipeCompositorLayers();
       this.updatePinnedSeparatorVisibility?.();
       this._clearProfileSidebarTabDragVisuals();
-      this._applyProfileChromeImmediate?.(activated, { deferShellTheme: !!this._swipeShellToPack });
+      this._applyProfileChromeImmediate?.(activated, { deferShellTheme: false });
+      this._ensureSidebarOrderFromSaved?.();
       this._clearProfileSwipeShellThemeState(false);
       this._revealProfileSwitchSidebar();
     },
@@ -1893,7 +2001,7 @@
         node.classList?.remove('smooth-dragging', 'drag-sliding', 'dragging');
         node.style?.removeProperty('transform');
         node.style?.removeProperty('transition');
-        if (this._isSidebarNodeUnpinned(node)) {
+        if (node.classList?.contains('axis-tidy-section') || this._isSidebarNodeUnpinned(node)) {
           unpinnedNodes.push(node);
           continue;
         }
@@ -1943,7 +2051,11 @@
       }
 
       Array.from(container.children).forEach((child) => {
-        if (child.classList?.contains('tab') || child.classList?.contains('tab-group')) {
+        if (
+          child.classList?.contains('tab') ||
+          child.classList?.contains('tab-group') ||
+          child.classList?.contains('axis-tidy-section')
+        ) {
           child.remove();
         }
       });
@@ -2047,6 +2159,8 @@
       }
       this._setProfileFavoritesFromState(state);
       this.settings = this._cloneSettingsForProfileRuntime?.(state.settings) || {};
+      this._profileSwipeSettingsSnapshot = null;
+      try { this.applyCustomThemeFromSettings?.(); } catch (_) {}
       this._ntpWidgetStructureKeyCached = '';
       this._ntpWidgetLayout = null;
       if (Array.isArray(state.pinnedSidebarOrder) && state.pinnedSidebarOrder.length) {
@@ -2090,6 +2204,11 @@
         this.applyUiFont?.(s.uiFont);
       } catch (_) {}
       this.syncAiProviderFromSettings?.();
+      try {
+        this.applyUrlBarStyle?.();
+        this.applyTabBarLayout?.();
+        this.applyPageFill?.();
+      } catch (_) {}
 
       const restored = fast && this._restorePooledSidebar(pid);
       this._clearDetachedTabElementPool?.();
@@ -2136,6 +2255,15 @@
       this._refreshBuiltInTabFavicons?.();
     },
 
+    _releaseWebviewPaint(wv) {
+      if (!wv?.style) return;
+      try {
+        wv.style.removeProperty('visibility');
+        wv.style.removeProperty('opacity');
+        wv.style.removeProperty('pointer-events');
+      } catch (_) {}
+    },
+
     _hideWebviewsForProfile(profileId) {
       const pid = sanitizeProfileId(profileId);
       for (const tab of this.tabs?.values?.() || []) {
@@ -2157,18 +2285,35 @@
 
     _showWebviewsForProfile(profileId) {
       const pid = sanitizeProfileId(profileId);
-      for (const tab of this.tabs?.values?.() || []) {
-        const wv = tab?.webview;
-        if (!wv) continue;
+      const activeId = this._normalizeTabMapKey?.(this.currentTab);
+      const shouldWake = (wv) => {
+        const tid = this._normalizeTabMapKey?.(wv?.dataset?.tabId);
+        if (tid == null) return false;
+        if (activeId != null && tid === activeId) return true;
+        if (this._tabInActiveSplit?.(tid)) return true;
+        if (this._shouldKeepBackgroundMediaAlive?.(tid)) return true;
+        return false;
+      };
+      const touch = (wv) => {
+        if (!wv) return;
         try {
           wv.dataset.axisProfile = pid;
           wv.classList.remove('axis-profile-webview-suspended');
+          if (shouldWake(wv)) {
+            this._wakeGuestSurface?.(wv);
+            this._releaseWebviewPaint(wv);
+          } else {
+            this._parkGuestSurface?.(wv);
+          }
         } catch (_) {}
+      };
+      for (const tab of this.tabs?.values?.() || []) {
+        if (tab?.webview) touch(tab.webview);
       }
       const container = document.getElementById('webviews-container');
       container?.querySelectorAll('webview').forEach((wv) => {
         const wvPid = sanitizeProfileId(wv.dataset?.axisProfile || '');
-        if (wvPid === pid) wv.classList.remove('axis-profile-webview-suspended');
+        if (wvPid === pid) touch(wv);
         else wv.classList.add('axis-profile-webview-suspended');
       });
       const legacy = document.getElementById('webview');
@@ -2195,7 +2340,10 @@
 
     _cloneTabForRuntimeCache(tab) {
       if (!tab) return tab;
-      const out = { ...tab, webview: null };
+      const out = {
+        ...tab,
+        webview: tab.webview && tab.webview.isConnected !== false ? tab.webview : null
+      };
       if (out.siteThemeRgb) out.siteThemeRgb = { ...out.siteThemeRgb };
       if (out.urlBarChromeSnapshot) out.urlBarChromeSnapshot = { ...out.urlBarChromeSnapshot };
       if (out.url === this.NEWTAB_URL && !out.customIcon) {
@@ -2393,17 +2541,8 @@
             ? new Map(this.aiChatPanelOpenByTabId)
             : new Map(),
         aiChatMessagesByTabId:
-          this.aiChatMessagesByTabId instanceof Map
-            ? new Map(
-                Array.from(this.aiChatMessagesByTabId.entries()).map(([k, v]) => [
-                  k,
-                  Array.isArray(v) ? v.map((m) => ({ ...m })) : []
-                ])
-              )
-            : new Map(),
-        aiChatMessages: Array.isArray(this.aiChatMessages)
-          ? this.aiChatMessages.map((m) => ({ ...m }))
-          : [],
+          this.aiChatMessagesByTabId instanceof Map ? new Map(this.aiChatMessagesByTabId) : new Map(),
+        aiChatMessages: Array.isArray(this.aiChatMessages) ? this.aiChatMessages : [],
         favorites: Array.isArray(this.favorites) ? this.favorites.map((f) => ({ ...f })) : [],
         settings: this._cloneSettingsForProfileRuntime?.(this.settings) || {},
         pinnedSidebarOrder: pinnedSidebarOrder.map((item) => ({
@@ -2470,6 +2609,9 @@
           customIconType: tab.customIconType || null,
           customTitle: tab.customTitle || null
         };
+        if (tab.profileId && String(tab.profileId) !== String(this.profileId || 'personal')) {
+          payload.profileId = String(tab.profileId);
+        }
         if (tab.newTabPageState) payload.newTabPageState = tab.newTabPageState;
         if (tab.pinned && !tab.tabGroupId) {
           loosePinned.push(payload);
@@ -2538,6 +2680,9 @@
               title: tab.title || 'New Tab',
               favicon: tab.favicon || null
             };
+            if (tab.profileId && String(tab.profileId) !== String(this.profileId || 'personal')) {
+              saved.profileId = String(tab.profileId);
+            }
             if (tab.newTabPageState) saved.newTabPageState = tab.newTabPageState;
             return saved;
           })
@@ -2609,11 +2754,7 @@
         for (const tab of state.tabs.values()) {
           if (!tab?.webview) continue;
           try {
-            this.cleanupWebviewListeners?.(tab.webview);
-            try {
-              tab.webview.src = 'about:blank';
-            } catch (_) {}
-            tab.webview.remove();
+            this._destroyGuestWebview?.(tab.webview);
           } catch (_) {}
           tab.webview = null;
         }
@@ -2622,6 +2763,7 @@
       if (pool) pool.innerHTML = '';
       this._profileRuntime?.delete(id);
       this._profileBootstrapCache?.delete(id);
+      this._profilePreviewSectionCache?.delete(id);
     },
 
     _hideShellPanelsForProfileSwitch() {
@@ -2652,9 +2794,7 @@
           if (wvPid === pid) continue;
           try {
             wv.classList.add('axis-profile-webview-suspended', 'inactive');
-            wv.style.setProperty('visibility', 'hidden', 'important');
-            wv.style.setProperty('pointer-events', 'none', 'important');
-            wv.style.setProperty('opacity', '0', 'important');
+            this._parkGuestSurface?.(wv, { force: true });
           } catch (_) {}
         }
       }
@@ -2702,7 +2842,9 @@
         this._hideAllWebviewsForNewTabPage?.();
         this.updateEmptyState?.();
         this._ensureActiveWebviewInteractable?.();
+        this._applySplitLayout?.();
       }
+      try { this._nudgeWebviewGuestLayout?.(); } catch (_) {}
     },
 
     _activateProfileDom(state) {
@@ -2788,7 +2930,8 @@
         this._suppressTabGroupsAutosave = false;
       }
 
-      this._syncProfileSidebarDom({ setupDrag: false });
+      this._syncProfileSidebarDom({ setupDrag: false, preferDom: false });
+      this._ensureSidebarOrderFromSaved?.();
 
       if (!opts.deferHeavy) {
         this._commitProfileWebview(pid);
@@ -2844,6 +2987,7 @@
         } else {
           this.updateUrlBar?.(null, { keepInstantTheme: true });
         }
+        this._ensureSidebarOrderFromSaved?.();
       } catch (e) {
         console.error('profile chrome immediate apply failed', e);
       }
@@ -2851,9 +2995,12 @@
 
     async _applyProfileChromeAfterSwitch() {
       try {
+        this._ensureSidebarOrderFromSaved?.();
         await this.refreshShortcutCache?.();
         this.syncAdBlockerUrlBarState?.();
         this.applySidebarPosition?.();
+        this.applyUrlBarStyle?.();
+        this.applyTabBarLayout?.();
         try {
           this.applyUiLanguage?.(this.settings?.uiLanguage, { skipNtpWidgets: true });
         } catch (_) {}
@@ -2962,8 +3109,33 @@
       pane.style.removeProperty('transform');
     },
 
-    /** Slide the outgoing tab list off-screen - runs immediately, even on first switch (no runtime cache). */
-    async _runExitProfileSlide(direction) {
+    /** One fade, same speed every time. Not tied to how hard the swipe was. */
+    async _fadeProfilePane(fromOpacity, toOpacity) {
+      const pane = this._slidePane();
+      if (!pane) return;
+      this._cancelSidebarSlideAnimation();
+      pane.classList.remove('axis-sidebar-dragging');
+      pane.classList.add('axis-sidebar-animating');
+      pane.style.transition = 'none';
+      if (!pane.animate) {
+        pane.style.opacity = String(toOpacity);
+        pane.classList.remove('axis-sidebar-animating');
+        return;
+      }
+      const anim = pane.animate(
+        [{ opacity: fromOpacity }, { opacity: toOpacity }],
+        { duration: 140, easing: 'ease-in-out', fill: 'forwards' }
+      );
+      pane._axisSlideAnim = anim;
+      try {
+        await anim.finished;
+      } catch (_) {}
+      anim.cancel();
+      pane._axisSlideAnim = null;
+      pane.classList.remove('axis-sidebar-animating');
+      pane.style.opacity = String(toOpacity);
+    },
+    async _runExitProfileSlide(direction, opts = {}) {
       this._ensureSidebarProfileStage();
       const pane = this._slidePane();
       if (!pane?.animate) return;
@@ -2971,6 +3143,7 @@
       const dist = this._stageSlidePx();
       const sign = direction > 0 ? 1 : -1;
       const exitX = -sign * dist;
+      const duration = opts.duration || SLIDE_EXIT_MS;
 
       this._cancelSidebarSlideAnimation();
       pane.classList.remove('axis-sidebar-dragging');
@@ -2978,7 +3151,7 @@
 
       const anim = pane.animate(
         [{ transform: 'translate3d(0, 0, 0)' }, { transform: `translate3d(${exitX}px, 0, 0)` }],
-        { duration: SLIDE_EXIT_MS, easing: SLIDE_EASE, fill: 'forwards' }
+        { duration, easing: SLIDE_EASE, fill: 'forwards' }
       );
       pane._axisSlideAnim = anim;
       try {
@@ -3009,7 +3182,7 @@
       const enterX = sign * dist;
       const fromDrag = !!opts.fromDrag;
       const startX = fromDrag ? this._parsePaneTranslateX(pane) : enterX;
-      const duration = fromDrag ? SLIDE_DRAG_MS : SLIDE_MS;
+      const duration = opts.duration || (fromDrag ? SLIDE_DRAG_MS : SLIDE_MS);
 
       stage?.classList.remove('axis-sidebar-drag-active');
       pane.classList.remove('axis-sidebar-dragging');
@@ -3109,6 +3282,7 @@
       this._cancelProfilePointerSwipe = () => {};
 
       const extendMomentumLock = () => {
+        if (this._profileWheelMomentumLock) return;
         this._profileWheelMomentumLock = true;
         clearTimeout(this._profileWheelMomentumTimer);
         this._profileWheelMomentumTimer = setTimeout(() => {
@@ -3131,21 +3305,25 @@
         extendMomentumLock();
         this._flushCoalescedTrackTransform();
         this._flushTrackTransform();
-        const progress = this._profileSwipeProgressFromOffset(this._trackOffsetPx || 0, ws.direction);
+        const progress = this._profileSwipeProgressFromOffset(
+          ws.fingerOffset != null ? ws.fingerOffset : this._trackOffsetPx || 0,
+          ws.direction
+        );
         const releaseVel = ws.vel || 0;
-        const targets = this._swipeTargetIds || [ws.targetId];
-        const commit = this._shouldCommitProfileWheel(ws, progress);
-        if (commit) {
-          const targetId = targets[0] || ws.targetId;
-          const preview = this._profilePreviewEls?.[0];
+        const targets = this._swipeTargetIds || (ws.targetId ? [ws.targetId] : []);
+        /* One gesture, one profile. Progress past 1 is only the rubber and does not count. */
+        const flick = Math.abs(releaseVel) >= FLICK_VELOCITY && progress >= FLICK_MIN_PROGRESS;
+        const steps = progress >= COMMIT_RATIO || flick ? 1 : 0;
+        this._swipeFollowTarget = null;
+        if (this._swipeFollowRaf) {
+          cancelAnimationFrame(this._swipeFollowRaf);
+          this._swipeFollowRaf = null;
+        }
+        if (steps > 0) {
+          const targetId = targets[steps - 1] || ws.targetId;
+          const preview = this._profilePreviewEls?.[steps - 1] || this._profilePreviewEls?.[0];
           if (preview) this._fillPreviewPaneContent(preview);
-          /*
-           * Do not settle-hide the live (outgoing) pane here. That blanked the profile
-           * you were leaving whenever the preview had not fully covered the stage yet.
-           * Interactive commit mounts the target only after the spring finishes (live
-           * off-screen), then snaps the track back.
-           */
-          const fullOffset = this._coupledFullOffset(ws.direction, 1);
+          const fullOffset = this._coupledFullOffset(ws.direction, steps);
           const releaseSpringPromise = this._animateTrackSettle(fullOffset, {
             mode: 'commit',
             velocity: releaseVel
@@ -3179,122 +3357,57 @@
         }
         const absX = Math.abs(e.deltaX);
         const absY = Math.abs(e.deltaY);
-        /*
-         * Fast vertical trackpad flicks often carry a little deltaX. Require a clear
-         * horizontal bias before stealing the gesture from the tab list scroller.
-         */
-        const clearlyHorizontal = absX > absY * 1.2 && absX >= WHEEL_START_DELTA_PX;
-        const clearlyVertical = absY > absX * 1.12;
+        const dir = e.deltaX > 0 ? 1 : e.deltaX < 0 ? -1 : 0;
+        const ignore = shouldIgnoreSwipeTarget(e.target);
+        const horizontalIntent = absX > 0 && absX >= absY && !ignore;
+        const isMouseStep = horizontalIntent && this._isMouseWheelProfileStep(e, absX, absY);
+        const isTrackpadStep = horizontalIntent && !isMouseStep;
+        const gated = this._isProfileWheelStepGated();
+        const locked = this._profileSwipeLock || this._profileSwipeFinalizing;
 
-        let s = this._wheelSwipe;
-        if (!s && this._profileWheelMomentumLock && absX > absY && absX >= 0.12) {
-          extendMomentumLock();
+        if (horizontalIntent) {
           e.preventDefault();
+          if (gated || locked) return;
+        }
+
+        /* Mouse (MX Master side wheel): one notch → one profile, same as before. */
+        if (
+          isMouseStep &&
+          dir &&
+          absX >= SWIPE_MIN_PX &&
+          absX > absY &&
+          !(absY > absX && tabsCanScrollWithDeltaY(e.deltaY))
+        ) {
+          if (gated || locked) return;
+          const targetId = adjacentProfileId(dir);
+          if (!targetId) return;
+          void this.switchToProfileId(targetId, {
+            animate: true,
+            direction: dir,
+            wheelStep: true
+          });
           return;
         }
-        if (!s) {
-          if (!clearlyHorizontal) return;
-          if (shouldIgnoreSwipeTarget(e.target)) return;
-          /* Prefer scrolling tabs when the list can still move and this isn't a hard sideways swipe. */
-          if (absY > 0.45 && tabsCanScrollWithDeltaY(e.deltaY) && absX < absY * 2.5) {
-            return;
-          }
-          /* Ignore isolated tiny tail ticks; real finger input starts above this floor. */
-          if (absX < WHEEL_START_DELTA_PX) return;
-          /* Let a new swipe take over a snap-back spring immediately. */
-          if (this._isTrackAnimating() && !this._profileSwipeFinalizing) {
-            this._cancelTrackMotion();
-            this._flushTrackTransform();
-          }
-          if (this._profileSwipeFinalizing) {
-            this._abortInFlightProfileSwitch();
-          }
-          this._cancelSidebarSlideAnimation();
-          s = this._wheelSwipe = {
-            direction: 0,
-            targetId: null,
-            accumX: 0,
-            engaged: false,
-            vel: 0,
-            peakDelta: 0,
-            lastTs: performance.now(),
-            settling: false,
-            endTimer: null
-          };
-        }
-        if (s.settling) return;
 
-        /*
-         * Before a profile switch is engaged, never block vertical scrolling. Abort weak
-         * / mistaken horizontal sessions so fast tab-list flicks keep working.
-         */
-        if (!s.engaged) {
-          if (clearlyVertical || (absY >= absX && tabsCanScrollWithDeltaY(e.deltaY))) {
-            abortUnengagedWheelSwipe();
-            return;
-          }
-          if (!clearlyHorizontal && absX < WHEEL_ENGAGE_PX) {
-            abortUnengagedWheelSwipe();
-            return;
-          }
-        }
-
-        e.preventDefault();
-
-        const now = performance.now();
-        const dt = Math.max(1, now - s.lastTs);
-        const strong = absX >= WHEEL_ACTIVE_DELTA_PX;
-        s.peakDelta = Math.max(s.peakDelta || 0, absX);
-
-        if (absX >= 0.12) {
-          s.accumX += e.deltaX;
-          if (!s.direction && Math.abs(s.accumX) >= WHEEL_ENGAGE_PX) {
-            s.direction = s.accumX > 0 ? 1 : -1;
-          }
-          if (s.direction) {
-            s.accumX = this._clampWheelAccum(s.accumX, s.direction);
-          }
-
-          const natural = s.direction
-            ? this._wheelNaturalPx(s.accumX, s.direction)
-            : Math.abs(s.accumX);
-          if (!s.engaged && s.direction && natural > WHEEL_ENGAGE_PX) {
-            s.targetId = adjacentProfileId(s.direction);
-            s.engaged = true;
-            this._beginCoupledTransition(s.direction, s.targetId, {
-              singleStep: true,
-              skipTheme: true
-            });
-          }
-          if (s.engaged) {
-            const offset = this._coupledOffsetFor(-s.accumX, s.direction, !!s.targetId, s.targetId);
-            this._setTrackTransform(offset, { immediate: true, sideEffects: false });
-          }
-
-          if (s.direction && absX >= 0.35) {
-            const v = ((s.direction > 0 ? e.deltaX : -e.deltaX)) / dt;
-            this._pushSwipeVelocitySample(s, Math.max(0, v));
-          } else if (!strong && s.vel) {
-            s.vel *= 0.75;
-          }
-        }
-
-        s.lastTs = now;
-
-        if (s.engaged && absX >= 0.12) {
-          /* Fingers lifted: inertia deltas decay smoothly; human motion is noisier. */
-          const prev = s.lastAbsX || 0;
-          const ratio = prev > 0 ? absX / prev : 0;
-          s.decayRun =
-            ratio >= WHEEL_MOMENTUM_DECAY_MIN_RATIO && ratio < 1 ? (s.decayRun || 0) + 1 : 0;
-          s.lastAbsX = absX;
-          if (s.decayRun >= WHEEL_MOMENTUM_DECAY_RUN) {
-            finishWheel();
-            return;
-          }
-          this._armProfileWheelIdle(s);
-        } else if (!s.engaged && absX >= WHEEL_ACTIVE_DELTA_PX) {
-          this._armProfileWheelIdle(s);
+        /* Trackpad: many tiny ticks → one summed step → one profile (switch feel). */
+        if (
+          isTrackpadStep &&
+          !ignore &&
+          !(absY > absX && tabsCanScrollWithDeltaY(e.deltaY))
+        ) {
+          if (gated || locked || this._trackpadWheelInCooldown()) return;
+          this._trackpadWheelAccumX = (this._trackpadWheelAccumX || 0) + e.deltaX;
+          if (Math.abs(this._trackpadWheelAccumX) < WHEEL_TRACKPAD_COMMIT_PX) return;
+          const stepDir = this._trackpadWheelAccumX > 0 ? 1 : -1;
+          this._trackpadWheelAccumX = 0;
+          this._trackpadWheelCooldownUntil = performance.now() + WHEEL_TRACKPAD_STEP_COOLDOWN_MS;
+          const targetId = adjacentProfileId(stepDir);
+          if (!targetId) return;
+          void this.switchToProfileId(targetId, {
+            animate: true,
+            direction: stepDir,
+            wheelStep: true
+          });
         }
       };
 
@@ -3350,17 +3463,8 @@
             ? new Map(this.aiChatPanelOpenByTabId)
             : new Map(),
         aiChatMessagesByTabId:
-          this.aiChatMessagesByTabId instanceof Map
-            ? new Map(
-                Array.from(this.aiChatMessagesByTabId.entries()).map(([k, v]) => [
-                  k,
-                  Array.isArray(v) ? v.map((m) => ({ ...m })) : []
-                ])
-              )
-            : new Map(),
-        aiChatMessages: Array.isArray(this.aiChatMessages)
-          ? this.aiChatMessages.map((m) => ({ ...m }))
-          : [],
+          this.aiChatMessagesByTabId instanceof Map ? new Map(this.aiChatMessagesByTabId) : new Map(),
+        aiChatMessages: Array.isArray(this.aiChatMessages) ? this.aiChatMessages : [],
         favorites: Array.isArray(this.favorites) ? this.favorites.map((f) => ({ ...f })) : [],
         settings: this._cloneSettingsForProfileRuntime?.(this.settings) ||
           (this.settings ? { ...this.settings } : {}),
@@ -3416,6 +3520,9 @@
           savedLinkUrl: pinned ? data.url || null : undefined,
           webview: null,
           closed: pinned ? true : undefined,
+          ...(data.profileId && String(data.profileId) !== String(this.profileId || 'personal')
+            ? { profileId: String(data.profileId) }
+            : {}),
           ...(data.newTabPageState ? { newTabPageState: data.newTabPageState } : {}),
           ...(Array.isArray(data.newTabPageState?.askMessageHistory)
             ? {
@@ -3757,7 +3864,15 @@
       const cached = opts.cached ?? this._profileRuntime?.get(id);
       const releaseVelocity = opts.releaseVelocity || 0;
       const epoch = opts.epoch ?? this._bumpProfileSwitchEpoch();
+      this._profileSwipeFinalizing = true;
       let completed = false;
+      try {
+        const toPack = this._themePackForProfile(id);
+        if (toPack && this._swipeShellFromPack) {
+          this._swipeShellToPack = toPack;
+          this.setProfileSwipeThemeMix?.(1, this._swipeShellFromPack, toPack);
+        }
+      } catch (_) {}
 
       const slidePromise =
         opts.releaseSpringPromise || this._startProfileReleaseSpring(direction, releaseVelocity);
@@ -3767,17 +3882,23 @@
       /* Pop PiP out while the outgoing profile’s video guest is still alive. */
       this._armPictureInPictureForProfileSwitch();
 
-      /* Warm cache during the slide - mount only once the preview fully covers. */
+      /* Warm the next profile while the track is still moving, so the switch is not a pause at the end. */
       const runtimePrepPromise = this._prepareProfileRuntimeForSwitch(id);
+      const prepPromise = new Promise((resolve) => {
+        const start = () => {
+          try {
+            resolve(this._beginProfileSwitchPrep(outgoingId, { immediate: true }));
+          } catch (e) {
+            resolve({ error: e, captured: null });
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(start);
+        else setTimeout(start, 0);
+      });
 
       return (async () => {
         try {
-          await Promise.all([slidePromise, runtimePrepPromise]);
-          if (!this._isProfileSwitchEpochCurrent(epoch)) return;
-
-          /* Snapshot after the slide: the live pane is still the outgoing profile and the
-             synchronous capture no longer competes with the release animation. */
-          const prep = await this._beginProfileSwitchPrep(outgoingId, { immediate: true });
+          const [prep] = await Promise.all([prepPromise, slidePromise, runtimePrepPromise]);
           if (!this._isProfileSwitchEpochCurrent(epoch)) return;
           if (prep.error) throw prep.error;
 
@@ -3807,7 +3928,9 @@
           completed = true;
 
           try {
-            void window.electronAPI?.switchProfileInWindow?.(id);
+            void window.electronAPI?.switchProfileInWindow?.(id)?.then?.(() => {
+              try { window.electronAPI?.refreshShellTint?.(); } catch (_) {}
+            });
           } catch (_) {}
           void this._persistOutgoingProfile(outPid, prep.captured);
 
@@ -3869,7 +3992,7 @@
     _profileShortcutCooldownActive() {
       const now = Date.now();
       const last = this._lastProfileShortcutAt || 0;
-      if (now - last < 450) return true;
+      if (now - last < 90) return true;
       this._lastProfileShortcutAt = now;
       return false;
     },
@@ -3923,6 +4046,10 @@
        * both start a switch before either reaches async work (that skipped two profiles).
        */
       this._profileSwipeLock = true;
+      const switchEpoch = this._bumpProfileSwitchEpoch();
+      if (options.wheelStep) {
+        this._cancelSidebarSlideAnimation();
+      }
       if (this._pinnedTabsSaveTimer) {
         clearTimeout(this._pinnedTabsSaveTimer);
         this._pinnedTabsSaveTimer = null;
@@ -3944,34 +4071,62 @@
       }
 
       const wantAnimate = options.animate !== false && !prefersReducedMotion();
+      const wheelStep = !!options.wheelStep;
+      let wheelStepUiReleased = false;
 
       try {
         const W = this._stageWidthPx();
-        const fullOffset = this._coupledFullOffset(direction);
-        const prep = await this._beginProfileSwitchPrep(cur, { immediate: true });
+        let coupled = false;
+        if (
+          wantAnimate &&
+          W > 0 &&
+          this._beginCoupledTransition(direction, id, { singleStep: true, ownedCommit: true })
+        ) {
+          coupled = true;
+        }
+        const fullOffset = coupled ? this._coupledFullOffset(direction) : 0;
+        const slideMode = wheelStep ? 'wheel' : options.fadeSwitch ? 'fade' : 'commit';
+        const slidePromise = coupled
+          ? this._animateTrackSettle(fullOffset, { mode: slideMode, velocity: 0 })
+          : null;
+        const runtimePrepPromise = this._prepareProfileRuntimeForSwitch(id);
+        const prepPromise = this._beginProfileSwitchPrep(cur, { immediate: true });
+
+        const prep = await prepPromise;
+        if (!this._isProfileSwitchEpochCurrent(switchEpoch)) return;
         if (prep.error) throw prep.error;
 
-        let coupled = false;
-        const runtimePrepPromise = this._prepareProfileRuntimeForSwitch(id);
-        if (wantAnimate && W > 0 && this._beginCoupledTransition(direction, id, { singleStep: true })) {
-          coupled = true;
+        let loadPromise = null;
+        if (wheelStep && coupled) {
+          try {
+            this._splitTeardownLayout?.();
+          } catch (_) {}
+          loadPromise = this._loadTargetProfileState(id, this._profileRuntime?.get(id) || cached);
         }
 
         if (coupled) {
-          await Promise.all([
-            this._animateTrackSpring(fullOffset, 0, 'commit'),
-            runtimePrepPromise
-          ]);
+          const waits = [slidePromise, runtimePrepPromise];
+          if (loadPromise) waits.push(loadPromise);
+          await Promise.all(waits);
         } else {
           await runtimePrepPromise;
         }
+        if (!this._isProfileSwitchEpochCurrent(switchEpoch)) return;
 
         let activated;
         try {
-          activated = await this._loadTargetProfileState(
-            id,
-            this._profileRuntime?.get(id) || cached
-          );
+          if (!loadPromise) {
+            try {
+              this._splitTeardownLayout?.();
+            } catch (_) {}
+            activated = await this._loadTargetProfileState(
+              id,
+              this._profileRuntime?.get(id) || cached
+            );
+          } else {
+            activated = await loadPromise;
+          }
+          if (!this._isProfileSwitchEpochCurrent(switchEpoch)) return;
           if (!activated) {
             const prof = this.profiles?.find((p) => sanitizeProfileId(p.id) === id);
             if (prof?.icon) {
@@ -3983,14 +4138,24 @@
           if (coupled) {
             this._finalizeCoupledTransition(activated);
           } else if (wantAnimate) {
-            await this._runEnterProfileSlide(direction);
+            await this._runEnterProfileSlide(direction, { duration: SLIDE_MS });
             this._applyProfileChromeImmediate?.(activated);
             this._revealProfileSwitchSidebar();
           } else {
             this._applyProfileChromeImmediate?.(activated);
             this._revealProfileSwitchSidebar();
           }
+
+          /* Wheel: unlock as soon as the slide lands so the next swipe can start. */
+          if (wheelStep) {
+            this._profileSwipeFinalizing = false;
+            this._profileSwipeSettingsSnapshot = null;
+            this._releaseProfileSwipeUi();
+            wheelStepUiReleased = true;
+          }
         } catch (e) {
+          const faded = this._slidePane?.();
+          if (faded) faded.style.opacity = '1';
           document.getElementById('sidebar')?.classList.remove('axis-sidebar-profile-switching');
           throw e;
         }
@@ -3999,17 +4164,28 @@
         this._syncWebPanelVisualState?.();
         this._unpinWebPanelRingForProfileSwipe?.();
 
-        this._profileSwipeFinalizing = false;
-        this._releaseProfileSwipeUi();
+        if (!this._isProfileSwitchEpochCurrent(switchEpoch)) return;
+        if (!wheelStepUiReleased) {
+          this._profileSwipeFinalizing = false;
+          this._profileSwipeSettingsSnapshot = null;
+          this._releaseProfileSwipeUi();
+        }
         completed = true;
 
         try {
-          void window.electronAPI?.switchProfileInWindow?.(id);
+          void window.electronAPI?.switchProfileInWindow?.(id)?.then?.(() => {
+            try { window.electronAPI?.refreshShellTint?.(); } catch (_) {}
+            try { void window.electronAPI?.setSettingsEditingProfile?.(id); } catch (_) {}
+          });
+        } catch (_) {}
+        try {
+          void window.electronAPI?.setSettingsEditingProfile?.(id);
         } catch (_) {}
         void this._persistOutgoingProfile(cur, prep.captured);
 
         const afterUnlock = () => {
           if (typeof this.setupTabDragDrop === 'function') this.setupTabDragDrop();
+          try { this._applySplitLayout?.(); } catch (_) {}
           void this.reloadFavoritesForProfile?.(id);
           void this._applyProfileChromeAfterSwitch?.();
           if (!activated && !this.isIncognitoWindow && this.settings?.transparentSites) {
@@ -4024,25 +4200,45 @@
           setTimeout(afterUnlock, 0);
         }
       } catch (e) {
-        console.error('switchToProfileId failed', e);
-        this._profileSwipeFinalizing = false;
-        try {
-          this._endProfileNtpIsolation?.();
-        } catch (_) {}
-        document.getElementById('sidebar')?.classList.remove('axis-sidebar-profile-switching');
-        this._resetProfileSwipeCompositorLayers();
-        this.unwrapProfileSwipeChrome?.();
-        this.cacheDOMElements?.();
-        this._syncProfileSidebarDom({ setupDrag: true });
-        this._cancelSidebarSlideAnimation();
-      } finally {
-        if (!completed) {
+        if (this._isProfileSwitchEpochCurrent(switchEpoch)) {
+          console.error('switchToProfileId failed', e);
           this._profileSwipeFinalizing = false;
-          this._resetProfileSwipeCompositorLayers();
-          this._releaseProfileSwipeUi();
           try {
             this._endProfileNtpIsolation?.();
           } catch (_) {}
+          document.getElementById('sidebar')?.classList.remove('axis-sidebar-profile-switching');
+          this._resetProfileSwipeCompositorLayers();
+          this.unwrapProfileSwipeChrome?.();
+          this.cacheDOMElements?.();
+          this._syncProfileSidebarDom({ setupDrag: true });
+          this._cancelSidebarSlideAnimation();
+        }
+      } finally {
+        if (!completed) {
+          this._profileSwipeFinalizing = false;
+          if (options.wheelStep) {
+            this._profileWheelStepGateUntil = 0;
+            this._trackpadWheelAccumX = 0;
+            this._trackpadWheelCooldownUntil = 0;
+          }
+          if (this._isProfileSwitchEpochCurrent(switchEpoch)) {
+            this._resetProfileSwipeCompositorLayers();
+            this._releaseProfileSwipeUi();
+            try {
+              this._endProfileNtpIsolation?.();
+            } catch (_) {}
+          } else {
+            /* Bailed with a stale epoch — never leave the swipe lock or sidebar gesture classes stuck. */
+            this._resetProfileSwipeCompositorLayers();
+            this._releaseProfileSwipeUi();
+            document.getElementById('sidebar')?.classList.remove(
+              'is-profile-swiping',
+              'axis-sidebar-profile-switching'
+            );
+            try {
+              this._endProfileNtpIsolation?.();
+            } catch (_) {}
+          }
         }
       }
     },
