@@ -46,7 +46,7 @@ function isAxisShellDocumentUrl(url) {
     const u = new URL(url);
     if (u.protocol !== 'file:') return false;
     const base = path.basename(u.pathname).toLowerCase();
-    return base === 'index.html' || base === 'settings.html';
+    return base === 'index.html' || base === 'settings.html' || base === 'whats-new.html';
   } catch (_) {
     return false;
   }
@@ -54,7 +54,8 @@ function isAxisShellDocumentUrl(url) {
 
 function axisShellCspForUrl(url) {
   const base = path.basename(new URL(url).pathname).toLowerCase();
-  return base === 'settings.html' ? AXIS_SETTINGS_SHELL_CSP : AXIS_MAIN_SHELL_CSP;
+  if (base === 'settings.html' || base === 'whats-new.html') return AXIS_SETTINGS_SHELL_CSP;
+  return AXIS_MAIN_SHELL_CSP;
 }
 
 function installAxisShellCsp(targetSession) {
@@ -73,21 +74,11 @@ function installAxisShellCsp(targetSession) {
   });
 }
 
-/** Apply shell CSP to every session that can load `index.html` or `settings.html`. */
+/** Shell CSP for the window session. Guest partitions get it when they are created. */
 function installAxisShellCspOnAllSessions(sessionApi) {
-  const targets = [];
   try {
-    targets.push(sessionApi.defaultSession);
+    installAxisShellCsp(sessionApi.defaultSession);
   } catch (_) {}
-  try {
-    targets.push(sessionApi.fromPartition('persist:main'));
-  } catch (_) {}
-  try {
-    targets.push(sessionApi.fromPartition('incognito'));
-  } catch (_) {}
-  for (const s of targets) {
-    installAxisShellCsp(s);
-  }
 }
 
 module.exports = {
