@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   getSettings: () => ipcRenderer.invoke('get-settings'),
   getSidebarPosition: () => ipcRenderer.sendSync('axis-get-sidebar-position'),
+  getUiLanguageSync: () => ipcRenderer.sendSync('axis-get-ui-language'),
+  getTabBarLayout: () => ipcRenderer.sendSync('axis-get-tab-bar-layout'),
   getSettingsWindowBootstrap: () => ipcRenderer.sendSync('axis-settings-window-bootstrap'),
   getSettingsProfileBootstrap: () => ipcRenderer.sendSync('axis-settings-profile-bootstrap'),
   notifySettingsUiReady: () => ipcRenderer.send('axis-settings-ui-ready'),
@@ -18,6 +20,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('system-ui-theme-changed', handler);
   },
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
+  listSpeechVoices: () => ipcRenderer.invoke('axis-list-speech-voices'),
+  getMemoryStats: () => ipcRenderer.invoke('axis-memory-stats'),
   getSitePermissionOverrides: () => ipcRenderer.invoke('get-site-permission-overrides'),
   getProfileCookieSites: () => ipcRenderer.invoke('get-profile-cookie-sites'),
   getProfileCookiesForDomain: (domain) => ipcRenderer.invoke('get-profile-cookies-for-domain', domain),
@@ -33,12 +37,23 @@ contextBridge.exposeInMainWorld('electronAPI', {
   closeSettingsWindow: () => ipcRenderer.invoke('axis-close-settings-window'),
   openUrlInBrowser: (url) => ipcRenderer.invoke('open-url-in-browser', url),
   openExternalUrl: (url) => ipcRenderer.invoke('open-external-url', url),
+  getAboutInfo: () => ipcRenderer.invoke('axis-about-info'),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
+  getUpdateStatus: () => ipcRenderer.invoke('axis-update-get-status'),
+  restartToUpdate: () => ipcRenderer.invoke('axis-update-restart'),
+  setAutomaticUpdateChecks: (enabled) => ipcRenderer.invoke('axis-set-auto-updates', enabled !== false),
   fetchText: (url) => ipcRenderer.invoke('axis-fetch-text', url),
   searchWeatherCities: (query, limit) =>
     ipcRenderer.invoke('axis-search-weather-cities', query, limit),
   searchTickers: (query, limit) => ipcRenderer.invoke('axis-search-tickers', query, limit),
 
   getHistory: () => ipcRenderer.invoke('get-history'),
+  filterHistory: (query) => ipcRenderer.invoke('filter-history', query),
+  onAxisUpdateStatus: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('axis-update-status', handler);
+    return () => ipcRenderer.removeListener('axis-update-status', handler);
+  },
   getScreenTimeStats: () => ipcRenderer.invoke('get-screen-time-stats'),
   clearScreenTimeData: () => ipcRenderer.invoke('clear-screen-time-data'),
   clearHistory: () => ipcRenderer.invoke('clear-history'),
@@ -95,6 +110,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('axis-settings-store-updated', () => callback()),
   onSwitchSettingsTab: (callback) =>
     ipcRenderer.on('switch-settings-tab', (_event, tab) => callback(tab)),
+  reportSettingsSection: (section) => {
+    const id = String(section || '').replace(/^#/, '').trim();
+    if (!id || !/^[a-z0-9-]{1,40}$/.test(id)) return;
+    try {
+      ipcRenderer.sendToHost('axis-settings-section', id);
+    } catch (_) {}
+  },
   onSettingsEditingProfileChanged: (callback) => {
     const handler = (_event, data) => callback(data);
     ipcRenderer.on('settings-editing-profile-changed', handler);
