@@ -106,7 +106,7 @@
                     'ui-theme',
                     s.uiTheme === 'light' || s.uiTheme === 'system' ? s.uiTheme : 'dark'
                 );
-                setVal('sidebar-position', s.sidebarPosition === 'right' ? 'right' : 'left');
+                setVal('sidebar-position', s.sidebarPosition === 'right' || s.sidebarPosition === 'top' ? s.sidebarPosition : 'left');
                 setVal('search-engine', s.searchEngine || 'google');
                 setCheck('always-show-full-url', s.alwaysShowFullUrl);
                 setCheck('https-only-mode', s.httpsOnlyMode);
