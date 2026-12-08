@@ -204,7 +204,9 @@
     }
 
     function ensureBar() {
-      const ctx = storeContext();
+      /* Install lives in the browser chrome bar, the same purple card as before. */
+      removeBar();
+      return null;
       if (!ctx) {
         removeBar();
         return null;
@@ -365,9 +367,56 @@
       }
     }
 
+    function isStoreAddControl(el) {
+      if (!el || el.closest?.('#' + BAR_ID)) return false;
+      const text = String(el.innerText || el.getAttribute?.('aria-label') || '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!text || text.length > 48) return false;
+      return /add to chrome/i.test(text) || /add to firefox/i.test(text);
+    }
+
+    function paintAddLabel(el) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node = walker.nextNode();
+      while (node) {
+        if (/add to (chrome|firefox)/i.test(node.nodeValue || '')) {
+          node.nodeValue = (node.nodeValue || '').replace(/add to (chrome|firefox)/gi, 'Add to Axis');
+        }
+        node = walker.nextNode();
+      }
+      if (!/add to axis/i.test(el.innerText || '') && el.childElementCount === 0) {
+        el.textContent = 'Add to Axis';
+      }
+    }
+
+    function hijackStoreButtons() {
+      const ctx = storeContext();
+      if (!ctx) return;
+      document.querySelectorAll('button, a, [role="button"]').forEach((el) => {
+        if (!isStoreAddControl(el) && el.dataset.axisAddBound !== '1') return;
+        paintAddLabel(el);
+        if (el.dataset.axisAddBound === '1') return;
+        el.dataset.axisAddBound = '1';
+        el.addEventListener(
+          'click',
+          (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            try {
+              if (ctx.kind === 'amo') ipcRenderer.sendToHost('axis-amo-install-in-axis', ctx.payload);
+              else ipcRenderer.sendToHost('axis-cws-add-to-chrome', ctx.payload);
+            } catch (_) {}
+          },
+          true
+        );
+      });
+    }
+
     function kick() {
       try {
         ensureBar();
+        hijackStoreButtons();
       } catch (_) {
         /* ignore */
       }
@@ -426,7 +475,7 @@
     } else {
       kick();
     }
-    setInterval(kick, 1000);
+    setInterval(kick, 2000);
   } catch (_) {
     /* ignore */
   }
