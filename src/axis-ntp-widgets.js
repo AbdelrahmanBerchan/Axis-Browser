@@ -1,5 +1,5 @@
 /**
- * New Tab widgets - weather, clocks, air quality, markets, and calendar.
+ * New Tab widgets - weather, clocks, air quality, markets, calendar, and shopping.
  */
 (function (global) {
     const COLS = 4;
@@ -148,8 +148,94 @@
             minRowSpan: 1,
             maxColSpan: 4,
             maxRowSpan: 6
+        },
+        shopping: {
+            id: 'shopping',
+            label: 'Shopping Assistant',
+            labelKey: 'ntp.widget.shopping',
+            desc: 'Deals on a product you name',
+            descKey: 'ntp.widget.shoppingDesc',
+            icon: 'fa-bag-shopping',
+            colSpan: 2,
+            rowSpan: 2,
+            minColSpan: 1,
+            minRowSpan: 1,
+            maxColSpan: 4,
+            maxRowSpan: 6
         }
     };
+
+    const SHOP_FREQUENCIES = ['startup', '1d', '3d', '7d', '14d'];
+
+    function normalizeShopFrequency(raw) {
+        const s = String(raw || 'startup').trim();
+        return SHOP_FREQUENCIES.includes(s) ? s : 'startup';
+    }
+
+    function shopFrequencyLabel(raw) {
+        const id = normalizeShopFrequency(raw);
+        const labels = {
+            startup: ['ntp.widget.shopFreqStartup', 'On Axis startup'],
+            '1d': ['ntp.widget.shopFreqDay', 'Once a day, on startup'],
+            '3d': ['ntp.widget.shopFreq3Days', 'Once every 3 days, on startup'],
+            '7d': ['ntp.widget.shopFreqWeek', 'Once a week, on startup'],
+            '14d': ['ntp.widget.shopFreq2Weeks', 'Once every 2 weeks, on startup']
+        };
+        const pair = labels[id];
+        return wt(pair[0], pair[1]);
+    }
+
+    function normalizeShopKey(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const apiKey = String(raw.apiKey || '').trim();
+        if (!apiKey) return null;
+        const provider = String(raw.provider || '').trim().slice(0, 32);
+        if (!provider) return null;
+        if (apiKey.startsWith('axisenc:v1:')) {
+            return {
+                id: String(raw.id || 'shop-key').trim().slice(0, 80) || 'shop-key',
+                provider,
+                label: String(raw.label || '').trim().slice(0, 64),
+                apiKey,
+                model: String(raw.model || '').trim().slice(0, 120)
+            };
+        }
+        const entry = global.AxisAiProviders?.sanitizeEntry
+            ? global.AxisAiProviders.sanitizeEntry(raw)
+            : null;
+        return entry || null;
+    }
+
+    function normalizeShopStores(raw) {
+        const list = Array.isArray(raw) ? raw : String(raw || '').split(/[\n,;]+/);
+        const out = [];
+        const seen = new Set();
+        for (const item of list) {
+            const name = String(item || '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 40);
+            if (name.length < 2) continue;
+            const key = name.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(name);
+            if (out.length >= 8) break;
+        }
+        return out;
+    }
+
+    function shopAgo(ts) {
+        const n = Number(ts);
+        if (!Number.isFinite(n) || n <= 0) return '';
+        const mins = Math.round((Date.now() - n) / 60000);
+        if (mins < 1) return wt('common.justNow', 'Just now');
+        if (mins < 60) return wt('common.minutesAgo', '{n}m ago').replace('{n}', String(mins));
+        const hours = Math.round(mins / 60);
+        if (hours < 36) return wt('common.hoursAgo', '{n}h ago').replace('{n}', String(hours));
+        const days = Math.round(hours / 24);
+        return wt('common.daysAgo', '{n}d ago').replace('{n}', String(days));
+    }
 
     const WMO = {
         0: 'Clear',
@@ -357,6 +443,18 @@
                 config.weekStartsOn = Number(config.weekStartsOn) === 1 ? 1 : 0;
                 config.calendarSystem = normalizeCalendarSystem(config.calendarSystem);
                 config.viewMode = normalizeCalendarViewMode(config.viewMode);
+            } else if (type === 'shopping') {
+                config.product = String(config.product || '').slice(0, 160);
+                config.notes = String(config.notes || '').slice(0, 500);
+                config.place = String(config.place || '').slice(0, 80);
+                config.frequency = normalizeShopFrequency(config.frequency);
+                config.stores = normalizeShopStores(config.stores);
+                const shopKey = normalizeShopKey(config.aiKey);
+                if (shopKey) config.aiKey = shopKey;
+                else delete config.aiKey;
+                delete config.searchApiKey;
+                delete config.searchKeySet;
+                if (config.lastResult && typeof config.lastResult !== 'object') delete config.lastResult;
             }
             out.push({
                 id: String(item.id || uid()),
@@ -462,6 +560,9 @@
         }
         if (type === 'markets') {
             return renderMarkets(widget, { loading: true });
+        }
+        if (type === 'shopping') {
+            return renderShopping(widget, { loading: true });
         }
         const shape = widgetShape(widget);
         const d = shape.density;
@@ -1688,6 +1789,116 @@
         );
     }
 
+    function shopNoteText(note) {
+        const raw = String(note || '').trim();
+        if (raw === 'missing') return wt('ntp.widget.shopMiss', 'No listing found');
+        if (raw === 'no-price') return wt('ntp.widget.shopNoPrice', 'No price listed');
+        return raw;
+    }
+
+    function renderShopping(widget, data = {}) {
+        const shape = widgetShape(widget);
+        const d = shape.density;
+        const sizeCls = ` ntp-w-shop--${escapeHtml(d)}${shape.tall ? ' ntp-w-shop--tall' : ''}${shape.wide ? ' ntp-w-shop--wide' : ''}`;
+        const product = String(widget.config?.product || '').trim();
+        const place = String(data?.place || widget.config?.place || '').trim();
+        const showHead = shape.rows >= 2;
+        const showSummary = shape.rows >= 2 && shape.area >= 4;
+        const showNotes = shape.rows >= 2 && shape.area > 2;
+        const showPlace = shape.area > 1;
+        const showMeta = shape.rows >= 2;
+        const maxDeals =
+            shape.area <= 1 ? 1 : shape.rows === 1 ? Math.min(shape.cols, 4) : shape.area <= 4 ? 3 : shape.area <= 8 ? 5 : 8;
+        const head = showHead
+            ? `<div class="ntp-w-shop-head">${escapeHtml(wt('ntp.widget.shopping', 'Shopping Assistant'))}</div>`
+            : '';
+        const scanBtn = `<button type="button" class="ntp-w-shop-scan" data-ntp-shop-scan data-widget-id="${escapeHtml(widget.id)}">${escapeHtml(wt('ntp.widget.shopScan', 'Scan now'))}</button>`;
+        const shell = (inner, extraCls = '') =>
+            shellHtml(
+                widget,
+                `<div class="ntp-w-shop${sizeCls}${extraCls}">
+  ${head}
+  ${inner}
+</div>`
+            );
+        const productLine = product
+            ? `<div class="ntp-w-shop-product"><span class="ntp-w-shop-name">${escapeHtml(product)}</span>${showPlace && place ? `<span class="ntp-w-shop-place">${escapeHtml(place)}</span>` : ''}</div>`
+            : '';
+        const errorText = () => {
+            if (data.errorCode === 'empty' || data.error === 'empty') {
+                return wt('ntp.widget.shopNone', 'No listings found. Try a more specific product, or add a store.');
+            }
+            if (data.errorCode === 'offline' || data.error === 'offline' || data.error === 'Could not search right now.') {
+                return wt('ntp.widget.shopFail', 'Could not search right now.');
+            }
+            return String(data.error || wt('ntp.widget.shopFail', 'Could not search right now.'));
+        };
+
+        if (data?.loading) {
+            return shell(
+                `${productLine}<div class="ntp-w-shop-empty">${escapeHtml(wt('ntp.widget.shopSearching', 'Looking for deals…'))}</div>`,
+                ' ntp-w-shop--busy'
+            );
+        }
+        if (!product || data?.needsSetup) {
+            return shell(
+                `<div class="ntp-w-shop-empty">${escapeHtml(wt('ntp.widget.shopSetup', 'Set this up in Settings → New Tab'))}<br><span class="ntp-w-markets-hint">${escapeHtml(wt('ntp.widget.shopSetupHint', 'Name the exact product. Add stores if you only want those shops.'))}</span></div>`,
+                ' ntp-w-shop--setup'
+            );
+        }
+        if (data?.error || data?.errorCode) {
+            return shell(
+                `${productLine}
+  <div class="ntp-w-shop-empty">${escapeHtml(errorText())}</div>
+  <div class="ntp-w-shop-foot">${scanBtn}</div>`,
+                ' ntp-w-shop--error'
+            );
+        }
+
+        let deals = Array.isArray(data?.deals) ? data.deals.slice() : [];
+        if (shape.area <= 2) {
+            const priced = deals.filter((deal) => String(deal?.price || '').trim());
+            if (priced.length) deals = priced;
+        }
+        deals = deals.slice(0, maxDeals);
+        let summary = '';
+        if (showSummary && data?.lowest?.price && data?.lowest?.store) {
+            summary = wt('ntp.widget.shopLowest', 'Lowest listed price is {price} at {store}.')
+                .replace('{price}', String(data.lowest.price))
+                .replace('{store}', String(data.lowest.store));
+        }
+        const meta = showMeta ? shopAgo(data?.scannedAt) : '';
+        const rows = deals
+            .map((deal) => {
+                const url = /^https?:\/\//i.test(String(deal.url || '')) ? String(deal.url) : '';
+                const tag = url ? 'button' : 'div';
+                const attrs = url
+                    ? ` type="button" class="ntp-w-shop-deal" data-ntp-shop-open data-widget-id="${escapeHtml(widget.id)}" data-url="${escapeHtml(url)}"`
+                    : ' class="ntp-w-shop-deal"';
+                const note = showNotes ? shopNoteText(deal.note) : '';
+                const price = String(deal.price || '').trim();
+                const priceLabel = price || (shape.area > 1 ? wt('ntp.widget.shopNoPrice', 'No price listed') : '');
+                return `<${tag}${attrs}>
+  <span class="ntp-w-shop-store">${escapeHtml(deal.store || '')}</span>
+  <span class="ntp-w-shop-price">${escapeHtml(priceLabel)}</span>
+  ${note ? `<span class="ntp-w-shop-note">${escapeHtml(note)}</span>` : ''}
+</${tag}>`;
+            })
+            .join('');
+        const emptyDeals = rows
+            ? ''
+            : `<div class="ntp-w-shop-empty">${escapeHtml(wt('ntp.widget.shopEmpty', 'No deals yet. Scan to look some up.'))}</div>`;
+        return shell(
+            `${productLine}
+  ${summary ? `<div class="ntp-w-shop-summary">${escapeHtml(summary)}</div>` : ''}
+  <div class="ntp-w-shop-list">${rows}${emptyDeals}</div>
+  <div class="ntp-w-shop-foot">
+    <span class="ntp-w-shop-meta">${escapeHtml(meta)}</span>
+    ${scanBtn}
+  </div>`
+        );
+    }
+
     const CALENDAR_SYSTEMS = [
         { id: 'gregory', label: 'Gregorian' },
         { id: 'islamic-umalqura', label: 'Islamic' },
@@ -2038,6 +2249,12 @@
             config.weekStartsOn = Number(prefs.weekStartsOn) === 1 ? 1 : 0;
             config.calendarSystem = normalizeCalendarSystem(prefs.calendarSystem);
             config.viewMode = normalizeCalendarViewMode(prefs.viewMode);
+        } else if (type === 'shopping') {
+            config.product = '';
+            config.notes = '';
+            config.place = prefs.place != null ? String(prefs.place) : '';
+            config.frequency = normalizeShopFrequency(prefs.frequency);
+            config.stores = normalizeShopStores(prefs.stores);
         }
         return config;
     }
@@ -2108,13 +2325,14 @@
             t === 'clock' ||
             t === 'airquality' ||
             t === 'markets' ||
-            t === 'calendar'
+            t === 'calendar' ||
+            t === 'shopping'
         );
     }
 
     function isAsyncType(type) {
         const t = resolveType(type);
-        return t === 'weather' || t === 'airquality' || t === 'markets';
+        return t === 'weather' || t === 'airquality' || t === 'markets' || t === 'shopping';
     }
 
     function isLiveType(type) {
@@ -2171,6 +2389,7 @@
         renderWorldClock,
         renderAirQuality,
         renderMarkets,
+        renderShopping,
         renderCalendar,
         calendarSystems: CALENDAR_SYSTEMS,
         normalizeCalendarSystem,
@@ -2187,6 +2406,10 @@
         displayMarketSymbol,
         searchCities,
         searchTickers,
+        normalizeShopFrequency,
+        normalizeShopStores,
+        normalizeShopKey,
+        shopFrequencyLabel,
         normalizeProvider,
         formatCityLabel,
         geoLanguage,
