@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https: http: file: chrome-extension:; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https: http: file: chrome-extension:; connect-src 'self' ipc: http://ipc.localhost https://geocoding-api.open-meteo.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark" id="axis-settings-color-scheme">
     <title>Settings</title>
@@ -15,18 +15,18 @@
         }
         /* Match Chromium window backgroundColor; default dark until sync `uiTheme` runs (store default). */
         html {
-            background-color: #1e1e1e;
+            background-color: #101012;
             --axis-ui-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
         }
         html:not(.axis-dark) {
-            background-color: #f5f5f7;
+            background-color: #f4f4f6;
         }
-        html.axis-dark { background-color: #1e1e1e; }
+        html.axis-dark { background-color: #101012; }
         body {
             font-family: var(--axis-ui-font, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif);
             font-size: 13px;
             color: #f5f5f7;
-            background: #1e1e1e;
+            background: #101012;
             display: flex;
             flex-direction: column;
             align-items: stretch;
@@ -35,15 +35,16 @@
         }
         html:not(.axis-dark) body {
             color: #1d1d1f;
-            background: #f5f5f7;
+            background: #f4f4f6;
         }
-        html.axis-dark body { color: #f5f5f7; background: #1e1e1e; }
+        html.axis-dark body { color: #f5f5f7; background: #101012; }
         .settings-wrap {
             display: flex;
             flex: 1;
             min-height: 0;
             width: 100%;
             align-items: stretch;
+            position: relative;
         }
         html.macos .settings-wrap {
             flex-direction: column;
@@ -61,7 +62,7 @@
             box-sizing: border-box;
             padding: 0 12px 0 78px;
             -webkit-app-region: drag;
-            background: #f5f5f7;
+            background: #f4f4f6;
             border-bottom: 1px solid rgba(0, 0, 0, 0.1);
             font-size: 13px;
             font-weight: 600;
@@ -69,7 +70,7 @@
             user-select: none;
         }
         html.macos.axis-dark .settings-window-chrome {
-            background: #1e1e1e;
+            background: #101012;
             border-bottom-color: rgba(255, 255, 255, 0.1);
             color: rgba(255, 255, 255, 0.45);
         }
@@ -77,8 +78,40 @@
             display: none;
         }
         /* In-tab Settings: no separate window title strip - the shell URL bar is the chrome. */
-        html.settings-embedded .settings-window-chrome {
+        html.settings-embedded .settings-window-chrome,
+        html.settings-embedded .settings-native-win-controls {
             display: none !important;
+        }
+        html.settings-embedded.macos .sidebar,
+        html.settings-embedded .sidebar {
+            padding-top: 18px !important;
+        }
+        html.settings-embedded,
+        html.settings-embedded body,
+        html.settings-embedded .settings-wrap,
+        html.settings-embedded .main {
+            background: #101012 !important;
+        }
+        html.settings-embedded.settings-light-tint,
+        html.settings-embedded.settings-light-tint body,
+        html.settings-embedded.settings-light-tint .settings-wrap,
+        html.settings-embedded.settings-light-tint .main,
+        html.settings-embedded.settings-light-tint .sidebar {
+            background: #f4f4f6 !important;
+        }
+        html.settings-embedded.axis-dark:not(.settings-light-tint) .sidebar {
+            background: #101012 !important;
+            border-right-color: rgba(255, 255, 255, 0.06) !important;
+        }
+        html.settings-embedded.axis-dark:not(.settings-light-tint) .group-content {
+            background: #1a1a1e !important;
+            border-color: rgba(255, 255, 255, 0.06) !important;
+            box-shadow: none !important;
+        }
+        html.settings-embedded.settings-light-tint .group-content {
+            background: #ffffff !important;
+            border-color: rgba(0, 0, 0, 0.06) !important;
+            box-shadow: none !important;
         }
         html.settings-embedded.macos .settings-wrap {
             flex-direction: row;
@@ -413,9 +446,9 @@
             border: 1px solid rgba(0,0,0,0.06);
             box-shadow: 0 8px 24px rgba(0,0,0,0.06);
         }
-                html.axis-dark .group-content { background: #2c2c2e;
-                border-color: rgba(255,255,255,0.08);
-                box-shadow: 0 12px 30px rgba(0,0,0,0.7); }
+                html.axis-dark .group-content { background: #1a1a1e;
+                border-color: rgba(255,255,255,0.06);
+                box-shadow: none; }
         .row {
             display: flex;
             align-items: center;
@@ -1860,6 +1893,96 @@
         html.axis-dark .shortcut-row-empty { color: #98989d; }
         .gradient-rows { display: none !important; }
         .gradient-rows.visible { display: flex !important; }
+        .theme-schedule-block { display: none; padding: 0 0 8px; }
+        .theme-schedule-block.visible { display: block; width: 100%; box-sizing: border-box; }
+        .theme-schedule-block.visible:has(.theme-schedule-empty) {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 0 var(--ax-row-px, 16px) 8px;
+        }
+        .theme-schedule-block.visible:has(.theme-schedule-empty) .theme-schedule-list,
+        .theme-schedule-block.visible:has(.theme-schedule-empty) .theme-schedule-add-row {
+            padding: 0;
+            margin: 0;
+        }
+        #settings-main .group-content > .theme-schedule-block + .row {
+            border-top: 1px solid var(--ax-sep, var(--settings-row-border));
+        }
+        .theme-schedule-empty {
+            padding: 0;
+            margin: 0;
+            font-size: 12px;
+            line-height: 1.3;
+            text-align: left;
+            color: var(--settings-muted, #6d6d6d);
+        }
+        .theme-schedule-item {
+            display: flex;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 6px;
+            padding: 6px var(--ax-row-px, 16px);
+            min-width: 0;
+        }
+        .theme-schedule-clock {
+            display: inline-flex;
+            align-items: center;
+            gap: 1px;
+            height: 28px;
+            flex: 0 0 auto;
+        }
+        .theme-schedule-clock input {
+            width: 28px;
+            min-width: 0;
+            height: 28px;
+            border-radius: 8px;
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            padding: 0;
+            text-align: center;
+            appearance: textfield;
+            -moz-appearance: textfield;
+        }
+        .theme-schedule-clock input::-webkit-outer-spin-button,
+        .theme-schedule-clock input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .theme-schedule-colon {
+            opacity: 0.55;
+            font-variant-numeric: tabular-nums;
+        }
+        .theme-schedule-item select,
+        .theme-schedule-item input[type="color"] {
+            height: 28px;
+            width: auto;
+            max-width: none;
+            flex: 0 0 auto;
+        }
+        .theme-schedule-dir { width: auto; max-width: none; }
+        .theme-schedule-remove {
+            border: 0;
+            background: transparent;
+            color: inherit;
+            opacity: 0.7;
+            cursor: pointer;
+            font: inherit;
+            font-size: 12px;
+        }
+        .theme-schedule-gradient {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12px;
+            opacity: 0.8;
+        }
+        .theme-schedule-add-row { padding: 4px 16px 8px; }
+        #theme-schedule-add:disabled { opacity: 0.4; cursor: default; }
         .unpinned-custom-row { display: none !important; }
         .unpinned-custom-row.visible { display: flex !important; }
         .ntp-welcome-subgroup {
@@ -1943,6 +2066,31 @@
             font-size: 11px;
             line-height: 1.35;
             color: #98989d;
+        }
+        #settings-main .ntp-shop-key {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 2px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(0, 0, 0, 0.06);
+        }
+        html.axis-dark #settings-main .ntp-shop-key {
+            border-top-color: rgba(255, 255, 255, 0.08);
+        }
+        #settings-main .ntp-shop-key-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #86868b;
+        }
+        html.axis-dark #settings-main .ntp-shop-key-label { color: #98989d; }
+        #settings-main .ntp-shop-key .ai-key-toolbar {
+            margin-top: 0;
+            padding: 0;
+        }
+        #settings-main .ntp-shop-key .ai-key-toast {
+            padding: 0;
+            margin: 0;
         }
         .ntp-weather-city-selected {
             font-size: 13px;
@@ -2161,6 +2309,7 @@
         }
         .ntp-widget-settings-field input,
         .ntp-widget-settings-field select,
+        .ntp-widget-settings-field textarea,
         #ntp-widgets-active-list .ntp-widget-settings-field input[type="text"],
         #ntp-widgets-active-list .ntp-widget-settings-field input[type="url"],
         #ntp-widgets-active-list .ntp-widget-settings-field input[type="date"],
@@ -2415,6 +2564,24 @@
         html:not(.axis-dark) .sidebar::-webkit-scrollbar-thumb:hover {
             background: rgba(0, 0, 0, 0.28);
         }
+        html.axis-dark .main::-webkit-scrollbar,
+        html.axis-dark .sidebar::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        html.axis-dark .main::-webkit-scrollbar-track,
+        html.axis-dark .sidebar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        html.axis-dark .main::-webkit-scrollbar-thumb,
+        html.axis-dark .sidebar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 4px;
+        }
+        html.axis-dark .main::-webkit-scrollbar-thumb:hover,
+        html.axis-dark .sidebar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.34);
+        }
         html:not(.axis-dark) .sidebar-item:not(.active) {
             color: rgba(0, 0, 0, 0.55);
         }
@@ -2436,8 +2603,8 @@
 
         /* Monochrome Settings shell: pure light/dark surfaces, no accent color or glass. */
         :root {
-            --settings-bg: #f7f7f7;
-            --settings-sidebar-bg: #ffffff;
+            --settings-bg: #f4f4f6;
+            --settings-sidebar-bg: #f4f4f6;
             --settings-card-bg: #ffffff;
             --settings-control-bg: #ffffff;
             --settings-hover-bg: #eeeeee;
@@ -2452,9 +2619,9 @@
             --settings-shadow: 0 14px 38px rgba(0, 0, 0, 0.08);
         }
         html.axis-dark {
-            --settings-bg: #000000;
-            --settings-sidebar-bg: #050505;
-            --settings-card-bg: #0d0d0d;
+            --settings-bg: #101012;
+            --settings-sidebar-bg: #101012;
+            --settings-card-bg: #1a1a1e;
             --settings-control-bg: #151515;
             --settings-hover-bg: #1f1f1f;
             --settings-active-bg: #ffffff;
@@ -2467,51 +2634,76 @@
             --settings-focus: rgba(255, 255, 255, 0.20);
             --settings-shadow: none;
         }
-        /* Light mode: flat warm mist on dark settings chrome (solid fills only). */
-        html.axis-dark.settings-light-tint:not(.settings-native-window) {
-            --settings-bg: #403d3a;
-            --settings-sidebar-bg: #383533;
-            --settings-card-bg: #4a4744;
-            --settings-control-bg: #524f4c;
-            --settings-hover-bg: #5a5754;
-            --settings-card-border: #5e5b58;
-            --settings-row-border: #54514e;
+        html, body, .main, .sidebar, .group-content {
+            transition: background-color 0.48s ease, color 0.48s ease, border-color 0.48s ease;
         }
-        html.axis-dark.settings-light-tint:not(.settings-native-window) body,
-        html.axis-dark.settings-light-tint:not(.settings-native-window) .main,
-        html.axis-dark.settings-light-tint:not(.settings-native-window) .sidebar {
-            background-image: none !important;
-        }
+        /* Light mode keeps the same frost as dark, shifted toward white. */
         html.axis-dark.settings-light-tint:not(.settings-native-window) body,
         html.axis-dark.settings-light-tint:not(.settings-native-window) .main {
-            background-color: var(--settings-bg) !important;
+            background-color: #ffffff !important;
+            background-image: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
         }
         html.axis-dark.settings-light-tint:not(.settings-native-window) .sidebar {
-            background-color: var(--settings-sidebar-bg) !important;
+            background-color: #ffffff !important;
+            background-image: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border-right-color: rgba(0, 0, 0, 0.08) !important;
         }
         html.axis-dark.settings-light-tint:not(.settings-native-window) .group-content {
-            background-color: var(--settings-card-bg) !important;
-            border-color: var(--settings-card-border) !important;
-            box-shadow: none;
+            background-color: #ffffff !important;
+            background-image: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
         }
         html.settings-native-window.axis-dark.settings-light-tint .sidebar {
-            background: var(--settings-native-sidebar-bg, rgba(50, 48, 46, 0.94)) !important;
+            background: rgba(255, 255, 255, 0.5) !important;
             background-image: none !important;
-            border-right-color: rgba(255, 253, 250, 0.12) !important;
-            backdrop-filter: blur(var(--settings-native-sidebar-blur, 26px)) saturate(var(--settings-native-sidebar-sat, 118%)) !important;
-            -webkit-backdrop-filter: blur(var(--settings-native-sidebar-blur, 26px)) saturate(var(--settings-native-sidebar-sat, 118%)) !important;
+            border-right-color: rgba(0, 0, 0, 0.08) !important;
+            color: #141414 !important;
+            backdrop-filter: blur(40px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
         }
         html.settings-native-window.axis-dark.settings-light-tint .group-content {
-            background: var(--settings-native-card-bg, rgba(56, 54, 52, 0.96)) !important;
+            background: rgba(255, 255, 255, 0.58) !important;
             background-image: none !important;
-            border-color: rgba(255, 253, 250, 0.11) !important;
-            backdrop-filter: blur(var(--settings-native-card-blur, 22px)) saturate(var(--settings-native-card-sat, 118%)) !important;
-            -webkit-backdrop-filter: blur(var(--settings-native-card-blur, 22px)) saturate(var(--settings-native-card-sat, 118%)) !important;
-            box-shadow: var(--settings-native-card-shadow, 0 4px 22px rgba(0, 0, 0, 0.2)) !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+            color: #141414 !important;
+            backdrop-filter: blur(28px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+            box-shadow: none !important;
+        }
+        #settings-main .group-content,
+        html.settings-native-window .group-content {
+            background-image: none !important;
+        }
+        html.axis-dark #settings-main .group-content {
+            background-color: #1a1a1e !important;
+            box-shadow: none !important;
+        }
+        html:not(.axis-dark) #settings-main .group-content {
+            background-color: #ffffff !important;
+            color: var(--ax-text, #141414) !important;
+            box-shadow: none !important;
         }
         html.settings-native-window.axis-dark.settings-light-tint .settings-search {
-            background: var(--settings-native-search-bg, rgba(62, 60, 58, 0.96)) !important;
-            border-color: rgba(255, 253, 250, 0.14) !important;
+            background: rgba(255, 255, 255, 0.72) !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+            color: #141414 !important;
+        }
+        html.settings-native-window.axis-dark.settings-light-tint .main {
+            background: rgba(255, 255, 255, 0.28) !important;
+            color: #141414 !important;
+            backdrop-filter: blur(40px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .main {
+            background: rgba(22, 22, 24, 0.28) !important;
+            backdrop-filter: blur(40px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
         }
         body,
         html.axis-dark body,
@@ -2572,12 +2764,12 @@
             max-width: 760px;
         }
         .settings-search-wrap {
-            position: sticky;
-            top: -30px;
-            z-index: 5;
-            margin: -6px 0 22px;
-            padding: 6px 0 12px;
-            background: var(--settings-bg);
+            position: static;
+            top: auto;
+            z-index: auto;
+            margin: 0 0 20px;
+            padding: 0;
+            background: transparent;
         }
         .settings-search,
         html.axis-dark .settings-search,
@@ -2945,7 +3137,11 @@
             padding: 12px 14px;
             font-size: 12px;
             color: rgba(0, 0, 0, 0.45);
-            border-top: 1px solid var(--settings-card-border, rgba(0, 0, 0, 0.06));
+            border-top: 1px solid var(--ax-sep, rgba(128, 128, 128, 0.16));
+        }
+        html.settings-light-tint .screen-time-off {
+            border-top-color: rgba(0, 0, 0, 0.08);
+            color: #6e6e73;
         }
         html.axis-dark .screen-time-off {
             color: rgba(255, 255, 255, 0.45);
@@ -3086,7 +3282,8 @@
                 padding: 22px 18px 32px;
             }
             .settings-search-wrap {
-                top: -22px;
+                position: static;
+                top: auto;
             }
             .row {
                 align-items: flex-start;
@@ -3101,17 +3298,50 @@
         }
 
         /* -- Native Settings popup (frosted glass BrowserWindow, not in-tab) -- */
-        html.settings-native-window {
+        html.settings-native-window,
+        html.settings-native-window body,
+        html.settings-native-window.axis-dark body {
             background: transparent !important;
             background-color: transparent !important;
         }
-        html.settings-native-window,
-        html.settings-native-window body,
-        html.settings-native-window.axis-dark body,
-        html.settings-native-window:not(.axis-dark) body {
-            background: transparent !important;
-            --settings-bg: transparent;
-            --settings-sidebar-bg: transparent;
+        html.settings-light-tint {
+            --settings-text: #141414;
+            --settings-muted: #3f3f3f;
+            --settings-muted-2: #5e5e5e;
+            --settings-card-border: rgba(0, 0, 0, 0.1);
+            --settings-row-border: rgba(0, 0, 0, 0.08);
+            color: #141414;
+        }
+        html.settings-light-tint body,
+        html.settings-light-tint .row-title,
+        html.settings-light-tint .row-desc,
+        html.settings-light-tint .sidebar-item,
+        html.settings-light-tint label,
+        html.settings-light-tint p,
+        html.settings-light-tint h1,
+        html.settings-light-tint h2,
+        html.settings-light-tint h3,
+        html.settings-light-tint button,
+        html.settings-light-tint input,
+        html.settings-light-tint select,
+        html.settings-light-tint textarea {
+            color: #141414;
+        }
+        html.settings-light-tint .row-desc,
+        html.settings-light-tint .sidebar-item:not(.active) {
+            color: #3f3f3f;
+        }
+        html.settings-light-tint:not(.axis-dark) .sidebar-item.active {
+            background: rgba(0, 0, 0, 0.07);
+            color: #1a1a1a;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+        html.settings-light-tint input,
+        html.settings-light-tint select,
+        html.settings-light-tint textarea {
+            background: rgba(255, 255, 255, 0.72);
+            border-color: rgba(0, 0, 0, 0.14);
         }
         html.settings-native-window .settings-wrap {
             flex-direction: row;
@@ -3136,16 +3366,20 @@
             flex-shrink: 0;
             padding: 48px 10px 16px;
             border-right: 1px solid rgba(255, 255, 255, 0.08);
-            background: var(--settings-native-sidebar-bg, rgba(28, 28, 30, 0.35));
-            backdrop-filter: blur(var(--settings-native-sidebar-blur, 20px)) saturate(var(--settings-native-sidebar-sat, 120%));
-            -webkit-backdrop-filter: blur(var(--settings-native-sidebar-blur, 20px)) saturate(var(--settings-native-sidebar-sat, 120%));
+            background: rgba(22, 22, 24, 0.46) !important;
+            backdrop-filter: blur(40px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
             overflow-y: auto;
             overflow-x: hidden;
             -webkit-app-region: no-drag;
         }
-        html.settings-native-window:not(.axis-dark) .sidebar {
+        html.settings-native-window:not(.axis-dark) .sidebar,
+        html.settings-native-window.settings-light-tint .sidebar {
             border-right-color: rgba(0, 0, 0, 0.08);
-            background: rgba(255, 255, 255, 0.4);
+            background: rgba(255, 255, 255, 0.5) !important;
+            color: #141414;
+            backdrop-filter: blur(40px) saturate(180%) !important;
+            -webkit-backdrop-filter: blur(40px) saturate(180%) !important;
         }
         html.settings-native-window.macos .sidebar {
             padding-top: 52px;
@@ -3290,17 +3524,19 @@
         }
         html.settings-native-window .group-content,
         html.settings-native-window.axis-dark .group-content {
-            background: var(--settings-native-card-bg, rgba(36, 36, 38, 0.48));
-            backdrop-filter: blur(var(--settings-native-card-blur, 16px)) saturate(var(--settings-native-card-sat, 120%));
-            -webkit-backdrop-filter: blur(var(--settings-native-card-blur, 16px)) saturate(var(--settings-native-card-sat, 120%));
+            background: rgba(28, 28, 30, 0.42) !important;
+            backdrop-filter: blur(28px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
             border: 1px solid rgba(255, 255, 255, 0.09);
-            box-shadow: var(--settings-native-card-shadow, 0 4px 20px rgba(0, 0, 0, 0.18));
+            box-shadow: none;
             border-radius: 12px;
         }
-        html.settings-native-window:not(.axis-dark) .group-content {
-            background: rgba(255, 255, 255, 0.55);
+        html.settings-native-window:not(.axis-dark) .group-content,
+        html.settings-native-window.settings-light-tint .group-content {
+            background: rgba(255, 255, 255, 0.58) !important;
             border-color: rgba(0, 0, 0, 0.08);
-            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+            box-shadow: none;
+            color: #141414;
         }
         html.settings-native-window .group-title {
             font-size: 11px;
@@ -3308,19 +3544,77 @@
             margin-bottom: 8px;
         }
         html.settings-native-window .settings-search-wrap {
-            position: relative;
-            top: 0;
-            margin-bottom: 18px;
+            position: static;
+            top: auto;
+            margin-bottom: 10px;
+            padding: 0;
+            background: transparent !important;
+        }
+        html.settings-light-tint {
+            --settings-text: #1a1a1a;
+            --settings-muted: #4d4d4d;
+            --settings-muted-2: #6a6a6a;
+        }
+        html.settings-light-tint .main,
+        html.settings-light-tint .row-title,
+        html.settings-light-tint .row-desc,
+        html.settings-light-tint .group-title,
+        html.settings-light-tint .sidebar-item,
+        html.settings-light-tint label,
+        html.settings-light-tint p,
+        html.settings-light-tint span,
+        html.settings-light-tint h1,
+        html.settings-light-tint h2,
+        html.settings-light-tint h3,
+        html.settings-light-tint button,
+        html.settings-light-tint select,
+        html.settings-light-tint input {
+            color: #1a1a1a;
+        }
+        html.settings-light-tint .row-desc,
+        html.settings-light-tint .group-title,
+        html.settings-light-tint .sidebar-item:not(.active) {
+            color: #4a4a4a !important;
+        }
+        html.settings-light-tint .sidebar-item.active,
+        html.settings-light-tint .sidebar-item.active span,
+        html.settings-light-tint .sidebar-item.active svg {
+            color: #1c1c1e !important;
+        }
+        html.settings-light-tint .sidebar-item.active {
+            background: rgba(0, 0, 0, 0.07) !important;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1) !important;
+            border-radius: 8px;
+        }
+        html.settings-native-window.settings-light-tint .group-content {
+            background: #ffffff !important;
+            color: #1c1c1e !important;
+        }
+        html.settings-native-window.settings-light-tint .main,
+        html.settings-native-window.settings-light-tint .settings-content-row {
+            background: #f4f4f6 !important;
+            color: #1c1c1e !important;
         }
         html.settings-native-window .settings-search {
-            background: var(--settings-native-search-bg, rgba(255, 255, 255, 0.06));
+            background-color: rgba(255, 255, 255, 0.08) !important;
+            background-image: var(--ax-search-icon) !important;
+            background-repeat: no-repeat !important;
+            background-position: 11px center !important;
+            background-size: 14px 14px !important;
             border-color: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(var(--settings-native-search-blur, 10px));
-            -webkit-backdrop-filter: blur(var(--settings-native-search-blur, 10px));
+            backdrop-filter: blur(16px) !important;
+            -webkit-backdrop-filter: blur(16px) !important;
+            color: inherit;
         }
-        html.settings-native-window:not(.axis-dark) .settings-search {
-            background: rgba(255, 255, 255, 0.72);
+        html.settings-native-window:not(.axis-dark) .settings-search,
+        html.settings-native-window.settings-light-tint .settings-search {
+            background-color: rgba(255, 255, 255, 0.72) !important;
+            background-image: var(--ax-search-icon) !important;
+            background-repeat: no-repeat !important;
+            background-position: 11px center !important;
+            background-size: 14px 14px !important;
             border-color: rgba(0, 0, 0, 0.1);
+            color: #141414;
         }
         html.settings-native-window select,
         html.settings-native-window input[type="text"],
@@ -3543,6 +3837,33 @@
             --ax-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1a1a6' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.75'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E");
             --ax-disclosure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12' fill='none' stroke='%23a1a1a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 1.75 6 6l-4 4.25'/%3E%3C/svg%3E");
         }
+        html.settings-light-tint,
+        html:not(.axis-dark) {
+            --ax-fill-1: rgba(0, 0, 0, 0.045);
+            --ax-fill-2: rgba(0, 0, 0, 0.08);
+            --ax-fill-3: rgba(0, 0, 0, 0.14);
+            --ax-stroke: rgba(0, 0, 0, 0.11);
+            --ax-stroke-2: rgba(0, 0, 0, 0.22);
+            --ax-sep: rgba(0, 0, 0, 0.08);
+            --ax-text: rgba(20, 20, 22, 0.94);
+            --ax-text-2: rgba(20, 20, 22, 0.62);
+            --ax-text-3: rgba(20, 20, 22, 0.44);
+            --ax-on: #1c1c1e;
+            --ax-on-ink: #ffffff;
+            --ax-danger: #d93025;
+            --ax-danger-fill: rgba(217, 48, 37, 0.1);
+            --ax-danger-stroke: rgba(217, 48, 37, 0.28);
+            --ax-focus-ring: 0 0 0 3px rgba(0, 0, 0, 0.12);
+            --ax-chevrons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 12' fill='none' stroke='%2355555a' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 4.25 4.5 1.5l3 2.75M1.5 7.75l3 2.75 3-2.75'/%3E%3C/svg%3E");
+            --ax-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.3 4.9 8.6 9.4 3.6'/%3E%3C/svg%3E");
+            --ax-search-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23636366' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.75'/%3E%3Cpath d='M10.5 10.5 14 14'/%3E%3C/svg%3E");
+            --ax-disclosure: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 12' fill='none' stroke='%23636366' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 1.75 6 6l-4 4.25'/%3E%3C/svg%3E");
+        }
+        html.settings-light-tint #settings-main select option,
+        html:not(.axis-dark) #settings-main select option {
+            background: #ffffff;
+            color: #141414;
+        }
 
         /* ---------- Layout ---------- */
         html body .main {
@@ -3556,20 +3877,18 @@
             font-size: 13px;
         }
         #settings-main .pane.active {
-            animation: axPaneIn 0.2s var(--ax-ease) both;
+            animation: none;
         }
-        @keyframes axPaneIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to { opacity: 1; transform: none; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            #settings-main .pane.active { animation: none; }
+        .sidebar-item {
+            transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
         }
 
         /* ---------- Search ---------- */
         #settings-main .settings-search-wrap {
-            position: relative;
-            margin: 0 0 22px;
+            position: static;
+            top: auto;
+            margin: 0 0 20px;
+            padding: 0;
         }
         #settings-main .settings-search {
             width: 100%;
@@ -3615,7 +3934,7 @@
 
         /* ---------- Groups & cards ---------- */
         #settings-main .group {
-            margin: 0 0 24px;
+            margin: 0 0 22px;
         }
         #settings-main .group-title,
         #settings-main .group-subtitle,
@@ -3837,6 +4156,40 @@
             text-align: right;
             font-variant-numeric: tabular-nums;
         }
+        #settings-main .theme-schedule-clock input[type="number"] {
+            width: 34px;
+            min-width: 34px;
+            max-width: 34px;
+            flex: 0 0 34px;
+            padding: 0;
+            text-align: center;
+        }
+        #settings-main .theme-schedule-item select {
+            width: auto;
+            min-width: max-content;
+            max-width: none;
+            flex: 0 0 auto;
+        }
+        #settings-main .theme-schedule-item input[type="color"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            min-width: 26px;
+            max-width: 26px;
+            height: 26px;
+            min-height: 26px;
+            flex: 0 0 26px;
+            padding: 0;
+            border: 1px solid var(--ax-stroke-2);
+            border-radius: 50%;
+            background: transparent;
+            overflow: hidden;
+        }
+        #settings-main .theme-schedule-item input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        #settings-main .theme-schedule-item input[type="color"]::-webkit-color-swatch {
+            border: 0;
+            border-radius: 50%;
+        }
 
         /* ---------- Toggles (switch labels + bare row checkboxes) ---------- */
         #settings-main .row > input[type="checkbox"],
@@ -3976,6 +4329,16 @@
             width: var(--ax-ctl-w);
             margin: 0;
         }
+        #settings-main #sidebar-side-row.settings-subrow-hidden {
+            display: none !important;
+        }
+        #settings-main .settings-row-disabled {
+            opacity: 0.42;
+        }
+        #settings-main .settings-row-disabled .window-chrome-light-stack,
+        #settings-main .settings-row-disabled input[type="range"] {
+            pointer-events: none;
+        }
         #settings-main .window-chrome-light-stack .window-chrome-light-value,
         #settings-main .ambient-volume-value {
             order: 2;
@@ -3994,6 +4357,10 @@
             min-width: 0;
             height: 20px;
             margin: 0;
+            padding: 0;
+            border: 0;
+            outline: none;
+            box-shadow: none;
             background: transparent;
             cursor: pointer;
             accent-color: var(--ax-on);
@@ -5105,8 +5472,801 @@
         }
         #settings-main .ntp-ticker-move:hover:not(:disabled) { background: var(--ax-fill-2); color: var(--ax-text); }
         #settings-main .ntp-ticker-move:disabled { opacity: 0.3; cursor: default; }
+        #memory-pane .memory-hero {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 16px 16px 14px;
+        }
+        #memory-pane .memory-parts {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 14px;
+        }
+        #memory-pane .memory-parts span {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--ax-text-3, #86868b);
+        }
+        #memory-pane .memory-parts strong {
+            margin-left: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+            color: var(--ax-text, inherit);
+        }
+        #memory-pane .memory-more {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            min-height: 34px;
+            margin: 0;
+            padding: 0 14px;
+            border: 0;
+            border-top: 1px solid var(--ax-sep, rgba(255,255,255,0.06));
+            background: transparent;
+            color: var(--ax-text-2, #86868b);
+            font: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+        }
+        #memory-pane .memory-more:hover {
+            color: var(--ax-text, inherit);
+            background: var(--ax-fill-1, rgba(255,255,255,0.04));
+        }
+        #memory-pane .memory-more[hidden] {
+            display: none !important;
+        }
+        #memory-pane .memory-live-kicker {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--ax-text-3, #86868b);
+        }
+        #memory-pane .memory-live-value {
+            margin-top: 4px;
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+            color: var(--ax-text, inherit);
+        }
+        #memory-pane .memory-live-facts {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--ax-text-2, #86868b);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        #memory-pane .memory-tab-panel {
+            border-top: 1px solid var(--ax-sep, rgba(255,255,255,0.06));
+        }
+        #memory-pane .memory-tab-panel.is-expanded .memory-tab-list {
+            max-height: none;
+            overflow: visible;
+        }
+        #memory-pane .memory-tab-list {
+            display: flex;
+            flex-direction: column;
+            max-height: 320px;
+            overflow: auto;
+        }
+        #memory-pane .memory-tab-panel #memory-tab-more {
+            border-top: 1px solid var(--ax-sep, rgba(255,255,255,0.06));
+        }
+        #memory-pane .memory-tab-list:empty {
+            display: none;
+            border-top: 0;
+        }
+        #memory-pane .memory-tab-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto auto;
+            align-items: center;
+            gap: 10px;
+            min-height: 36px;
+            padding: 6px 14px;
+            border-top: 1px solid var(--ax-sep, rgba(0,0,0,0.06));
+        }
+        #memory-pane .memory-tab-row:first-child { border-top: 0; }
+        #memory-pane .memory-tab-copy { min-width: 0; }
+        #memory-pane .memory-tab-title {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #memory-pane .memory-tab-host {
+            display: block;
+            margin-top: 1px;
+            font-size: 11px;
+            font-weight: 500;
+            color: var(--ax-text-3, #86868b);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        #memory-pane .memory-tab-bar {
+            width: 56px;
+            height: 3px;
+            border-radius: 99px;
+            background: var(--ax-fill-2, rgba(255,255,255,0.08));
+            overflow: hidden;
+        }
+        #memory-pane .memory-tab-bar > span {
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--ax-text, #fff);
+            opacity: 0.55;
+        }
+        #memory-pane .memory-tab-meta {
+            min-width: 58px;
+            text-align: right;
+            font-size: 12px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        #memory-pane .memory-asleep {
+            display: inline-block;
+            margin-left: 6px;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            color: var(--ax-text-3, #86868b);
+        }
+        #memory-pane .memory-tab-row--asleep {
+            opacity: 0.46;
+            filter: grayscale(0.65);
+        }
+        #memory-pane .memory-tab-row--asleep .memory-tab-bar > span {
+            opacity: 0.3;
+        }
+        #memory-pane .memory-empty {
+            padding: 10px 16px 12px;
+            font-size: 12px;
+            color: var(--ax-text-3, #86868b);
+            border-top: 1px solid var(--ax-sep, rgba(255,255,255,0.06));
+        }
+        #memory-pane .row.is-disabled {
+            opacity: 0.4;
+        }
+        #memory-pane .row.is-disabled input,
+        #memory-pane .row.is-disabled select {
+            pointer-events: none;
+        }
+        #memory-pane .memory-sleep-field {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            flex: 0 0 var(--ax-ctl-w, 216px);
+            width: var(--ax-ctl-w, 216px);
+            max-width: var(--ax-ctl-w, 216px);
+            height: var(--ax-ctl-h, 28px);
+            box-sizing: border-box;
+            border: 1px solid var(--ax-stroke, rgba(255,255,255,0.12));
+            border-radius: var(--ax-r-ctl, 8px);
+            overflow: hidden;
+            background: var(--ax-fill-1, transparent);
+        }
+        #memory-pane #sleep-tabs-minutes {
+            flex: 0 0 68px;
+            width: 68px !important;
+            min-width: 0 !important;
+            max-width: 68px !important;
+            height: 100%;
+            min-height: 0;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            padding: 0 8px;
+            text-align: right;
+            box-shadow: none !important;
+        }
+        #memory-pane #sleep-tabs-unit {
+            flex: 1 1 auto !important;
+            width: auto !important;
+            min-width: 0 !important;
+            max-width: none !important;
+            height: 100%;
+            min-height: 0;
+            padding: 0 24px 0 10px;
+            border: 0 !important;
+            border-left: 1px solid var(--ax-stroke, rgba(255,255,255,0.12)) !important;
+            border-radius: 0 !important;
+            background-color: transparent !important;
+            background-position: right 8px center;
+            box-shadow: none !important;
+        }
+        #memory-pane .memory-part-row .memory-tab-host {
+            text-transform: none;
+        }
     </style>
     <script src="settings-inline-early.js"></script>
+    <style id="axis-settings-contrast">
+        html.settings-native-window .settings-search-wrap {
+            background: transparent !important;
+        }
+        html.settings-light-tint,
+        html.settings-light-tint .main,
+        html.settings-light-tint .row,
+        html.settings-light-tint .row-title,
+        html.settings-light-tint .group-title,
+        html.settings-light-tint label,
+        html.settings-light-tint p,
+        html.settings-light-tint h1,
+        html.settings-light-tint h2,
+        html.settings-light-tint h3,
+        html.settings-light-tint button,
+        html.settings-light-tint select,
+        html.settings-light-tint input,
+        html.settings-light-tint .sidebar-item:not(.active) {
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint .row-desc,
+        html.settings-light-tint .group-title {
+            color: #4a4a4a !important;
+        }
+        /* Selected tab: same ink as the rest of the nav, only the pill behind it changes. */
+        html.settings-native-window.settings-light-tint .sidebar-item.active,
+        html.settings-native-window.settings-light-tint .sidebar-item.active span {
+            color: #141414 !important;
+        }
+        html.settings-native-window.settings-light-tint .sidebar-item.active {
+            background: rgba(0, 0, 0, 0.07) !important;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1) !important;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .sidebar-item.active,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .sidebar-item.active span {
+            color: #f5f5f7 !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.14) !important;
+        }
+        html.settings-light-tint .native-sidebar-title,
+        html.settings-light-tint .settings-window-chrome,
+        html.settings-light-tint .settings-profile-trigger-name,
+        html.settings-light-tint .settings-profile-name,
+        html.settings-light-tint .settings-profile-option {
+            color: #141414 !important;
+        }
+        html.settings-light-tint .settings-profile-trigger-label {
+            color: #55555a !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .native-sidebar-title,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-window-chrome,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-profile-trigger-name,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-profile-name,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-profile-option {
+            color: #f5f5f7 !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-profile-trigger-label {
+            color: #98989d !important;
+        }
+        /* Embedded settings has no glass behind it, so it stays solid. */
+        html.settings-embedded.settings-light-tint,
+        html.settings-embedded.settings-light-tint body {
+            background: #f6f6f8 !important;
+            color: #141414 !important;
+        }
+        html.settings-embedded.settings-light-tint .group-content {
+            background: #ffffff !important;
+            border-color: rgba(0, 0, 0, 0.07) !important;
+        }
+        html.settings-embedded.settings-light-tint .sidebar {
+            background: #f4f4f6 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        /* Native light: one light surface. The main column and cards stay solid so nothing reads as mixed. */
+        html.settings-native-window.settings-light-tint,
+        html.settings-native-window.settings-light-tint body,
+        html.settings-native-window.settings-light-tint .settings-wrap,
+        html.settings-native-window.settings-light-tint .main,
+        html.settings-native-window.settings-light-tint .settings-content-row {
+            background: transparent !important;
+            color: #1c1c1e !important;
+        }
+        html.settings-native-window.settings-light-tint .group-content {
+            background: rgba(255, 255, 255, 0.62) !important;
+            backdrop-filter: blur(22px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+            border-color: rgba(0, 0, 0, 0.08) !important;
+            color: #1c1c1e !important;
+        }
+        html.settings-native-window.settings-light-tint .sidebar {
+            background: rgba(255, 255, 255, 0.38) !important;
+            backdrop-filter: blur(28px) saturate(160%) !important;
+            -webkit-backdrop-filter: blur(28px) saturate(160%) !important;
+            border-right-color: rgba(0, 0, 0, 0.08) !important;
+            color: #1c1c1e !important;
+        }
+        html.settings-light-tint #settings-main button.primary,
+        html.settings-light-tint #settings-main #site-perm-add-btn,
+        html.settings-light-tint #settings-main button.primary:hover:not(:disabled),
+        html.settings-light-tint #settings-main #site-perm-add-btn:hover:not(:disabled) {
+            background: #1c1c1e !important;
+            color: #ffffff !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .screen-time-off {
+            border-top-color: rgba(255, 255, 255, 0.08) !important;
+        }
+        html.settings-native-window.settings-light-tint .row-title,
+        html.settings-native-window.settings-light-tint .row-desc,
+        html.settings-native-window.settings-light-tint .group-title,
+        html.settings-native-window.settings-light-tint .native-sidebar-title,
+        html.settings-native-window.settings-light-tint .settings-window-chrome {
+            color: #1c1c1e !important;
+        }
+        html.settings-native-window.settings-light-tint .row-desc,
+        html.settings-native-window.settings-light-tint .group-title {
+            color: #6e6e73 !important;
+        }
+        html.settings-native-window.settings-light-tint .settings-search {
+            background-color: rgba(255, 255, 255, 0.82) !important;
+            background-image: var(--ax-search-icon) !important;
+            background-repeat: no-repeat !important;
+            background-position: 11px center !important;
+            background-size: 14px 14px !important;
+            color: #141414 !important;
+            border: 1px solid rgba(0, 0, 0, 0.1) !important;
+        }
+        html.settings-native-window.settings-light-tint select,
+        html.settings-native-window.settings-light-tint input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='search']),
+        html.settings-native-window.settings-light-tint textarea {
+            color: #141414 !important;
+            background-color: rgba(0, 0, 0, 0.045) !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .main {
+            background: transparent !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .group-content {
+            background: var(--settings-native-card-bg, rgba(28, 28, 30, 0.42)) !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .settings-search {
+            background-color: var(--settings-native-search-bg, rgba(255, 255, 255, 0.08)) !important;
+            background-image: var(--ax-search-icon) !important;
+            background-repeat: no-repeat !important;
+            background-position: 11px center !important;
+            background-size: 14px 14px !important;
+            color: #f5f5f7 !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .row-title,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .sidebar-item:not(.active) {
+            color: #f5f5f7 !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .row-desc,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) .group-title {
+            color: #98989d !important;
+        }
+        html.settings-native-window.axis-dark:not(.settings-light-tint) select,
+        html.settings-native-window.axis-dark:not(.settings-light-tint) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+        html.settings-native-window.axis-dark:not(.settings-light-tint) textarea {
+            color: #f5f5f7 !important;
+            background-color: rgba(255, 255, 255, 0.08) !important;
+        }
+        #settings-main input[type='range'],
+        html.settings-native-window input[type='range'] {
+            background: transparent !important;
+            border: 0 !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+        html.settings-native-window .group-content {
+            border: 1px solid rgba(128, 128, 128, 0.16) !important;
+            box-shadow: none !important;
+        }
+        html.settings-native-window .row,
+        html.settings-native-window .sidebar-item {
+            border-color: rgba(128, 128, 128, 0.12) !important;
+        }
+        html.settings-native-window {
+            accent-color: #8e8e93 !important;
+        }
+        html.settings-native-window .row input[type="color"],
+        html.settings-native-window #theme-color {
+            isolation: isolate;
+        }
+    </style>
+    <style id="axis-settings-light-final">
+        html.settings-light-tint {
+            --ax-text: #1a1a1a !important;
+            --ax-text-2: #5c5c62 !important;
+            --ax-text-3: #8e8e93 !important;
+            --ax-fill-1: rgba(255, 255, 255, 0.78) !important;
+            --ax-fill-2: #ffffff !important;
+            --ax-fill-3: rgba(0, 0, 0, 0.06) !important;
+            --ax-stroke: rgba(0, 0, 0, 0.12) !important;
+            --ax-stroke-2: rgba(0, 0, 0, 0.2) !important;
+            --ax-sep: rgba(0, 0, 0, 0.08) !important;
+            --ax-on: #1c1c1e !important;
+            --ax-on-ink: #ffffff !important;
+            --settings-text: #1a1a1a !important;
+            --settings-muted: #5c5c62 !important;
+            --settings-row-border: rgba(0, 0, 0, 0.08) !important;
+            color-scheme: light !important;
+        }
+        html.settings-light-tint,
+        html.settings-light-tint body,
+        html.settings-light-tint .main,
+        html.settings-light-tint .settings-wrap,
+        html.settings-light-tint .settings-content-row {
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint,
+        html.settings-light-tint body,
+        html.settings-light-tint .settings-wrap {
+            background: #f4f4f6 !important;
+            color: #1a1a1a !important;
+        }
+        html.settings-native-window.settings-light-tint,
+        html.settings-native-window.settings-light-tint body,
+        html.settings-native-window.settings-light-tint .settings-wrap {
+            background: rgba(244, 244, 246, 0.82) !important;
+        }
+        html.settings-light-tint .sidebar {
+            background: rgba(255, 255, 255, 0.94) !important;
+            backdrop-filter: blur(28px) saturate(140%) !important;
+            -webkit-backdrop-filter: blur(28px) saturate(140%) !important;
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint .group-content,
+        html.settings-light-tint #settings-main .group-content {
+            background: #ffffff !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            color: #1a1a1a !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+        }
+        html.settings-light-tint .main,
+        html.settings-native-window.settings-light-tint .main {
+            background: transparent !important;
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint #settings-main .row-title,
+        html.settings-light-tint #settings-main .group-title,
+        html.settings-light-tint .sidebar-item,
+        html.settings-light-tint .sidebar-item span,
+        html.settings-light-tint .native-sidebar-title,
+        html.settings-light-tint .settings-window-chrome,
+        html.settings-light-tint .settings-profile-trigger-name,
+        html.settings-light-tint .settings-profile-name {
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint #settings-main .row-desc,
+        html.settings-light-tint #settings-main .group-title,
+        html.settings-light-tint .settings-profile-trigger-label {
+            color: #636366 !important;
+        }
+        html.settings-light-tint .sidebar-item.active,
+        html.settings-light-tint .sidebar-item.active span {
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint .sidebar-item.active {
+            background: rgba(0, 0, 0, 0.07) !important;
+            box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1) !important;
+            border-radius: 8px;
+            font-weight: 600;
+        }
+        html.settings-light-tint #settings-main select,
+        html.settings-light-tint #settings-main input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='search']) {
+            background: #ffffff !important;
+            color: #1a1a1a !important;
+            border-color: rgba(0, 0, 0, 0.12) !important;
+        }
+        html.settings-light-tint #settings-main .settings-search {
+            background-color: #ffffff !important;
+            color: #1a1a1a !important;
+        }
+        .sidebar-item .settings-nav-fa {
+            width: 18px !important;
+            font-size: 13px !important;
+            text-align: center;
+            color: currentColor !important;
+            opacity: 0.6 !important;
+            transition: opacity 0.12s ease;
+        }
+        .sidebar-item:hover .settings-nav-fa,
+        .sidebar-item.active .settings-nav-fa {
+            opacity: 1 !important;
+        }
+        html.settings-light-tint .sidebar-item .settings-nav-fa {
+            color: #3a3a3c !important;
+        }
+        html.settings-light-tint .sidebar-item.active .settings-nav-fa {
+            color: #1a1a1a !important;
+        }
+        html.settings-light-tint .switch .slider {
+            background: rgba(0, 0, 0, 0.13) !important;
+            border-color: transparent !important;
+        }
+        html.settings-light-tint .switch .slider::before {
+            background: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.08) !important;
+        }
+        html.settings-light-tint .switch input:checked + .slider {
+            background: #1c1c1e !important;
+            border-color: #1c1c1e !important;
+        }
+        html.settings-light-tint .switch input:checked + .slider::before {
+            background: #ffffff !important;
+        }
+        html.settings-light-tint #settings-main .row > input[type='checkbox'],
+        html.settings-light-tint #settings-main .row > .row-controls > input[type='checkbox'] {
+            background: rgba(0, 0, 0, 0.13) !important;
+            box-shadow: none !important;
+        }
+        html.settings-light-tint #settings-main .row > input[type='checkbox']::before,
+        html.settings-light-tint #settings-main .row > .row-controls > input[type='checkbox']::before {
+            background: #ffffff !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 0 0.5px rgba(0, 0, 0, 0.08) !important;
+        }
+        html.settings-light-tint #settings-main .row > input[type='checkbox']:checked,
+        html.settings-light-tint #settings-main .row > .row-controls > input[type='checkbox']:checked {
+            background: #1c1c1e !important;
+        }
+        html.settings-light-tint #settings-main input[type='checkbox'],
+        html.settings-light-tint #settings-main input[type='radio'],
+        html.settings-light-tint #settings-main input[type='range'] {
+            accent-color: #1c1c1e;
+        }
+
+        /* Responsive layout: tab / window can be narrowed (AI chat open, small windows). */
+        html, body {
+            min-width: 0;
+        }
+        #settings-main .row-label {
+            min-width: 0;
+        }
+        #settings-main .row-title {
+            overflow-wrap: anywhere;
+        }
+        #settings-main .row select,
+        #settings-main .row input:not([type='checkbox']):not([type='radio']) {
+            max-width: 100%;
+        }
+        @media (max-width: 760px) {
+            html.settings-native-window .settings-content-row {
+                flex-direction: row !important;
+            }
+            html.settings-native-window .sidebar {
+                width: 168px;
+                max-height: none !important;
+                border-bottom: none !important;
+            }
+            html.settings-native-window .main-inner {
+                padding: 24px 18px 32px;
+            }
+            html.settings-native-window .sidebar-item > span {
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            #settings-main .row {
+                flex-direction: row !important;
+                flex-wrap: wrap;
+                align-items: center !important;
+                gap: 8px 12px;
+            }
+            #settings-main .row-label {
+                flex: 1 1 150px;
+                padding-right: 0;
+            }
+            #settings-main .row-controls {
+                flex-wrap: wrap;
+                min-width: 0;
+                max-width: 100%;
+                width: auto !important;
+                justify-content: flex-end !important;
+            }
+        }
+        @media (max-width: 600px) {
+            html.settings-native-window .sidebar {
+                width: 56px;
+                padding-left: 6px !important;
+                padding-right: 6px !important;
+                align-items: stretch;
+            }
+            html.settings-native-window .native-sidebar-title,
+            html.settings-native-window .sidebar-item > span,
+            html.settings-native-window .settings-profile-trigger-text,
+            html.settings-native-window .settings-profile-chevron {
+                display: none !important;
+            }
+            html.settings-native-window .sidebar-item {
+                justify-content: center;
+                margin: 0 0 2px !important;
+                padding: 9px 0 !important;
+                gap: 0 !important;
+            }
+            html.settings-native-window .settings-profile-trigger {
+                justify-content: center;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+            html.settings-native-window .main-inner {
+                padding: 20px 14px 28px;
+            }
+        }
+        @media (max-width: 420px) {
+            html.settings-native-window .main-inner {
+                padding: 16px 10px 24px;
+            }
+            #settings-main .row {
+                padding-left: 10px !important;
+                padding-right: 10px !important;
+            }
+            #settings-main .row-controls {
+                justify-content: flex-start !important;
+            }
+        }
+        /* In-tab Settings is a solid page. Popup glass and the tall sidebar pad must not apply. */
+        html.settings-embedded,
+        html.settings-embedded body,
+        html.settings-embedded .settings-wrap,
+        html.settings-embedded .main,
+        html.settings-embedded .sidebar {
+            background: #101012 !important;
+            background-color: #101012 !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html.settings-embedded .sidebar {
+            display: flex !important;
+            flex-direction: column;
+            padding: 18px 10px 16px !important;
+            min-height: 0;
+        }
+        @media (max-width: 900px) {
+            html.settings-embedded .settings-content-row,
+            html.settings-native-window .settings-content-row {
+                flex-direction: row !important;
+            }
+            html.settings-embedded .sidebar,
+            html.settings-native-window .sidebar {
+                width: 172px !important;
+                min-width: 140px !important;
+                max-width: 38% !important;
+                max-height: none !important;
+                min-height: 0 !important;
+                flex: 0 0 auto !important;
+                overflow-x: hidden !important;
+                overflow-y: auto !important;
+            }
+            html.settings-embedded .main,
+            html.settings-native-window .main {
+                display: block !important;
+                flex: 1 1 auto !important;
+                width: auto !important;
+                min-width: 0 !important;
+            }
+        }
+        html.settings-embedded.settings-light-tint,
+        html.settings-embedded.settings-light-tint body,
+        html.settings-embedded.settings-light-tint .settings-wrap,
+        html.settings-embedded.settings-light-tint .main,
+        html.settings-embedded.settings-light-tint .sidebar {
+            background: #f4f4f6 !important;
+            background-color: #f4f4f6 !important;
+        }
+        .sidebar-item--about { margin-top: auto; }
+        html.settings-embedded .native-sidebar-title {
+            display: block !important;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+            margin: 0 8px 14px;
+            padding: 0 6px;
+            color: var(--settings-text);
+            flex-shrink: 0;
+        }
+        html.settings-embedded .native-settings-title {
+            display: none !important;
+        }
+        .about-hero {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+            padding: 2px 2px 16px;
+        }
+        .about-logo {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            object-fit: cover;
+            flex: 0 0 44px;
+        }
+        .about-name {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+        .about-by {
+            margin-top: 2px;
+            font-size: 13px;
+            font-weight: 400;
+            line-height: 1.35;
+            color: var(--settings-muted, #8e8e93);
+        }
+        .about-status { min-height: 18px; font-size: 13px; font-weight: 400; }
+        #about-restart[hidden] { display: none !important; }
+        #about-pane .group-content > .row {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: flex-start !important;
+        }
+        #about-pane .group-content > .row > .row-title {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+        #about-pane .group-content > .row > .row-controls {
+            display: flex !important;
+            margin-left: auto !important;
+            margin-right: 0 !important;
+            padding: 0 !important;
+            width: auto !important;
+            max-width: none !important;
+            flex: 0 0 auto !important;
+            justify-content: flex-end !important;
+            align-items: center !important;
+        }
+        #about-pane .group-content > .row > .row-controls > input[type="checkbox"] {
+            -webkit-appearance: none !important;
+            appearance: none !important;
+            display: block !important;
+            position: relative !important;
+            width: 34px !important;
+            height: 20px !important;
+            flex: 0 0 34px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 999px !important;
+            background-image: none !important;
+            background-color: var(--ax-fill-3) !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+        #about-pane .group-content > .row > .row-controls > input[type="checkbox"]:checked {
+            background-color: var(--ax-on) !important;
+            background-image: none !important;
+        }
+        #about-pane .row-controls button,
+        #about-pane #about-check {
+            margin: 0 !important;
+            box-sizing: border-box;
+        }
+        #about-pane .about-value {
+            display: block;
+            margin: 0;
+            padding: 0;
+            font-size: 13px;
+            font-weight: 500;
+            line-height: 1.3;
+            color: var(--settings-text, inherit);
+            text-align: right;
+        }
+    </style>
 </head>
 <body>
   <div class="settings-wrap">
@@ -5131,19 +6291,19 @@
             </div>
         </div>
         <div class="sidebar-item active" data-section="customization">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+            <i class="fas fa-gear settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.general">General</span>
         </div>
-        <div class="sidebar-item" data-section="newtab">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 10h2v7H7v-7zm4-3h2v10h-2V7zm4 6h2v4h-2v-4z"/></svg>
-            <span data-i18n="settings.nav.newtab">New Tab</span>
+        <div class="sidebar-item" data-section="tabbar">
+            <i class="fas fa-table-columns settings-nav-fa" aria-hidden="true"></i>
+            <span data-i18n="settings.nav.tabbar">Tab bar</span>
         </div>
         <div class="sidebar-item" data-section="ai">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12zM7 9h2v2H7V9zm4 0h2v2h-2V9zm4 0h2v2h-2V9z"/></svg>
+            <i class="fas fa-comment-dots settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.ai">AI Chat</span>
         </div>
         <div class="sidebar-item" data-section="screentime">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+            <i class="fas fa-hourglass-half settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.screentime">Screen Time</span>
         </div>
         <div class="sidebar-item" data-section="history">
@@ -5159,29 +6319,37 @@
             <span data-i18n="settings.nav.gestures">Trackpad &amp; gestures</span>
         </div>
         <div class="sidebar-item" data-section="permissions">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+            <i class="fas fa-shield-halved settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.permissions">Site permissions</span>
         </div>
         <div class="sidebar-item" data-section="cookies">
             <i class="fas fa-cookie-bite settings-nav-fa" aria-hidden="true"></i>
-            <span>Cookies &amp; site data</span>
+            <span data-i18n="settings.nav.cookies">Cookies &amp; site data</span>
+        </div>
+        <div class="sidebar-item" data-section="memory">
+            <i class="fas fa-memory settings-nav-fa" aria-hidden="true"></i>
+            <span data-i18n="settings.nav.memory">Memory</span>
         </div>
         <div class="sidebar-item" data-section="extensions">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-2 .9-2 2v3.8h1.5c1.49 0 2.7 1.21 2.7 2.7s-1.21 2.7-2.7 2.7H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.49 1.21-2.7 2.7-2.7s2.7 1.21 2.7 2.7V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z"/></svg>
+            <i class="fas fa-puzzle-piece settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.extensions">Extensions</span>
         </div>
         <div class="sidebar-item" data-section="profiles">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.87 0-7 2.13-7 4.75V21h14v-2.25C19 16.13 15.87 14 12 14z"/></svg>
+            <i class="fas fa-user-group settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.profiles">Profiles</span>
         </div>
         <div class="sidebar-item" data-section="vault">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+            <i class="fas fa-key settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.vault">Passwords, cards &amp; addresses</span>
         </div>
         <div class="sidebar-incognito-divider settings-nav-hidden" id="settings-incognito-divider" hidden data-i18n="chrome.privateBrowsing">Private browsing</div>
         <div class="sidebar-item sidebar-item--incognito settings-nav-hidden" data-section="incognito">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+            <i class="fas fa-user-secret settings-nav-fa" aria-hidden="true"></i>
             <span data-i18n="settings.nav.incognito">Incognito</span>
+        </div>
+        <div class="sidebar-item sidebar-item--about" data-section="about">
+            <i class="fas fa-circle-info settings-nav-fa" aria-hidden="true"></i>
+            <span data-i18n="settings.nav.about">About</span>
         </div>
     </nav>
     
@@ -5249,26 +6417,6 @@
                     </div>
                     <div class="row">
                         <div class="row-label">
-                            <div class="row-title" data-i18n="settings.sidebarPosition.title">Sidebar Position</div>
-                            <div class="row-desc" data-i18n="settings.sidebarPosition.desc">Choose where the sidebar appears - the same side is used for every profile in this window.</div>
-                        </div>
-                        <select id="sidebar-position">
-                            <option value="left" data-i18n="common.left">Left</option>
-                            <option value="right" data-i18n="common.right">Right</option>
-                        </select>
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.sidebarZoom.title">Sidebar zoom</div>
-                            <div class="row-desc" data-i18n="settings.sidebarZoom.desc">How large tabs, icons, and controls look in the sidebar. 100% matches the current default size.</div>
-                        </div>
-                        <div class="window-chrome-light-stack">
-                            <span class="window-chrome-light-value" id="sidebar-zoom-label">100%</span>
-                            <input type="range" id="sidebar-zoom" min="75" max="150" step="1" value="100">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
                             <div class="row-title" data-i18n="settings.searchEngine.title">Search Engine</div>
                             <div class="row-desc" data-i18n="settings.searchEngine.desc">Default search engine</div>
                         </div>
@@ -5286,6 +6434,16 @@
                             <div class="row-desc" data-i18n="settings.fullUrl.desc">Show the complete address in the URL bar instead of a shortened version</div>
                         </div>
                         <input type="checkbox" id="always-show-full-url">
+                    </div>
+                    <div class="row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.urlBarStyle.title">Address bar</div>
+                            <div class="row-desc" data-i18n="settings.urlBarStyle.desc">Standard stays in place. Float hides the controls until you hover the top edge.</div>
+                        </div>
+                        <select id="url-bar-style" aria-label="Address bar" data-i18n-aria="settings.urlBarStyle.title">
+                            <option value="standard" data-i18n="settings.urlBarStyle.standard">Standard</option>
+                            <option value="float" data-i18n="settings.urlBarStyle.float">Float</option>
+                        </select>
                     </div>
                     <div class="row">
                         <div class="row-label">
@@ -5364,17 +6522,16 @@
                             <option value="light" data-i18n="common.light">Light</option>
                         </select>
                     </div>
-                    <div class="row">
+                    <div class="row" id="theme-color-row">
                         <div class="row-label">
                             <div class="row-title" data-i18n="settings.themeColor.title">Theme Color</div>
                             <div class="row-desc" data-i18n="settings.themeColor.desc">Primary accent color</div>
                         </div>
                         <div class="row-controls">
                             <input type="color" id="theme-color" value="#1a1a1a">
-                            <div class="theme-preview" id="theme-preview"></div>
                         </div>
                     </div>
-                    <div class="row">
+                    <div class="row" id="gradient-enabled-row">
                         <div class="row-label">
                             <div class="row-title" data-i18n="settings.gradient.title">Enable Gradient</div>
                             <div class="row-desc" data-i18n="settings.gradient.desc">Use gradient instead of solid color</div>
@@ -5400,19 +6557,25 @@
                             <option value="135deg" data-i18n="settings.gradient.diagonal">Diagonal</option>
                         </select>
                     </div>
+                    <div class="row" id="theme-schedule-row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.themeSchedule.title">Theme schedule</div>
+                            <div class="row-desc" data-i18n="settings.themeSchedule.desc">Add up to ten times. Axis uses the latest one that has already started, and your theme above when this is off or empty.</div>
+                        </div>
+                        <input type="checkbox" id="theme-schedule-enabled">
+                    </div>
+                    <div id="theme-schedule-block" class="theme-schedule-block">
+                        <div id="theme-schedule-list"></div>
+                        <div class="theme-schedule-add-row">
+                            <button type="button" id="theme-schedule-add" data-i18n="settings.themeSchedule.add">Add time</button>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="row-label">
                             <div class="row-title"><span data-i18n="settings.glass.title">Transparent sites (glass mode)</span> <span class="axis-beta-label">BETA</span></div>
                             <div class="row-desc" data-i18n="settings.glass.desc">Clears common page shell backgrounds so the browser glass shows through; other tabs stay fully hidden so they do not bleed into the active page.</div>
                         </div>
                         <input type="checkbox" id="transparent-sites">
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title"><span data-i18n="settings.siteTheme.title">Site theme color</span> <span class="axis-beta-label">BETA</span></div>
-                            <div class="row-desc" data-i18n="settings.siteTheme.desc">Lets Axis adapt the browser theme color to the current website. Turn it off anytime to use your saved theme color again.</div>
-                        </div>
-                        <input type="checkbox" id="site-theme-color">
                     </div>
                     <div class="row">
                         <div class="row-label">
@@ -5426,49 +6589,7 @@
                     </div>
                 </div>
             </div>
-            <div class="group">
-                <div class="group-title" data-i18n="settings.group.speech">Speech</div>
-                <div class="group-content">
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.speechEnable.title">Enable Speech Menu</div>
-                            <div class="row-desc" data-i18n="settings.speechEnable.desc">Show Start/Stop Speaking options when text is selected</div>
-                        </div>
-                        <input type="checkbox" id="speech-enabled">
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.speechVoice.title">Voice</div>
-                            <div class="row-desc" data-i18n="settings.speechVoice.desc">System text-to-speech voice (from macOS / Windows / Linux)</div>
-                        </div>
-                        <select id="speech-voice"></select>
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.speechRate.title">Speech Rate</div>
-                            <div class="row-desc" data-i18n="settings.speechRate.desc">How fast highlighted text is spoken</div>
-                        </div>
-                        <select id="speech-rate">
-                            <option value="0.8">Slow</option>
-                            <option value="1" selected>Normal</option>
-                            <option value="1.2">Fast</option>
-                            <option value="1.4">Very Fast</option>
-                        </select>
-                    </div>
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.speechPitch.title">Speech Pitch</div>
-                            <div class="row-desc" data-i18n="settings.speechPitch.desc">Voice tone for spoken text</div>
-                        </div>
-                        <select id="speech-pitch">
-                            <option value="0.8">Lower</option>
-                            <option value="1" selected>Normal</option>
-                            <option value="1.2">Higher</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div class="group">
+            <div class="group" hidden>
                 <div class="group-title" data-i18n="settings.group.ambient">Ambient audio</div>
                 <div class="group-content">
                     <div class="row">
@@ -5529,14 +6650,74 @@
 
         <div class="pane" id="cookies-pane">
             <div class="group">
-                <div class="group-title">Cookies &amp; site data</div>
+                <div class="group-title" data-i18n="settings.group.cookies">Cookies &amp; site data</div>
                 <div class="group-content perm-panel">
                     <div class="perm-add-row cookies-toolbar-row">
-                        <input type="text" id="cookie-site-filter" placeholder="Filter sites…" autocomplete="off">
-                        <button type="button" id="cookies-refresh-btn">Refresh</button>
-                        <button type="button" class="shortcut-action-btn cookies-clear-all-inline" id="cookies-clear-all-btn">Clear all</button>
+                        <input type="text" id="cookie-site-filter" placeholder="Filter sites…" data-i18n-placeholder="settings.cookies.filterPh" autocomplete="off">
+                        <button type="button" id="cookies-refresh-btn" data-i18n="settings.cookies.refresh">Refresh</button>
+                        <button type="button" class="shortcut-action-btn cookies-clear-all-inline" id="cookies-clear-all-btn" data-i18n="settings.cookies.clearAll">Clear all</button>
                     </div>
-                    <div class="perm-list" id="cookie-site-list" aria-label="Sites with stored cookies"></div>
+                    <div class="perm-list" id="cookie-site-list" aria-label="Sites with stored cookies" data-i18n-aria="settings.cookies.listAria"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pane" id="memory-pane">
+            <div class="group">
+                <div class="group-title" data-i18n="settings.group.memory">Memory</div>
+                <div class="group-content">
+                    <div class="memory-hero">
+                        <div class="memory-live-kicker" data-i18n="settings.memory.live">Axis right now</div>
+                        <div class="memory-live-value" id="memory-stat-app">—</div>
+                        <div class="memory-parts" id="memory-parts">
+                            <div><span data-i18n="settings.memory.partApp">App</span><strong id="memory-part-app">—</strong></div>
+                            <div><span data-i18n="settings.memory.partGpu">GPU</span><strong id="memory-part-gpu">—</strong></div>
+                            <div><span data-i18n="settings.memory.partTabs">Tabs</span><strong id="memory-part-tabs">—</strong></div>
+                            <div><span data-i18n="settings.memory.partOther">Other</span><strong id="memory-part-other">—</strong></div>
+                        </div>
+                        <div class="memory-live-facts">
+                            <span id="memory-stat-tabs">—</span>
+                            <span id="memory-stat-asleep">—</span>
+                        </div>
+                    </div>
+                    <div class="memory-tab-panel" id="memory-tab-panel">
+                        <div class="memory-tab-list" id="memory-tab-list" aria-label="Tab memory"></div>
+                        <button type="button" class="memory-more" id="memory-tab-more" hidden>Show more</button>
+                    </div>
+                    <div class="memory-empty" id="memory-tab-empty" data-i18n="settings.memory.empty">No open tabs yet.</div>
+                </div>
+            </div>
+            <div class="group">
+                <div class="group-title" data-i18n="settings.sleepTabs.title">Sleeping tabs</div>
+                <div class="group-content">
+                    <div class="row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.sleepTabs.title">Sleeping tabs</div>
+                            <div class="row-desc" data-i18n="settings.sleepTabs.desc">Inactive tabs pause in place so they use less CPU. The page stays loaded. It does not unload or reload when you come back.</div>
+                        </div>
+                        <input type="checkbox" id="sleep-tabs-enabled">
+                    </div>
+                    <div class="row" id="sleep-tabs-minutes-row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.sleepTabs.minutesTitle">Sleep after</div>
+                            <div class="row-desc" data-i18n="settings.sleepTabs.minutesDesc">How long a tab can sit unused before it sleeps. The default is 10 minutes.</div>
+                        </div>
+                        <div class="memory-sleep-field">
+                            <input type="number" id="sleep-tabs-minutes" min="1" max="10080" step="1" value="10" aria-label="Time before a tab sleeps">
+                            <select id="sleep-tabs-unit" aria-label="Sleep after unit">
+                                <option value="seconds">Seconds</option>
+                                <option value="minutes" selected>Minutes</option>
+                                <option value="hours">Hours</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row" id="sleep-tabs-exceptions-row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.sleepTabs.exceptionsTitle">Never sleep</div>
+                            <div class="row-desc" data-i18n="settings.sleepTabs.exceptionsDesc">Sites that stay awake. Separate them with commas.</div>
+                        </div>
+                        <input type="text" id="sleep-tabs-exceptions" spellcheck="false" placeholder="example.com, news.site" autocomplete="off">
+                    </div>
                 </div>
             </div>
         </div>
@@ -5682,52 +6863,52 @@
 
             <div class="group">
                 <div class="group-title" data-i18n="settings.group.import">Import from another browser</div>
-                <p class="profiles-pane-lead">
+                <p class="profiles-pane-lead" data-i18n="settings.profiles.importLead">
                     Bring favorites, pinned tabs, bookmarks, folders, saved passwords, payment cards, addresses, extensions, site permissions, and recent history into a new Axis profile. Chrome, Edge, Brave, Firefox, Arc, and other Chromium browsers are detected automatically when installed on this computer. Quit the source browser before importing for the most reliable results.
                 </p>
                 <div class="group-content">
                     <div class="row">
                         <div class="row-label">
-                            <label class="row-title" for="profiles-import-browser">Browser</label>
+                            <label class="row-title" for="profiles-import-browser" data-i18n="settings.profiles.import.browser">Browser</label>
                         </div>
                         <select id="profiles-import-browser">
-                            <option value="">Detecting browsers…</option>
+                            <option value="" data-i18n="settings.profiles.import.detecting">Detecting browsers…</option>
                         </select>
                     </div>
                     <div class="row">
                         <div class="row-label">
-                            <label class="row-title" for="profiles-import-source">Their profile</label>
+                            <label class="row-title" for="profiles-import-source" data-i18n="settings.profiles.import.theirProfile">Their profile</label>
                         </div>
                         <select id="profiles-import-source" disabled>
-                            <option value="">Choose a browser first</option>
+                            <option value="" data-i18n="settings.profiles.import.chooseBrowser">Choose a browser first</option>
                         </select>
                     </div>
                     <div class="row">
                         <div class="row-label">
-                            <label class="row-title" for="profiles-import-name">New Axis profile name</label>
+                            <label class="row-title" for="profiles-import-name" data-i18n="settings.profiles.import.newName">New Axis profile name</label>
                         </div>
-                        <input type="text" id="profiles-import-name" maxlength="48" placeholder="Imported profile" autocomplete="off">
+                        <input type="text" id="profiles-import-name" maxlength="48" placeholder="Imported profile" data-i18n-placeholder="settings.profiles.import.namePh" autocomplete="off">
                     </div>
                 </div>
-                <div class="group-subtitle">Sidebar &amp; tabs</div>
+                <div class="group-subtitle" data-i18n="settings.profiles.import.sidebarTabs">Sidebar &amp; tabs</div>
                 <div class="group-content profiles-import-options">
-                    <label class="row row--check"><span class="row-title">Favorites &amp; browser pinned tabs <span class="row-arrow">→ Favorites</span></span><input type="checkbox" id="profiles-import-favorites" checked></label>
-                    <label class="row row--check"><span class="row-title">Bookmarks <span class="row-arrow">→ Pinned tabs</span></span><input type="checkbox" id="profiles-import-bookmarks" checked></label>
-                    <label class="row row--check"><span class="row-title">Open tabs <span class="row-arrow">→ Unpinned tabs</span></span><input type="checkbox" id="profiles-import-open-tabs"></label>
-                    <label class="row row--check"><span class="row-title">Folders <span class="row-arrow">→ Tab groups</span></span><input type="checkbox" id="profiles-import-folders" checked></label>
+                    <label class="row row--check"><span class="row-title"><span data-i18n="settings.profiles.import.favorites">Favorites &amp; browser pinned tabs</span> <span class="row-arrow" data-i18n="settings.profiles.import.favoritesArrow">→ Favorites</span></span><input type="checkbox" id="profiles-import-favorites" checked></label>
+                    <label class="row row--check"><span class="row-title"><span data-i18n="settings.profiles.import.bookmarks">Bookmarks</span> <span class="row-arrow" data-i18n="settings.profiles.import.bookmarksArrow">→ Pinned tabs</span></span><input type="checkbox" id="profiles-import-bookmarks" checked></label>
+                    <label class="row row--check"><span class="row-title"><span data-i18n="settings.profiles.import.openTabs">Open tabs</span> <span class="row-arrow" data-i18n="settings.profiles.import.openTabsArrow">→ Unpinned tabs</span></span><input type="checkbox" id="profiles-import-open-tabs"></label>
+                    <label class="row row--check"><span class="row-title"><span data-i18n="settings.profiles.import.folders">Folders</span> <span class="row-arrow" data-i18n="settings.profiles.import.foldersArrow">→ Tab groups</span></span><input type="checkbox" id="profiles-import-folders" checked></label>
                 </div>
-                <div class="group-subtitle">Other data</div>
+                <div class="group-subtitle" data-i18n="settings.profiles.import.otherData">Other data</div>
                 <div class="group-content profiles-import-options">
-                    <label class="row row--check"><span class="row-title">Browsing history</span><input type="checkbox" id="profiles-import-history" checked></label>
-                    <label class="row row--check"><span class="row-title">Saved passwords</span><input type="checkbox" id="profiles-import-passwords" checked></label>
-                    <label class="row row--check"><span class="row-title">Payment cards</span><input type="checkbox" id="profiles-import-cards" checked></label>
-                    <label class="row row--check"><span class="row-title">Addresses</span><input type="checkbox" id="profiles-import-addresses" checked></label>
-                    <label class="row row--check"><span class="row-title">Site permissions</span><input type="checkbox" id="profiles-import-permissions" checked></label>
-                    <label class="row row--check"><span class="row-title">Extensions</span><input type="checkbox" id="profiles-import-extensions" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.history">Browsing history</span><input type="checkbox" id="profiles-import-history" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.passwords">Saved passwords</span><input type="checkbox" id="profiles-import-passwords" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.cards">Payment cards</span><input type="checkbox" id="profiles-import-cards" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.addresses">Addresses</span><input type="checkbox" id="profiles-import-addresses" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.permissions">Site permissions</span><input type="checkbox" id="profiles-import-permissions" checked></label>
+                    <label class="row row--check"><span class="row-title" data-i18n="settings.profiles.import.extensions">Extensions</span><input type="checkbox" id="profiles-import-extensions" checked></label>
                 </div>
                 <div class="profiles-import-actions">
-                    <button type="button" id="profiles-import-folder">Choose profile folder…</button>
-                    <button type="button" id="profiles-import-run" class="primary">Import profile</button>
+                    <button type="button" id="profiles-import-folder" data-i18n="settings.profiles.import.chooseFolder">Choose profile folder…</button>
+                    <button type="button" id="profiles-import-run" class="primary" data-i18n="settings.profiles.import.run">Import profile</button>
                 </div>
                 <div class="profiles-import-preview" id="profiles-import-preview"></div>
                 <div class="profiles-status" id="profiles-import-status"></div>
@@ -5888,95 +7069,53 @@
             </div>
         </div>
 
-        <div class="pane" id="newtab-pane">
+        <div class="pane" id="tabbar-pane">
             <div class="group">
-                <div class="group-title" data-i18n="settings.group.newtab">New Tab</div>
+                <div class="group-title" data-i18n="settings.group.tabBar">Tab bar</div>
                 <div class="group-content">
                     <div class="row">
                         <div class="row-label">
-                            <div class="row-title" data-i18n="settings.newTabMode.title">New tab opens as</div>
-                            <div class="row-desc" data-i18n="settings.newTabMode.desc">Full start page or a compact spotlight search overlay</div>
+                            <div class="row-title" data-i18n="settings.tabBarLayout.title">Tab bar layout</div>
+                            <div class="row-desc" data-i18n="settings.tabBarLayout.desc">Side keeps tabs in a vertical strip. Top moves them into a horizontal bar above the page.</div>
                         </div>
-                        <div class="row-controls">
-                            <select id="new-tab-mode-select" class="settings-select">
-                                <option value="page" data-i18n="settings.newTabMode.page">Start page</option>
-                                <option value="spotlight" data-i18n="settings.newTabMode.spotlight">Spotlight search</option>
-                            </select>
+                        <select id="tab-bar-layout" aria-label="Tab bar layout" data-i18n-aria="settings.tabBarLayout.title">
+                            <option value="side" data-i18n="settings.tabBarLayout.side">Side</option>
+                            <option value="top" data-i18n="settings.tabBarLayout.top">Top</option>
+                            <option value="bottom" data-i18n="settings.tabBarLayout.bottom">Bottom</option>
+                        </select>
+                    </div>
+                    <div class="row" id="sidebar-side-row">
+                        <div class="row-label">
+                            <div class="row-title" data-i18n="settings.sidebarPosition.title">Tab bar side</div>
+                            <div class="row-desc" data-i18n="settings.sidebarPosition.desc">When the tab bar is on the side, choose left or right for every profile in this window.</div>
                         </div>
+                        <select id="sidebar-position">
+                            <option value="left" data-i18n="common.left">Left</option>
+                            <option value="right" data-i18n="common.right">Right</option>
+                        </select>
                     </div>
                     <div class="row">
                         <div class="row-label">
-                            <div class="row-title" data-i18n="settings.ntpWelcome.title">Show welcome</div>
-                            <div class="row-desc" data-i18n="settings.ntpWelcome.desc">Greeting above the search box</div>
+                            <div class="row-title" data-i18n="settings.pageFill.title">Fill the frame</div>
+                            <div class="row-desc" data-i18n="settings.pageFill.desc">The page fills the top, the bottom, and the outer edge. The gap beside the tab bar stays, with a line along that edge. Hiding the tab bar lets the page fill that side too.</div>
                         </div>
-                        <input type="checkbox" id="ntp-welcome-enabled">
-                    </div>
-                    <div class="ntp-welcome-subgroup" id="ntp-welcome-subgroup">
-                        <div class="row">
-                            <div class="row-label">
-                                <div class="row-title" data-i18n="settings.ntpGreeting.title">Greeting</div>
-                                <div class="row-desc" data-i18n="settings.ntpGreeting.desc">Time-of-day line above the search box - changes through the day</div>
-                            </div>
-                            <input type="checkbox" id="ntp-welcome-greeting">
-                        </div>
-                        <div class="row">
-                            <div class="row-label">
-                                <div class="row-title" data-i18n="settings.ntpName.title">Your name</div>
-                                <div class="row-desc" data-i18n="settings.ntpName.desc">Used in the greeting - defaults to User until you change it</div>
-                            </div>
-                            <div class="row-controls">
-                                <input type="text" id="ntp-greeting-name" placeholder="User" autocomplete="name" spellcheck="false" maxlength="64">
-                            </div>
-                        </div>
+                        <input type="checkbox" id="page-fill">
                     </div>
                     <div class="row">
                         <div class="row-label">
-                            <div class="row-title" data-i18n="settings.ntpAsk.title">Ask AI in suggestions</div>
-                            <div class="row-desc" data-i18n="settings.ntpAsk.desc">Shows Search and Ask AI rows at the top when you type in the search box</div>
+                            <div class="row-title" data-i18n="settings.showTabBarClear.title">Clear</div>
+                            <div class="row-desc" data-i18n="settings.showTabBarClear.desc">Shows Clear in the tab bar. It closes loose tabs.</div>
                         </div>
-                        <input type="checkbox" id="ntp-ai-search">
+                        <input type="checkbox" id="show-tab-bar-clear">
                     </div>
-                    <div class="row">
+                    <div class="row" id="sidebar-zoom-row">
                         <div class="row-label">
-                            <div class="row-title" data-i18n="settings.ntpGear.title">Settings shortcut</div>
-                            <div class="row-desc" data-i18n="settings.ntpGear.desc">Gear in the bottom-left corner of New Tab - opens this New Tab section</div>
+                            <div class="row-title" data-i18n="settings.sidebarZoom.title">Tab bar zoom</div>
+                            <div class="row-desc" id="sidebar-zoom-desc" data-i18n="settings.sidebarZoom.desc">How large tabs, icons, and controls look in the tab bar. 100% matches the current default size.</div>
                         </div>
-                        <input type="checkbox" id="ntp-show-settings-shortcut">
-                    </div>
-                </div>
-            </div>
-            <div class="group">
-                <div class="group-title" data-i18n="settings.group.widgets">Widgets</div>
-                <div class="group-content">
-                    <div class="row">
-                        <div class="row-label">
-                            <div class="row-title" data-i18n="settings.widgetsShow.title">Show widgets</div>
-                            <div class="row-desc">Tiles below search</div>
-                        </div>
-                        <input type="checkbox" id="ntp-widgets-enabled">
-                    </div>
-                    <div class="ntp-welcome-subgroup" id="ntp-widgets-subgroup">
-                        <div class="row">
-                            <div class="row-label">
-                                <div class="row-title" data-i18n="settings.widgetsBg.title">Widget backgrounds</div>
-                                <div class="row-desc" data-i18n="settings.widgetsBg.desc">Faint tile backgrounds behind each widget</div>
-                            </div>
-                            <input type="checkbox" id="ntp-widget-backgrounds">
-                        </div>
-                        <div class="row">
-                            <div class="row-label">
-                                <div class="row-title" data-i18n="settings.widgetsEdit.title">Edit button</div>
-                                <div class="row-desc">Show Edit under tiles</div>
-                            </div>
-                            <input type="checkbox" id="ntp-show-widgets-edit-button">
-                        </div>
-                        <div id="ntp-widgets-active-list" class="ntp-widgets-settings-list"></div>
-                        <div class="row">
-                            <div class="row-label">
-                                <div class="row-title" data-i18n="settings.widgetsClear.title">Clear all widgets</div>
-                                <div class="row-desc" data-i18n="settings.widgetsClear.desc">Remove every tile from your layout</div>
-                            </div>
-                            <button type="button" id="ntp-widgets-reset-layout">Clear</button>
+                        <div class="window-chrome-light-stack">
+                            <span class="window-chrome-light-value" id="sidebar-zoom-label">100%</span>
+                            <input type="range" id="sidebar-zoom" min="75" max="150" step="1" value="100">
                         </div>
                     </div>
                 </div>
@@ -5990,7 +7129,7 @@
                     <div class="row">
                         <div class="row-label">
                             <div class="row-title" data-i18n="settings.aiShow.title">Show AI features</div>
-                            <div class="row-desc" data-i18n="settings.aiShow.desc">Turn off to hide Ask on selected text, the chat sidebar, and Ask AI in the new tab search box</div>
+                            <div class="row-desc" data-i18n="settings.aiShow.desc">Ask chip, chat, and Spotlight Ask.</div>
                                 </div>
                         <input type="checkbox" id="ai-features-enabled">
                             </div>
@@ -6146,9 +7285,90 @@
                 </div>
             </div>
             <div class="group gestures-custom-group">
-                <div class="group-title">Custom gestures</div>
+                <div class="group-title" data-i18n="settings.gestures.customTitle">Custom gestures</div>
                 <div class="group-content">
                     <div id="custom-gestures-mount"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pane" id="about-pane">
+            <div class="about-hero">
+                <img class="about-logo" src="../Axis_logo.png" alt="" width="44" height="44">
+                <div>
+                    <div class="about-name">Axis</div>
+                    <div class="about-by">By: Abdelrahman Berchan &amp; Alex D.</div>
+                </div>
+            </div>
+            <div class="group">
+                <div class="group-title" data-i18n="settings.about.thisCopy">This copy</div>
+                <div class="group-content">
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.version">Version</div>
+                        <div class="row-controls"><span class="about-value" id="about-version-row">—</span></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.electron">Electron</div>
+                        <div class="row-controls"><span class="about-value" id="about-engine">—</span></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.chromium">Chromium</div>
+                        <div class="row-controls"><span class="about-value" id="about-chromium">—</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="group">
+                <div class="group-title" data-i18n="settings.about.updates">Updates</div>
+                <div class="group-content">
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.updates">Updates</div>
+                        <div class="row-controls">
+                            <button type="button" id="about-check" data-i18n="settings.about.check">Check for updates</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.automaticChecks">Automatic checks</div>
+                        <div class="row-controls">
+                            <input type="checkbox" id="about-auto-updates" checked>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.lastCheck">Last check</div>
+                        <div class="row-controls"><span class="about-value" id="about-last-check" data-i18n="settings.about.notYet">Not yet</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="group">
+                <div class="group-title" data-i18n="settings.about.help">Help</div>
+                <div class="group-content">
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.visitWebsite">Visit website</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://www.axis-browser.com/" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.shortcuts">Keyboard shortcuts</div>
+                        <div class="row-controls"><button type="button" data-about-section="shortcuts" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.viewLicense">View license</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://github.com/AbdelrahmanBerchan/Axis-Browser/blob/main/LICENSE.md" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.reportIssue">Report an issue</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://github.com/AbdelrahmanBerchan/Axis-Browser/issues" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.reportVuln">Report a vulnerability</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://github.com/AbdelrahmanBerchan/Axis-Browser/security" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.donate">Donate</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://www.patreon.com/cw/AbdelrahmanBerchan" data-i18n="common.open">Open</button></div>
+                    </div>
+                    <div class="row">
+                        <div class="row-title" data-i18n="settings.about.github">Visit GitHub page</div>
+                        <div class="row-controls"><button type="button" data-about-link="https://github.com/AbdelrahmanBerchan/Axis-Browser" data-i18n="common.open">Open</button></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -6262,11 +7482,10 @@
     
     <script src="axis-i18n.js"></script>
     <script src="axis-ui-fonts.js"></script>
-    <script src="axis-locale-packs.js"></script>
-    <script src="axis-locale-packs-more.js"></script>
-    <script src="axis-locale-packs-fix.js"></script>
-    <script src="axis-locale-quality.js"></script>
-    <script src="axis-locale-auto.js"></script>
+    <script src="axis-locale-index.js"></script>
+    <script src="axis-language-names.js"></script>
+    <script src="axis-locale-boot.js"></script>
+    <script src="axis-locale-split.js"></script>
     <script src="axis-profile-icons.js"></script>
     <script src="settings-inline-mid.js"></script>
     <script src="axis-ntp-widgets.js"></script>
