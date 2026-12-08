@@ -1,7 +1,7 @@
 {
   "name": "axis",
   "productName": "Axis",
-  "version": "0.3.2a",
+  "version": "0.3.3",
   "description": "A minimalistic, customizable, and beautiful browser built on Electron",
   "main": "src/main.js",
   "scripts": {
@@ -9,19 +9,24 @@
     "i18n:sync": "node scripts/i18n-sync-offline.js",
     "prebuild": "npm run i18n:sync",
     "start": "node scripts/run-electron.js",
+    "start:electron": "node scripts/run-electron.js",
     "dev": "node scripts/run-electron.js --dev",
     "build": "npx electron-builder",
-    "dist": "npx electron-builder --publish=never"
+    "dist": "npx electron-builder --publish=never",
+    "generate:dmg-background": "node scripts/generate-dmg-background.js",
+    "dist:mac": "npm run generate:dmg-background && CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --publish=never --mac dmg"
   },
   "overrides": {
     "ip-address": "^10.2.0",
-    "fast-uri": "^4.2.1",
-    "tar": "^7.5.22",
+    "fast-uri": "^4.2.3",
+    "undici": "^7.30.2",
+    "zod": "^4.6.7",
+    "tar": "^7.5.24",
     "ajv": "^8.18.0",
     "@develar/schema-utils": {
       "ajv": "^6.12.6"
     },
-    "minimatch": "^10.2.6",
+    "minimatch": "11.0.9",
     "brace-expansion": "^5.0.12",
     "picomatch": "4.0.7",
     "@xmldom/xmldom": "0.8.15",
@@ -29,9 +34,10 @@
     "tmp": "0.2.7",
     "form-data": "^4.0.6",
     "js-yaml": "^4.3.1",
-    "app-builder-lib": "^26.17.0",
+    "app-builder-lib": "^26.18.0",
     "@electron/get": "^5.1.0",
-    "builder-util-runtime": "^9.7.0"
+    "builder-util-runtime": "^9.7.0",
+    "cross-spawn": "^7.0.6"
   },
   "keywords": [
     "browser",
@@ -40,14 +46,14 @@
     "customizable"
   ],
   "author": "Axis Browser Team",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "GPL-3.0-or-later",
   "devDependencies": {
-    "electron": "41.10.6",
-    "electron-builder": "^26.17.0",
+    "electron": "45.3.1",
+    "electron-builder": "^26.18.0",
     "lodash": "^4.18.1",
-    "minimatch": "^10.2.6",
+    "minimatch": "11.0.9",
     "picomatch": "4.0.7",
-    "tar": "^7.5.22"
+    "tar": "^7.5.24"
   },
   "dependencies": {
     "@ghostery/adblocker-electron": "^2.18.2",
@@ -55,10 +61,13 @@
     "adm-zip": "^0.6.1",
     "dictionary-en": "^4.0.0",
     "electron-store": "^8.1.0",
-    "jimp": "^1.6.1",
+    "jimp": "^1.7.0",
     "lz4js": "^0.2.0",
     "nspell": "^2.1.5",
     "qrcode": "^1.5.4"
+  },
+  "optionalDependencies": {
+    "electron-liquid-glass": "^1.1.1"
   },
   "build": {
     "appId": "com.axis.browser",
@@ -71,6 +80,7 @@
     "asarUnpack": [
       "**/dictionary-en/**",
       "**/*.node",
+      "**/electron-liquid-glass/**",
       "**/src/preload.js",
       "**/src/webview-preload*.js"
     ],
@@ -79,6 +89,8 @@
       "scripts/suppress-stderr-patterns.js",
       "assets/**/*",
       "Axis_logo.png",
+      "LICENSE.md",
+      "changelog.md",
       "package.json",
       "!**/*.map",
       "!**/node_modules/@types/**",
@@ -86,12 +98,14 @@
       "!**/node_modules/**/{test,tests,__tests__,docs}/**"
     ],
     "icon": "Axis_logo.png",
+    "afterPack": "./scripts/macos-codesign-after-pack.js",
     "mac": {
       "category": "public.app-category.productivity",
       "icon": "assets/Axis.icns",
       "target": [
         "dmg"
       ],
+      "identity": null,
       "hardenedRuntime": false,
       "gatekeeperAssess": false,
       "extendInfo": {
@@ -139,16 +153,21 @@
       }
     ],
     "dmg": {
+      "background": "assets/dmg/background.png",
       "iconSize": 80,
+      "window": {
+        "width": 660,
+        "height": 400
+      },
       "contents": [
         {
-          "x": 130,
-          "y": 220,
+          "x": 178,
+          "y": 198,
           "type": "file"
         },
         {
-          "x": 410,
-          "y": 220,
+          "x": 482,
+          "y": 198,
           "type": "link",
           "path": "/Applications"
         }
