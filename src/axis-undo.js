@@ -19,7 +19,11 @@
 
     _isNativeUndoField(el) {
       if (!el || el.nodeType !== 1) return false;
-      if (el.closest?.('#url-bar-input, #url-bar-display, .url-bar-field, .url-bar-center')) {
+      if (
+        el.closest?.(
+          '#url-bar-input, #url-bar-display, .url-bar-field, .url-bar-center, .axis-split-pane-urlbar, .axis-split-pane-urlbar .url-bar-input, .axis-split-pane-urlbar .url-bar-field'
+        )
+      ) {
         return false;
       }
       if (el.tagName === 'INPUT') {
@@ -117,11 +121,45 @@
       this._syncUndoShortcutState();
     },
 
+    _sidebarSectionNodesForUndo(container, separator, newTabBtn, pinnedSection) {
+      const children = Array.from(container?.children || []);
+      const sepIdx = separator ? children.indexOf(separator) : children.length;
+      const nodes = [];
+        const live = (c) =>
+        c &&
+        c.classList &&
+        !c.classList.contains('closing') &&
+        c.dataset?.axisClosing !== '1';
+      if (pinnedSection) {
+        for (let i = 0; i < sepIdx; i++) {
+          const c = children[i];
+          if (!live(c)) continue;
+          if (c.classList.contains('tab') || c.classList.contains('tab-group')) nodes.push(c);
+        }
+      } else {
+        for (let i = sepIdx + 1; i < children.length; i++) {
+          const c = children[i];
+          if (c === newTabBtn || !live(c)) continue;
+          if (c.classList.contains('tab')) nodes.push(c);
+        }
+      }
+      return nodes;
+    },
+
     _getUndoTabSidebarIndex(tabId) {
       const tid = this._normalizeTabMapKey(tabId);
-      if (tid == null) return { inGroup: false, indexAmongSiblings: -1 };
-      const el = document.querySelector(`[data-tab-id="${tid}"]`);
-      if (!el?.parentNode) return { inGroup: false, indexAmongSiblings: -1 };
+      if (tid == null) return { inGroup: false, indexAmongSiblings: -1, indexInSection: -1 };
+      let el = document.querySelector(`[data-tab-id="${tid}"]`);
+      const tabsContainer = this.elements?.tabsContainer;
+      if (el?.classList?.contains('axis-split-hidden')) {
+        const sid = this.tabs.get(tid)?.splitViewId;
+        const pill =
+          sid && tabsContainer
+            ? tabsContainer.querySelector(`.axis-split-tab[data-split-id="${sid}"]`)
+            : null;
+        if (pill?.isConnected) el = pill;
+      }
+      if (!el?.parentNode) return { inGroup: false, indexAmongSiblings: -1, indexInSection: -1 };
 
       const parent = el.parentNode;
       if (parent.classList?.contains('tab-group-content')) {
@@ -133,14 +171,38 @@
         };
       }
 
-      const tabsContainer = this.elements?.tabsContainer;
+      const separator = this.elements?.tabsSeparator;
+      const newTabBtn = this.elements?.sidebarNewTabBtn;
       if (parent === tabsContainer) {
+        const children = Array.from(tabsContainer.children);
+        const sepIdx = separator ? children.indexOf(separator) : children.length;
+        const rawIdx = children.indexOf(el);
+        const pinnedSection = sepIdx < 0 || rawIdx < sepIdx;
+        const sectionNodes = this._sidebarSectionNodesForUndo(
+          tabsContainer,
+          separator,
+          newTabBtn,
+          pinnedSection
+        );
+        const indexInSection = sectionNodes.indexOf(el);
+        const refOf = (node) => {
+          if (!node) return null;
+          if (node.classList?.contains('axis-split-tab') && node.dataset?.splitId) {
+            return { splitId: String(node.dataset.splitId) };
+          }
+          if (node.dataset?.tabId) return { tabId: String(node.dataset.tabId) };
+          return null;
+        };
         return {
           inGroup: false,
-          indexAmongSiblings: Array.from(tabsContainer.children).indexOf(el)
+          pinnedSection,
+          indexAmongSiblings: rawIdx,
+          indexInSection,
+          before: refOf(sectionNodes[indexInSection - 1]),
+          after: refOf(sectionNodes[indexInSection + 1])
         };
       }
-      return { inGroup: false, indexAmongSiblings: -1 };
+      return { inGroup: false, indexAmongSiblings: -1, indexInSection: -1 };
     },
 
     _snapshotTabForUndo(tabId) {
@@ -173,6 +235,16 @@
       }
 
       const tabGroupId = tab.tabGroupId ?? null;
+      const splitViewId = tab.splitViewId ? String(tab.splitViewId) : null;
+      let splitPeerIds = [];
+      let splitSizes = null;
+      if (splitViewId && typeof this._splitMembers === 'function') {
+        splitPeerIds = this._splitMembers(splitViewId).filter((id) => id !== tid);
+        try {
+          const liveSizes = this._splitSizes?.get?.(splitViewId);
+          if (liveSizes) splitSizes = JSON.parse(JSON.stringify(liveSizes));
+        } catch (_) {}
+      }
       return {
         url,
         title: tab.title || 'Untitled',
@@ -186,7 +258,11 @@
         groupSnapshot: tabGroupId != null ? this._snapshotTabGroupForUndo(tabGroupId) : null,
         newTabPageState,
         sidebarIndex: this._getUndoTabSidebarIndex(tid),
-        wasActive: isCurrent
+        wasActive: isCurrent,
+        splitViewId,
+        splitOrder: Number.isFinite(tab.splitOrder) ? tab.splitOrder : null,
+        splitPeerIds,
+        splitSizes
       };
     },
 
@@ -215,20 +291,131 @@
       };
     },
 
-    _insertTabElementAtUndoIndex(tabId, sidebarIndex) {
-      if (!sidebarIndex || sidebarIndex.inGroup) return;
-      const idx = sidebarIndex.indexAmongSiblings;
-      if (idx < 0) return;
-      const el = document.querySelector(`[data-tab-id="${tabId}"]`);
+    _insertGroupElementAtUndoIndex(groupId, sidebarIndex) {
+      const idx =
+        sidebarIndex?.indexInSection >= 0
+          ? sidebarIndex.indexInSection
+          : sidebarIndex?.indexAmongSiblings;
+      if (idx == null || idx < 0) return;
       const container = this.elements?.tabsContainer;
-      if (!el || !container) return;
-      const children = Array.from(container.children);
-      const target = children[idx];
+      const separator = this.elements?.tabsSeparator;
+      if (!container) return;
+      const gKey = this.findTabGroupKey?.(groupId) ?? groupId;
+      const el = document.querySelector(`[data-tab-group-id="${gKey}"]`);
+      if (!el) return;
+      const sectionNodes = this._sidebarSectionNodesForUndo(
+        container,
+        separator,
+        this.elements?.sidebarNewTabBtn,
+        true
+      );
+      const target = sectionNodes[idx];
       if (target && target !== el) {
         container.insertBefore(el, target);
-      } else if (!target) {
-        container.appendChild(el);
+      } else if (!target && separator) {
+        container.insertBefore(el, separator);
       }
+    },
+
+    _undoNeighborNode(ref) {
+      if (!ref) return null;
+      const container = this.elements?.tabsContainer;
+      if (!container) return null;
+      if (ref.splitId) {
+        return container.querySelector(`.axis-split-tab[data-split-id="${ref.splitId}"]`);
+      }
+      if (!ref.tabId) return null;
+      const node = container.querySelector(`[data-tab-id="${ref.tabId}"]`);
+      if (!node) return null;
+      if (node.classList.contains('axis-split-hidden')) {
+        const sid = this.tabs.get(this._normalizeTabMapKey(ref.tabId))?.splitViewId;
+        if (sid) return container.querySelector(`.axis-split-tab[data-split-id="${sid}"]`) || node;
+      }
+      return node;
+    },
+
+    _placeNodeBesideUndoNeighbors(el, sidebarIndex) {
+      if (!el || !sidebarIndex) return false;
+      const after = this._undoNeighborNode(sidebarIndex.after);
+      if (after && after !== el && after.parentNode) {
+        after.parentNode.insertBefore(el, after);
+        return true;
+      }
+      const before = this._undoNeighborNode(sidebarIndex.before);
+      if (before && before !== el && before.parentNode) {
+        before.parentNode.insertBefore(el, before.nextSibling);
+        return true;
+      }
+      return false;
+    },
+
+    _insertTabElementAtUndoIndex(tabId, sidebarIndex) {
+      if (!sidebarIndex || sidebarIndex.inGroup) return;
+      const el = document.querySelector(`[data-tab-id="${tabId}"]`);
+      const container = this.elements?.tabsContainer;
+      const separator = this.elements?.tabsSeparator;
+      const newTabBtn = this.elements?.sidebarNewTabBtn;
+      if (!el || !container) return;
+
+      if (this._placeNodeBesideUndoNeighbors(el, sidebarIndex)) {
+        container.scrollTop = container.scrollTop;
+        return;
+      }
+
+      const tab = this.tabs.get(this._normalizeTabMapKey(tabId));
+      let pinnedSection = sidebarIndex.pinnedSection;
+      if (pinnedSection !== true && pinnedSection !== false) {
+        pinnedSection = !!(tab?.pinned || tab?.tabGroupId);
+      }
+      const idx =
+        sidebarIndex.indexInSection >= 0
+          ? sidebarIndex.indexInSection
+          : sidebarIndex.indexAmongSiblings;
+      if (idx < 0) return;
+
+      const sectionNodes = this._sidebarSectionNodesForUndo(
+        container,
+        separator,
+        newTabBtn,
+        pinnedSection
+      ).filter((node) => node !== el);
+      const target = sectionNodes[idx];
+      if (target && target !== el) {
+        container.insertBefore(el, target);
+      } else if (pinnedSection && separator) {
+        container.insertBefore(el, separator);
+      }
+    },
+
+    _restoreUndoSidebarDomPlacement(tabId, snapshot) {
+      if (!snapshot) return;
+      if (snapshot.groupSnapshot?.sidebarIndex >= 0 && snapshot.tabGroupId != null) {
+        this._insertGroupElementAtUndoIndex(snapshot.tabGroupId, {
+          indexInSection: snapshot.groupSnapshot.sidebarIndex,
+          pinnedSection: true
+        });
+      }
+      if (snapshot.sidebarIndex && !snapshot.sidebarIndex.inGroup) {
+        const index = { ...snapshot.sidebarIndex };
+        if (index.anchorTabId == null && Array.isArray(snapshot.splitPeerIds) && snapshot.splitPeerIds.length) {
+          index.anchorTabId = snapshot.splitPeerIds[0];
+        }
+        this._insertTabElementAtUndoIndex(tabId, index);
+      }
+    },
+
+    _pinUndoTabPlacement(tabId, snapshot) {
+      const place = () => {
+        try {
+          this._restoreUndoSidebarDomPlacement(tabId, snapshot);
+        } catch (_) {}
+      };
+      place();
+      requestAnimationFrame(() => {
+        place();
+        requestAnimationFrame(place);
+      });
+      setTimeout(place, 420);
     },
 
     _applyFullTabSnapshot(tabId, snapshot) {
@@ -258,18 +445,38 @@
       this._applyRecoveredTabState(tabId, snapshot);
     },
 
+    _syncActiveTabHighlight() {
+      const cur = this._normalizeTabMapKey(this.currentTab);
+      const curTab = cur != null ? this.tabs.get(cur) : null;
+      document.querySelectorAll('.tab.active').forEach((el) => el.classList.remove('active'));
+      if (cur == null) return;
+      document.querySelector(`[data-tab-id="${cur}"]`)?.classList.add('active');
+      if (curTab?.splitViewId) {
+        document
+          .querySelector(`.axis-split-tab[data-split-id="${curTab.splitViewId}"]`)
+          ?.classList.add('active');
+      }
+    },
+
     _restoreTabFromSnapshot(snapshot, options = {}) {
       if (!snapshot?.url) return null;
 
       const urlToLoad = this.sanitizeUrl(snapshot.url) || snapshot.url;
-      const shouldActivate = options.activate === true || snapshot.wasActive !== false;
+      /* Undo puts the tab back. It does not become the page you are looking at. */
+      const shouldActivate = options.activate === true;
+      /* Place the row before any switch. Activating first lets a later sync park the tab at the end. */
       const newTabId = this.createNewTab(urlToLoad, {
-        skipActivate: !shouldActivate,
+        skipActivate: true,
         preserveNewTabState: !!snapshot.newTabPageState,
-        animateEnter: true
+        skipEnterAnimation: true,
+        undoSidebarIndex: snapshot.sidebarIndex || null
       });
       const tab = this.tabs.get(newTabId);
       if (!tab) return null;
+
+      if (tab.webview && this._normalizeTabMapKey(this.currentTab) !== newTabId) {
+        try { this._styleInactiveTabWebview(tab.webview, newTabId); } catch (_) {}
+      }
 
       this._applyFullTabSnapshot(newTabId, snapshot);
 
@@ -292,9 +499,77 @@
           const idx = snapshot.sidebarIndex?.inGroup ? snapshot.sidebarIndex.indexInGroup : undefined;
           this.addTabToTabGroup(newTabId, gKey, true, idx);
         }
-      } else if (!snapshot.sidebarIndex?.inGroup) {
-        this._insertTabElementAtUndoIndex(newTabId, snapshot.sidebarIndex);
       }
+
+      this._pinUndoTabPlacement(newTabId, snapshot);
+
+      if (Array.isArray(snapshot.splitPeerIds) && snapshot.splitPeerIds.length) {
+        const peers = snapshot.splitPeerIds
+          .map((id) => this._normalizeTabMapKey(id))
+          .filter((id) => id != null && this.tabs.has(id));
+        if (peers.length) {
+          const peerSplit = this.tabs.get(peers[0])?.splitViewId;
+          const allInSameSplit =
+            peerSplit && peers.every((id) => this.tabs.get(id)?.splitViewId === peerSplit);
+          try {
+            if (allInSameSplit && typeof this.addTabToSplit === 'function') {
+              const idx =
+                Number.isFinite(snapshot.splitOrder) ? Math.max(0, snapshot.splitOrder) : peers.length;
+              this.addTabToSplit(peerSplit, newTabId, {
+                index: idx,
+                focus: false,
+                preserveSizes: true
+              });
+            } else if (typeof this.createSplitView === 'function') {
+              const order = peers.slice();
+              const insertAt =
+                Number.isFinite(snapshot.splitOrder)
+                  ? Math.max(0, Math.min(order.length, snapshot.splitOrder))
+                  : order.length;
+              order.splice(insertAt, 0, newTabId);
+              this.createSplitView(order, {
+                noFocus: true,
+                sizes: snapshot.splitSizes || null
+              });
+            }
+          } catch (_) {}
+          this._pinUndoTabPlacement(newTabId, snapshot);
+          try {
+            this._applySplitLayout?.();
+          } catch (_) {}
+        }
+      }
+
+      requestAnimationFrame(() => {
+        try { this._splitSyncSidebar?.(); } catch (_) {}
+        this._pinUndoTabPlacement(newTabId, snapshot);
+        const hidden = document.querySelector(`[data-tab-id="${newTabId}"]`);
+        if (hidden?.classList.contains('axis-split-hidden')) {
+          const sid = this.tabs.get(newTabId)?.splitViewId;
+          const pill = sid
+            ? document.querySelector(`.axis-split-tab[data-split-id="${sid}"]`)
+            : null;
+          if (pill) this._placeNodeBesideUndoNeighbors(pill, snapshot.sidebarIndex);
+        }
+        const stay = this._normalizeTabMapKey(this.currentTab);
+        if (stay !== newTabId) {
+          const live = this.tabs.get(newTabId);
+          if (live?.webview) {
+            try { this._styleInactiveTabWebview(live.webview, newTabId); } catch (_) {}
+          }
+        }
+        this._syncActiveTabHighlight?.();
+        const placed = document.querySelector(`[data-tab-id="${newTabId}"]`);
+        if (
+          placed &&
+          placed.dataset.axisEnterPlayed !== '1' &&
+          !placed.classList.contains('axis-split-hidden')
+        ) {
+          placed.dataset.axisEnterPlayed = '1';
+          this._animateTabEnter?.(placed, { animateEnter: true });
+        }
+        this._refreshTabsScrollEdges?.();
+      });
 
       if (!this.isIncognitoWindow) this.savePinnedTabs();
 
@@ -388,6 +663,37 @@
         }
 
         this.syncSidebarFromTabGroups();
+
+        for (const entry of data.tabs || []) {
+          const newId = tabIdMap.get(entry.oldTabId);
+          if (newId != null && entry.snapshot) {
+            this._restoreUndoSidebarDomPlacement(newId, entry.snapshot);
+          }
+        }
+        for (const g of data.groups || []) {
+          if (g.sidebarIndex >= 0) {
+            this._insertGroupElementAtUndoIndex(g.id, {
+              indexInSection: g.sidebarIndex,
+              pinnedSection: true
+            });
+          }
+        }
+        requestAnimationFrame(() => {
+          for (const entry of data.tabs || []) {
+            const newId = tabIdMap.get(entry.oldTabId);
+            if (newId != null && entry.snapshot) {
+              this._restoreUndoSidebarDomPlacement(newId, entry.snapshot);
+            }
+          }
+          for (const g of data.groups || []) {
+            if (g.sidebarIndex >= 0) {
+              this._insertGroupElementAtUndoIndex(g.id, {
+                indexInSection: g.sidebarIndex,
+                pinnedSection: true
+              });
+            }
+          }
+        });
 
         const activeOld = data.activeTabId;
         if (activeOld != null) {
@@ -574,7 +880,7 @@
         switch (action.type) {
           case 'close_tab': {
             const data = action.data || action.snapshot;
-            const newTabId = this._restoreTabFromSnapshot(data, { activate: data?.wasActive !== false });
+            const newTabId = this._restoreTabFromSnapshot(data, { activate: false });
             this._forgetClosedTabMatch(action.oldTabId, data);
             if (newTabId != null) {
               this.showNotification(`Undo: Restored ${data.customTitle || data.title}`, 'success');
@@ -583,6 +889,10 @@
             }
             break;
           }
+          case 'split_membership':
+            this.restoreSplitMembership?.(action.before);
+            this.showNotification('Undo: Split restored', 'success');
+            break;
           case 'clear_unpinned_batch':
             this._undoClearUnpinnedBatch(action.data);
             this.showNotification('Undo: Restored cleared tabs', 'success');
@@ -623,14 +933,127 @@
             void this._undoFavoriteIcon(action.favoriteId, action.previousIcon, action.previousIconType);
             this.showNotification('Undo: Favorite icon restored', 'success');
             break;
+          case 'split_close_batch': {
+            const data = action.data || {};
+            const snaps = Array.isArray(data.snapshots) ? data.snapshots : [];
+            const memberIds = [];
+            for (const snap of snaps) {
+              const newId = this._restoreTabFromSnapshot(snap, { activate: false, skipGroupAssign: true });
+              if (newId != null) memberIds.push(newId);
+            }
+            if (memberIds.length >= 2 && typeof this.createSplitView === 'function') {
+              this.createSplitView(memberIds, {
+                focusTabId: memberIds[0],
+                vertical: !!data.vertical
+              });
+            } else if (memberIds.length === 1) {
+              this.switchToTab(memberIds[0]);
+            }
+            this.showNotification('Undo: Restored split', 'success');
+            break;
+          }
+          case 'tidy_sections': {
+            const moves = Array.isArray(action.moves) ? action.moves : [];
+            for (let i = moves.length - 1; i >= 0; i--) {
+              const move = moves[i];
+              const key = this._normalizeTabMapKey(move.tabId);
+              const tab = key != null ? this.tabs.get(key) : null;
+              if (!tab) continue;
+              tab.tidySectionKey = move.prevSection || null;
+              tab.tidySectionLabel = null;
+              this.tabs.set(key, tab);
+            }
+            this._syncTidySectionDom?.();
+            this._reorderLooseTabsByTidySections?.();
+            this.showNotification('Undo: Tidy sections reverted', 'success');
+            break;
+          }
+          case 'tidy_tabs': {
+            const moves = Array.isArray(action.moves) ? action.moves : [];
+            for (let i = moves.length - 1; i >= 0; i--) {
+              const move = moves[i];
+              this.removeTabFromTabGroup(move.tabId, move.tabGroupId, true);
+              const key = this._normalizeTabMapKey(move.tabId);
+              const tab = key != null ? this.tabs.get(key) : null;
+              if (tab) {
+                tab.pinned = false;
+                tab.tabGroupId = undefined;
+                this.tabs.set(key, tab);
+              }
+              const el = this._getTabElement?.(move.tabId);
+              el?.classList.remove('pinned');
+              if (move.sidebarIndex) {
+                this._restoreUndoSidebarDomPlacement(move.tabId, { sidebarIndex: move.sidebarIndex });
+              }
+            }
+            try { this.syncSidebarFromTabGroups?.({ force: true }); } catch (_) {}
+            this.showNotification('Undo: Tidy', 'success');
+            break;
+          }
           case 'add_to_group':
             this.removeTabFromTabGroup(action.tabId, action.tabGroupId, true);
+            if (action.sidebarIndex) {
+              this._restoreUndoSidebarDomPlacement(action.tabId, {
+                sidebarIndex: action.sidebarIndex
+              });
+              requestAnimationFrame(() => {
+                this._restoreUndoSidebarDomPlacement(action.tabId, {
+                  sidebarIndex: action.sidebarIndex
+                });
+              });
+            }
             this.showNotification('Undo: Tab removed from group', 'success');
             break;
           case 'remove_from_group':
             this.addTabToTabGroup(action.tabId, action.tabGroupId, true, action.indexInGroup);
+            this._restoreUndoSidebarDomPlacement(action.tabId, {
+              sidebarIndex: action.sidebarIndex,
+              tabGroupId: action.tabGroupId,
+              groupSnapshot:
+                action.groupSidebarIndex >= 0
+                  ? { sidebarIndex: action.groupSidebarIndex }
+                  : null
+            });
+            requestAnimationFrame(() => {
+              this._restoreUndoSidebarDomPlacement(action.tabId, {
+                sidebarIndex: action.sidebarIndex,
+                tabGroupId: action.tabGroupId,
+                groupSnapshot:
+                  action.groupSidebarIndex >= 0
+                    ? { sidebarIndex: action.groupSidebarIndex }
+                    : null
+              });
+            });
             this.showNotification('Undo: Tab put back in group', 'success');
             break;
+          case 'delete_tab_group': {
+            const g = action.group;
+            if (g?.id != null) {
+              this._ensureGroupFromUndoSnapshot(g, g.id);
+              const key = this.findTabGroupKey(g.id);
+              const group = key != null ? this.tabGroups.get(key) : null;
+              if (group) {
+                const ids = (Array.isArray(action.memberIds) ? action.memberIds : [])
+                  .map((id) => this._normalizeTabMapKey(id))
+                  .filter((id) => id != null && this.tabs.has(id));
+                group.tabIds = ids;
+                group.open = g.open !== false;
+                group.name = g.name || group.name;
+                ids.forEach((id) => {
+                  const tab = this.tabs.get(id);
+                  if (!tab) return;
+                  tab.tabGroupId = group.id;
+                  tab.pinned = true;
+                  this.tabs.set(id, tab);
+                });
+                this.tabGroups.set(group.id, group);
+              }
+              try { this.syncSidebarFromTabGroups?.({ force: true }); } catch (_) {}
+              try { void this.saveTabGroups?.(); } catch (_) {}
+            }
+            this.showNotification('Undo: Tab group restored', 'success');
+            break;
+          }
           case 'delete_profile': {
             void (async () => {
               try {
