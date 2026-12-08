@@ -65,9 +65,9 @@
     { id: 'open-incognito-window', fn: 'BrowserApp.openIncognitoWindow()', desc: 'Open incognito window' },
     { id: 'next-profile', fn: 'BrowserApp.nextProfile()', desc: 'Switch to next profile' },
     { id: 'previous-profile', fn: 'BrowserApp.previousProfile()', desc: 'Switch to previous profile' },
-    { id: 'toggle-sidebar', fn: 'BrowserApp.toggleSidebar()', desc: 'Show or hide sidebar' },
-    { id: 'toggle-sidebar-position', fn: 'BrowserApp.toggleSidebarPosition()', desc: 'Move sidebar left/right' },
-    { id: 'toggle-sidebar-plus', fn: 'BrowserApp.toggleSidebarPlusMenu()', desc: 'Toggle sidebar + menu' },
+    { id: 'toggle-sidebar', fn: 'BrowserApp.toggleSidebar()', desc: 'Show or hide the tab bar' },
+    { id: 'toggle-sidebar-position', fn: 'BrowserApp.toggleSidebarPosition()', desc: 'Move the tab bar between left and right' },
+    { id: 'toggle-sidebar-plus', fn: 'BrowserApp.toggleSidebarPlusMenu()', desc: 'Open the tab bar menu' },
     { id: 'copy-url', fn: 'BrowserApp.copyCurrentUrl()', desc: 'Copy page URL' },
     { id: 'copy-url-markdown', fn: 'BrowserApp.copyUrlMarkdown()', desc: 'Copy URL as Markdown' },
     { id: 'copy-title', fn: 'BrowserApp.copyPageTitle()', desc: 'Copy page title' },
@@ -90,7 +90,6 @@
     { id: 'close-all-popups', fn: 'BrowserApp.closeAllPopups()', desc: 'Close open panels and menus' },
     { id: 'clear-history', fn: 'BrowserApp.clearHistory()', desc: 'Clear browsing history' },
     { id: 'add-to-favorites', fn: 'BrowserApp.addTabToFavorites()', desc: 'Add tab to favorites' },
-    { id: 'open-settings-newtab', fn: 'BrowserApp.openSettings("newtab")', desc: 'Settings → New tab' },
     { id: 'open-settings-vault', fn: 'BrowserApp.openSettings("vault")', desc: 'Settings → Vault' },
     { id: 'open-settings-extensions', fn: 'BrowserApp.openSettings("extensions")', desc: 'Settings → Extensions' },
     { id: 'open-settings-permissions', fn: 'BrowserApp.openSettings("permissions")', desc: 'Settings → Permissions' },
@@ -101,7 +100,26 @@
     { id: 'open-settings-history', fn: 'BrowserApp.openSettingsTab("history")', desc: 'Settings → History' },
     { id: 'open-permissions-settings', fn: 'BrowserApp.openSettings("permissions")', desc: 'Open permissions settings' },
     { id: 'open-gestures-settings', fn: 'BrowserApp.openSettings("gestures")', desc: 'Open gestures settings' },
-    { id: 'open-shortcuts-settings', fn: 'BrowserApp.openSettings("shortcuts")', desc: 'Open shortcuts settings' }
+    { id: 'open-shortcuts-settings', fn: 'BrowserApp.openSettings("shortcuts")', desc: 'Open shortcuts settings' },
+    { id: 'split-view-new-pane', fn: 'BrowserApp.splitNewPane()', desc: 'Add a new pane beside the current tab' },
+    { id: 'split-view-with-previous', fn: 'BrowserApp.splitWithPreviousTab()', desc: 'Split the current tab with the previously used tab' },
+    { id: 'split-view-unsplit', fn: 'BrowserApp.unsplitCurrentTab()', desc: 'Take the current tab out of its split' },
+    { id: 'split-view-close', fn: 'BrowserApp.closeSplitView()', desc: 'Close every tab in the current split' },
+    { id: 'split-view-next-pane', fn: 'BrowserApp.focusNextSplitPane()', desc: 'Focus the next split pane' },
+    { id: 'split-view-prev-pane', fn: 'BrowserApp.focusPreviousSplitPane()', desc: 'Focus the previous split pane' },
+    { id: 'tidy-loose-tabs', fn: 'BrowserApp.tidyLooseTabs()', desc: 'Group loose tabs that share a site' },
+    { id: 'jump-last-tab', fn: 'BrowserApp.switchToTab(recent)', desc: 'Jump back to the tab you were on' },
+    { id: 'jump-playing-tab', fn: 'BrowserApp.switchToTab(playing)', desc: 'Jump to the tab that is playing audio' },
+    { id: 'close-same-site', fn: 'BrowserApp.closeTab(same host)', desc: 'Close other tabs on this site' },
+    { id: 'copy-open-tab-urls', fn: 'navigator.clipboard.writeText(urls)', desc: 'Copy the address of every open tab' },
+    { id: 'mute-other-tabs', fn: 'BrowserApp.toggleTabMute(others)', desc: 'Mute every tab except the one you are on' },
+    { id: 'wake-sleeping-tabs', fn: 'BrowserApp._wakeAllSleepingTabs()', desc: 'Wake every sleeping tab' },
+    { id: 'sleep-background-tabs', fn: 'BrowserApp._setTabLifecycle(background)', desc: 'Sleep every tab you are not looking at' },
+    { id: 'cycle-tab-bar-layout', fn: 'BrowserApp.setTabBarLayoutFromChrome()', desc: 'Move the tab bar: side, top, then bottom' },
+    { id: 'toggle-float-address', fn: 'BrowserApp.applyUrlBarStyle()', desc: 'Switch the address bar between standard and float' },
+    { id: 'media-play-pause', fn: 'sidebar-media-play-btn.click()', desc: 'Play or pause the mini player' },
+    { id: 'media-picture-in-picture', fn: 'sidebar-media-pip-btn.click()', desc: 'Picture in picture for the mini player' },
+    { id: 'close-tabs-after', fn: 'BrowserApp.closeTab(after)', desc: 'Close unpinned tabs after this one' }
   ];
 
   const BY_ID = Object.fromEntries(CATALOG.map((e) => [e.id, e]));
@@ -182,6 +200,17 @@
       ]
     },
     {
+      label: 'BrowserApp — split view',
+      ids: [
+        'split-view-new-pane',
+        'split-view-with-previous',
+        'split-view-unsplit',
+        'split-view-close',
+        'split-view-next-pane',
+        'split-view-prev-pane'
+      ]
+    },
+    {
       label: 'BrowserApp — profiles & chrome',
       ids: [
         'next-profile',
@@ -226,7 +255,6 @@
     {
       label: 'BrowserApp — settings routes',
       ids: [
-        'open-settings-newtab',
         'open-settings-vault',
         'open-settings-extensions',
         'open-settings-permissions',
@@ -238,6 +266,24 @@
         'open-permissions-settings',
         'open-gestures-settings',
         'open-shortcuts-settings'
+      ]
+    },
+    {
+      label: 'BrowserApp — gestures',
+      ids: [
+        'tidy-loose-tabs',
+        'jump-last-tab',
+        'jump-playing-tab',
+        'close-same-site',
+        'copy-open-tab-urls',
+        'mute-other-tabs',
+        'wake-sleeping-tabs',
+        'sleep-background-tabs',
+        'cycle-tab-bar-layout',
+        'toggle-float-address',
+        'media-play-pause',
+        'media-picture-in-picture',
+        'close-tabs-after'
       ]
     }
   ];
