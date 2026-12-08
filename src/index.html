@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https: http: file:; connect-src 'self' https://api.groq.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.mistral.ai https://suggestqueries.google.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https: http: file:; connect-src 'self' ipc: http://ipc.localhost https://api.groq.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.mistral.ai https://suggestqueries.google.com https://geocoding-api.open-meteo.com https://api.open-meteo.com https://air-quality-api.open-meteo.com https://query1.finance.yahoo.com https://query2.finance.yahoo.com; media-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Axis Browser</title>
     <link rel="stylesheet" href="styles.css">
@@ -41,10 +41,13 @@
                         <!-- Pinned tabs will be added above the separator -->
                         <!-- Separator between pinned and unpinned tabs -->
                         <div id="tabs-separator" class="tabs-separator">
-                            <button class="clear-unpinned-btn" title="Clear all unpinned tabs" data-i18n-title="chrome.clearUnpinned">
-                                <span class="clear-text" data-i18n="common.clear">Clear</span>
-                                <i class="fas fa-arrow-down clear-arrow" aria-hidden="true"></i>
-                            </button>
+                            <span class="tabs-separator-line" aria-hidden="true"></span>
+                            <div class="tabs-sep-actions">
+                                <button type="button" class="clear-unpinned-btn" title="Clear all unpinned tabs" data-i18n-title="chrome.clearUnpinned">
+                                    <span class="clear-text" data-i18n="common.clear">Clear</span>
+                                    <i class="fas fa-arrow-down clear-arrow" aria-hidden="true"></i>
+                                </button>
+                            </div>
                         </div>
                         <button type="button" id="sidebar-new-tab-btn" class="sidebar-new-tab-btn" title="New Tab" data-i18n-title="chrome.newTab" draggable="false">
                             <span class="sidebar-new-tab-btn-content">
@@ -62,6 +65,7 @@
                 <div id="sidebar-update-banner" class="sidebar-update-banner hidden" hidden aria-live="polite">
                     <div class="sidebar-update-banner-card">
                         <div class="sidebar-update-banner-row">
+                            <i class="fas fa-arrow-up sidebar-update-banner-mark" aria-hidden="true"></i>
                             <div class="sidebar-update-banner-copy">
                                 <span class="sidebar-update-banner-title" id="sidebar-update-banner-title" data-i18n="chrome.updateAvailable">Update available</span>
                                 <span class="sidebar-update-banner-meta" id="sidebar-update-banner-meta"></span>
@@ -84,6 +88,9 @@
                         <div class="sidebar-media-dock-row">
                             <span class="sidebar-media-source-wrap" title="Source" aria-hidden="true" data-i18n-title="chrome.media">
                                 <span class="sidebar-media-source" id="sidebar-media-source-badge"></span>
+                                <button type="button" class="sidebar-media-chip-dismiss" id="sidebar-media-chip-dismiss" title="Pause and hide" aria-label="Pause and hide" data-i18n-title="chrome.pauseHide" data-i18n-aria="chrome.pauseHide">
+                                    <i class="fas fa-times" aria-hidden="true"></i>
+                                </button>
                             </span>
                             <button type="button" class="sidebar-media-meta-btn" id="sidebar-media-title-btn" title="Go to tab" data-i18n-title="chrome.goToTab">
                                 <span class="sidebar-media-title-mask" id="sidebar-media-title-mask">
@@ -181,6 +188,7 @@
                     <div class="webview-container">
                         <!-- Themed URL Bar -->
                         <div id="webview-url-bar" class="webview-url-bar">
+                            <div class="url-bar-float-row">
                             <div class="url-bar-left">
                                 <button type="button" class="url-bar-btn url-bar-downloads-btn" id="downloads-btn-footer" title="Downloads" data-i18n-title="chrome.downloads" aria-busy="false" aria-expanded="false">
                                     <span class="url-bar-dl-icon-wrap" aria-hidden="true">
@@ -235,6 +243,7 @@
                                 <button class="url-bar-chat-btn" id="url-bar-chat" title="Chat" data-i18n-title="chrome.chat">
                                     <span data-i18n="chrome.chat">Chat</span>
                                 </button>
+                            </div>
                             </div>
                         </div>
                         <div id="zoom-indicator" class="zoom-indicator hidden">
@@ -526,10 +535,6 @@
             <i class="fas fa-copy"></i>
             <span data-i18n="menu.duplicateGroup">Duplicate Tab Group</span>
         </div>
-        <div class="context-menu-item" id="change-tab-group-color-option">
-            <i class="fas fa-palette"></i>
-            <span data-i18n="menu.changeColor">Change Color</span>
-        </div>
         <div class="context-menu-item" id="change-tab-group-icon-option">
             <i class="fas fa-icons"></i>
             <span data-i18n="menu.changeIcon">Change Icon</span>
@@ -582,11 +587,29 @@
         <div class="context-menu-separator"></div>
         <div class="context-menu-item" id="sidebar-toggle-option">
             <i class="fas fa-sidebar"></i>
-            <span data-i18n="menu.toggleSidebar">Toggle Sidebar</span>
+            <span data-i18n="menu.toggleTabBar">Toggle Tab Bar</span>
         </div>
-        <div class="context-menu-item" id="sidebar-position-option">
+        <div class="context-menu-item context-menu-item--submenu" id="sidebar-placement-option">
             <i class="fas fa-arrows-alt-h"></i>
-            <span id="sidebar-position-context-text" data-i18n="menu.moveSidebarRight">Move Sidebar Right</span>
+            <span data-i18n="menu.tabBarPlacement">Tab Bar Placement</span>
+            <i class="fas fa-chevron-right context-menu-submenu-chevron" aria-hidden="true"></i>
+            <div id="sidebar-placement-submenu" class="context-submenu hidden" role="menu">
+                <div class="context-menu-item sidebar-placement-item" data-placement="side-left" id="sidebar-placement-side-left">
+                    <span data-i18n="menu.tabBarOnLeft">On Left</span>
+                </div>
+                <div class="context-menu-item sidebar-placement-item" data-placement="side-right" id="sidebar-placement-side-right">
+                    <span data-i18n="menu.tabBarOnRight">On Right</span>
+                </div>
+                <div class="context-menu-item sidebar-placement-item hidden" data-placement="layout-top" id="sidebar-placement-layout-top">
+                    <span data-i18n="settings.tabBarLayout.top">Top</span>
+                </div>
+                <div class="context-menu-item sidebar-placement-item hidden" data-placement="layout-bottom" id="sidebar-placement-layout-bottom">
+                    <span data-i18n="settings.tabBarLayout.bottom">Bottom</span>
+                </div>
+                <div class="context-menu-item sidebar-placement-item hidden" data-placement="layout-side" id="sidebar-placement-layout-side">
+                    <span data-i18n="settings.tabBarLayout.side">Side</span>
+                </div>
+            </div>
         </div>
     </div>
     
@@ -1092,6 +1115,17 @@
         </div>
 
         <div id="tab-ancestry-backdrop" class="tab-ancestry-backdrop hidden" aria-hidden="true"></div>
+        <div id="axis-audio-mixer-backdrop" class="tab-ancestry-backdrop hidden" aria-hidden="true"></div>
+        <div id="axis-audio-mixer-panel" class="tab-ancestry-panel axis-audio-mixer-panel hidden" role="dialog" aria-labelledby="axis-audio-mixer-heading" aria-modal="true">
+            <div class="tab-ancestry-arrow" aria-hidden="true"></div>
+            <div class="tab-ancestry-card">
+                <div class="tab-ancestry-header">
+                    <h3 id="axis-audio-mixer-heading" class="tab-ancestry-heading">Audio mixer</h3>
+                </div>
+                <div id="axis-audio-mixer-body" class="tab-ancestry-body axis-audio-mixer-body"></div>
+            </div>
+        </div>
+
         <div id="tab-ancestry-panel" class="tab-ancestry-panel hidden" role="dialog" aria-labelledby="tab-ancestry-heading" aria-modal="true">
             <div class="tab-ancestry-arrow" aria-hidden="true"></div>
             <div class="tab-ancestry-card">
@@ -1236,7 +1270,7 @@
                 <div class="ob-welcome-copy">
                     <h1 id="ob-welcome-title" class="ob-hero-title" data-i18n="onboarding.welcome">Welcome.</h1>
                     <p class="ob-hero-product">
-                        <span>Axis Browser</span>
+                        <span data-i18n="app.browser">Axis Browser</span>
                         <span class="ob-hero-logo" aria-hidden="true"></span>
                     </p>
                 </div>
@@ -1245,6 +1279,7 @@
                     <span class="ob-btn-arrow" aria-hidden="true">→</span>
                 </button>
             </section>
+
 
             <section class="ob-screen ob-screen--flow hidden" data-ob-screen="flow" hidden>
                 <header class="ob-header">
@@ -1258,230 +1293,150 @@
                 </header>
 
                 <div class="ob-body">
-                    <div class="ob-panel" data-ob-panel="language" hidden>
-                        <h2 class="ob-title" id="ob-language-title" data-i18n="onboarding.language.title">Your language</h2>
-                        <p class="ob-desc" data-i18n="onboarding.language.desc">Menus and Settings. Sites keep their own language.</p>
-                        <div class="ob-lang-stack">
-                            <select id="ob-ui-language-select" class="ob-native-select" aria-labelledby="ob-language-title"></select>
-                            <label class="ob-universal-row" id="ob-universal-language-option" for="ob-universal-language">
-                                <input type="checkbox" id="ob-universal-language" class="ob-native-check">
-                                <span class="ob-universal-copy">
-                                    <span class="ob-option-title" data-i18n="onboarding.language.universalTitle">Universal language</span>
-                                    <span class="ob-option-desc" data-i18n="onboarding.language.universalDesc">Use for every profile and Incognito.</span>
-                                </span>
-                            </label>
+                    <div class="ob-panel" data-ob-panel="license" hidden>
+                        <h2 class="ob-title" id="ob-license-title" data-i18n="onboarding.license.title">License</h2>
+                        <p class="ob-desc ob-desc--tight" data-i18n="onboarding.license.summary">GNU GPLv3. Read below, then accept to continue.</p>
+                        <div class="ob-group ob-license-card">
+                            <pre class="ob-license-preview" id="ob-license-text" aria-live="polite"></pre>
                         </div>
-                    </div>
-
-                    <div class="ob-panel" data-ob-panel="default" hidden>
-                        <h2 class="ob-title" id="ob-default-title" data-i18n="onboarding.default.title">Default browser</h2>
-                        <p class="ob-desc" data-i18n="onboarding.default.desc">Open web links from other apps in Axis. You can change this later in system settings.</p>
-                        <div class="ob-seg" role="radiogroup" aria-labelledby="ob-default-title">
-                            <button type="button" class="ob-seg-btn" data-ob-default="yes" aria-pressed="false">
-                                <span class="ob-seg-title" data-i18n="onboarding.default.yes">Yes, set as default</span>
-                                <span class="ob-seg-sub" data-i18n="onboarding.default.yesSub">Use Axis for http and https links</span>
-                            </button>
-                            <button type="button" class="ob-seg-btn" data-ob-default="no" aria-pressed="false">
-                                <span class="ob-seg-title" data-i18n="onboarding.default.no">Not now</span>
-                                <span class="ob-seg-sub" data-i18n="onboarding.default.noSub">Keep your current default browser</span>
-                            </button>
-                        </div>
-                        <p class="ob-hint" id="ob-default-hint" hidden></p>
-                    </div>
-
-                    <div class="ob-panel" data-ob-panel="search" hidden>
-                        <h2 class="ob-title" id="ob-search-title" data-i18n="onboarding.search.title">Search engine</h2>
-                        <p class="ob-desc" data-i18n="onboarding.search.desc">Used from the address bar and New Tab. Change anytime in Settings.</p>
-                        <div class="ob-choice-board" role="radiogroup" aria-labelledby="ob-search-title">
-                            <button type="button" class="ob-choice ob-choice--search" data-ob-search="google" aria-pressed="false">
-                                <span class="ob-choice-icon" aria-hidden="true"><img class="ob-brand-logo" src="assets/brands/google.svg" alt="" draggable="false" /></span>
-                                <span class="ob-choice-label">Google</span>
-                            </button>
-                            <button type="button" class="ob-choice ob-choice--search" data-ob-search="duckduckgo" aria-pressed="false">
-                                <span class="ob-choice-icon" aria-hidden="true"><img class="ob-brand-logo" src="assets/brands/duckduckgo.svg" alt="" draggable="false" /></span>
-                                <span class="ob-choice-label">DuckDuckGo</span>
-                            </button>
-                            <button type="button" class="ob-choice ob-choice--search" data-ob-search="bing" aria-pressed="false">
-                                <span class="ob-choice-icon" aria-hidden="true"><img class="ob-brand-logo" src="assets/brands/bing.svg" alt="" draggable="false" /></span>
-                                <span class="ob-choice-label">Bing</span>
-                            </button>
-                            <button type="button" class="ob-choice ob-choice--search" data-ob-search="yahoo" aria-pressed="false">
-                                <span class="ob-choice-icon" aria-hidden="true"><img class="ob-brand-logo" src="assets/brands/yahoo.svg" alt="" draggable="false" /></span>
-                                <span class="ob-choice-label">Yahoo</span>
-                            </button>
-                            <button type="button" class="ob-choice ob-choice--search" data-ob-search="yandex" aria-pressed="false">
-                                <span class="ob-choice-icon" aria-hidden="true"><img class="ob-brand-logo" src="assets/brands/yandex.svg" alt="" draggable="false" /></span>
-                                <span class="ob-choice-label">Yandex</span>
-                            </button>
+                        <div class="ob-license-actions" role="group" aria-label="License agreement" data-i18n-aria="onboarding.license.actionsAria">
+                            <button type="button" class="ob-license-choice ob-license-choice--decline" id="ob-license-decline" data-i18n="onboarding.license.decline">Decline</button>
+                            <button type="button" class="ob-license-choice" id="ob-license-accept" data-i18n="onboarding.license.accept">Accept</button>
                         </div>
                     </div>
 
                     <div class="ob-panel" data-ob-panel="data" hidden>
-                        <h2 class="ob-title" id="ob-data-title" data-i18n="onboarding.data.title">Your browsing data</h2>
-                        <p class="ob-desc" data-i18n="onboarding.data.desc">Import from Chrome, Edge, Firefox, and other browsers on this computer - or start clean.</p>
-                        <div class="ob-seg" role="radiogroup" aria-labelledby="ob-data-title">
+                        <h2 class="ob-title" id="ob-data-title" data-i18n="onboarding.data.title">Data</h2>
+                        <div class="ob-seg ob-seg--2 ob-seg--data" role="radiogroup" aria-labelledby="ob-data-title">
                             <button type="button" class="ob-seg-btn" data-ob-data="import" aria-pressed="false">
                                 <span class="ob-seg-title" data-i18n="onboarding.data.import">Import</span>
-                                <span class="ob-seg-sub" data-i18n="onboarding.data.importSub">Favorites, passwords, history, tabs, and more</span>
+                                <span class="ob-seg-sub" data-i18n="onboarding.data.importDesc">Bring over bookmarks, history, and profiles from another browser.</span>
                             </button>
                             <button type="button" class="ob-seg-btn" data-ob-data="fresh" aria-pressed="false">
-                                <span class="ob-seg-title" data-i18n="onboarding.data.fresh">Start fresh</span>
-                                <span class="ob-seg-sub" data-i18n="onboarding.data.freshSub">Skip import - you can do this later in Settings</span>
+                                <span class="ob-seg-title" data-i18n="onboarding.data.fresh">Fresh start</span>
+                                <span class="ob-seg-sub" data-i18n="onboarding.data.freshDesc">Empty Axis profile. You can import later in Settings.</span>
                             </button>
                         </div>
-                    </div>
-
-                    <div class="ob-panel" data-ob-panel="import" hidden>
-                        <h2 class="ob-title" id="ob-import-title" data-i18n="onboarding.import.title">Import</h2>
-                        <p class="ob-desc" data-i18n="onboarding.import.desc">Choose a browser, then profiles and what to bring over. The first profile merges into your current Axis profile; extras become new ones.</p>
-
-                        <div class="ob-section" id="ob-browser-section">
-                            <span class="ob-section-label" data-i18n="onboarding.import.browser">Browser</span>
-                            <div class="ob-browser-selected" id="ob-browser-selected" hidden></div>
-                            <div class="ob-browser-board" id="ob-browser-list" aria-label="Detected browsers">
-                                <div class="ob-empty" data-i18n="onboarding.import.looking">Looking for browsers…</div>
-                            </div>
-                        </div>
-
-                        <div class="ob-import-details" id="ob-profiles-wrap" hidden>
-                            <div class="ob-section">
-                                <span class="ob-section-label" data-i18n="onboarding.import.profiles">Profiles</span>
-                                <div class="ob-seg" role="radiogroup" aria-label="Profile selection mode">
-                                    <button type="button" class="ob-seg-btn" data-ob-profile-mode="all" aria-pressed="false">
-                                        <span class="ob-seg-title" data-i18n="onboarding.import.all">All profiles</span>
-                                        <span class="ob-seg-sub" data-i18n="onboarding.import.allSub">Bring everything over</span>
-                                    </button>
-                                    <button type="button" class="ob-seg-btn" data-ob-profile-mode="pick" aria-pressed="false">
-                                        <span class="ob-seg-title" data-i18n="onboarding.import.pick">Choose</span>
-                                        <span class="ob-seg-sub" data-i18n="onboarding.import.pickSub">Pick specific ones</span>
-                                    </button>
+                        <div id="ob-import-inline" class="ob-import-inline" hidden>
+                            <div id="ob-import-picker" class="ob-import-picker">
+                                <div class="ob-browser-board ob-browser-board--names" id="ob-browser-list" aria-label="Detected browsers" data-i18n-aria="onboarding.import.detectedBrowsers">
+                                    <div class="ob-empty" data-i18n="onboarding.import.looking">Looking…</div>
                                 </div>
-                                <div class="ob-profile-picks" id="ob-profile-list" hidden></div>
                             </div>
-
-                            <div class="ob-section">
-                                <span class="ob-section-label" data-i18n="onboarding.import.what">What to import</span>
-                                <div class="ob-import-chips" id="ob-import-options"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="ob-panel" data-ob-panel="look" hidden>
-                        <h2 class="ob-title" id="ob-look-title" data-i18n="onboarding.look.title">Look &amp; layout</h2>
-                        <p class="ob-desc" data-i18n="onboarding.look.desc">Appearance for menus and chrome, your theme color, and which side the sidebar sits on.</p>
-
-                        <div class="ob-section">
-                            <span class="ob-section-label" data-i18n="onboarding.look.appearance">Appearance</span>
-                            <div class="ob-seg ob-seg--3" role="radiogroup" aria-label="Appearance">
-                                <button type="button" class="ob-seg-btn" data-ob-ui-theme="dark" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.dark">Dark</span></button>
-                                <button type="button" class="ob-seg-btn" data-ob-ui-theme="light" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.light">Light</span></button>
-                                <button type="button" class="ob-seg-btn" data-ob-ui-theme="system" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.system">System</span></button>
-                            </div>
-                        </div>
-
-                        <div class="ob-section">
-                            <span class="ob-section-label" data-i18n="onboarding.look.themeColor">Theme color</span>
-                            <label class="ob-color-field" for="ob-theme-color">
-                                <input type="color" id="ob-theme-color" class="ob-color-picker" value="#1a1a1a" aria-label="Theme color" />
-                                <span class="ob-color-meta">
-                                    <span class="ob-color-meta-label" data-i18n="onboarding.look.anyColor">Any color</span>
-                                    <input type="text" id="ob-theme-hex" class="ob-color-hex" value="#1A1A1A" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Theme color hex" />
-                                </span>
-                            </label>
-                        </div>
-
-                        <div class="ob-section">
-                            <span class="ob-section-label" data-i18n="onboarding.look.sidebar">Sidebar</span>
-                            <div class="ob-seg" role="radiogroup" aria-label="Sidebar position">
-                                <button type="button" class="ob-seg-btn" data-ob-sidebar="left" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="common.left">Left</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.look.leftSub">Tabs on the left (default)</span>
-                                </button>
-                                <button type="button" class="ob-seg-btn" data-ob-sidebar="right" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="common.right">Right</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.look.rightSub">Tabs on the right</span>
-                                </button>
+                            <div id="ob-import-setup" class="ob-import-setup" hidden>
+                                <div class="ob-import-setup-bar">
+                                    <button type="button" class="ob-text-btn" id="ob-import-change-browser" data-i18n="onboarding.import.changeBrowser">Change browser</button>
+                                </div>
+                                <div class="ob-browser-selected" id="ob-browser-selected" hidden></div>
+                                <div class="ob-import-block">
+                                    <span class="ob-section-label" data-i18n="onboarding.import.profilesTitle">Profiles</span>
+                                    <div id="ob-profile-list" class="ob-profile-picks"></div>
+                                </div>
+                                <div class="ob-import-block">
+                                    <span class="ob-section-label" data-i18n="onboarding.import.whatToImport">What to import</span>
+                                    <div id="ob-import-options" class="ob-import-options-grid" role="group" aria-labelledby="ob-data-title"></div>
+                                    <p id="ob-import-preview" class="ob-import-preview" aria-live="polite"></p>
+                                    <div class="ob-import-run-row">
+                                        <button type="button" class="ob-btn ob-btn--primary" id="ob-import-run-btn" data-i18n="onboarding.import.run">Import now</button>
+                                        <p id="ob-import-run-status" class="ob-import-run-status" role="status" aria-live="polite" hidden></p>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="ob-panel" data-ob-panel="you" hidden>
-                        <h2 class="ob-title" id="ob-you-title" data-i18n="onboarding.you.title">What should we call you?</h2>
-                        <p class="ob-desc" data-i18n="onboarding.you.desc">Used in the New Tab greeting. You can change this later in Settings.</p>
-                        <label class="ob-name-field" for="ob-greeting-name">
-                            <span class="ob-name-label" data-i18n="onboarding.you.name">Your name</span>
-                            <input type="text" id="ob-greeting-name" class="ob-name-input" maxlength="48" placeholder="Optional" data-i18n-placeholder="common.optional" autocomplete="nickname" spellcheck="false" />
-                        </label>
-                    </div>
-
-                    <div class="ob-panel" data-ob-panel="features" hidden>
-                        <h2 class="ob-title" id="ob-features-title" data-i18n="onboarding.features.title">Features</h2>
-                        <p class="ob-desc" data-i18n="onboarding.features.desc">A few core options - change anything later in Settings.</p>
-
-                        <div class="ob-section">
-                            <span class="ob-section-label" data-i18n="onboarding.features.extras">Extras</span>
-                            <div class="ob-feature-board">
-                                <button type="button" class="ob-feature-card is-on" data-ob-feature="adBlockerEnabled" aria-pressed="true">
-                                    <span class="ob-feature-card-top">
-                                        <span class="ob-row-title" data-i18n="onboarding.features.adblock">Privacy protection</span>
-                                        <span class="ob-feature-state">On</span>
-                                    </span>
-                                    <span class="ob-row-desc" data-i18n="onboarding.features.adblockDesc">Blocks ads, trackers, and fingerprinting. Use the shield in the URL bar for site exceptions.</span>
-                                </button>
-                                <button type="button" class="ob-feature-card is-on" data-ob-feature="aiFeaturesEnabled" aria-pressed="true">
-                                    <span class="ob-feature-card-top">
-                                        <span class="ob-row-title" data-i18n="onboarding.features.ai">AI features</span>
-                                        <span class="ob-feature-state">On</span>
-                                    </span>
-                                    <span class="ob-row-desc" data-i18n="onboarding.features.aiDesc">Ask AI, chat, and related New Tab options.</span>
-                                </button>
+                    <div class="ob-panel" data-ob-panel="personalize" hidden>
+                        <h2 class="ob-title" id="ob-personalize-title" data-i18n="onboarding.personalize.title">Language &amp; look</h2>
+                        <div class="ob-group ob-settings-rows ob-settings-rows--roomy">
+                            <div class="ob-settings-row">
+                                <span class="ob-settings-row-label" data-i18n="onboarding.language.title">Language</span>
+                                <div class="ob-select-field">
+                                    <select id="ob-ui-language-select" class="ob-settings-select" aria-labelledby="ob-personalize-title"></select>
+                                </div>
                             </div>
-                        </div>
-
-                        <div class="ob-section ob-section--unpinned">
-                            <span class="ob-section-label" data-i18n="onboarding.features.unpinned">Clear unpinned tabs</span>
-                            <p class="ob-section-hint" data-i18n="onboarding.features.unpinnedHint">Pinned tabs stay. Unpinned tabs and groups follow this rule.</p>
-                            <div class="ob-seg ob-seg--unpinned" role="radiogroup" aria-label="Clear unpinned tabs">
-                                <button type="button" class="ob-seg-btn" data-ob-unpinned="app-close" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="onboarding.features.appClose">When Axis closes</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.features.appCloseSub">Clear when you quit the app</span>
-                                </button>
-                                <button type="button" class="ob-seg-btn" data-ob-unpinned="custom" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="onboarding.features.custom">Custom interval</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.features.customSub">Set your own time</span>
-                                </button>
-                                <button type="button" class="ob-seg-btn" data-ob-unpinned="24h" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="onboarding.features.daily">Every day</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.features.dailySub">Clear once a day</span>
-                                </button>
-                                <button type="button" class="ob-seg-btn" data-ob-unpinned="never" aria-pressed="false">
-                                    <span class="ob-seg-title" data-i18n="onboarding.features.never">Never</span>
-                                    <span class="ob-seg-sub" data-i18n="onboarding.features.neverSub">Keep them until you close them</span>
-                                </button>
-                            </div>
-                            <div class="ob-unpinned-custom-row" id="ob-unpinned-custom-row" hidden>
-                                <span class="ob-unpinned-custom-label" data-i18n="onboarding.features.customLabel">Custom</span>
-                                <label class="ob-unpinned-custom-control" for="ob-unpinned-custom-minutes">
-                                    <span class="ob-unpinned-custom-prefix" data-i18n="onboarding.features.clearAfter">Clear after</span>
-                                    <input
-                                        type="number"
-                                        id="ob-unpinned-custom-minutes"
-                                        class="ob-unpinned-custom-input"
-                                        min="1"
-                                        max="10080"
-                                        step="1"
-                                        value="60"
-                                    />
-                                    <span class="ob-unpinned-custom-unit" data-i18n="common.minutes">minutes</span>
+                            <div class="ob-settings-row">
+                                <span class="ob-settings-row-label" data-i18n="onboarding.language.universalTitle">All profiles</span>
+                                <label class="ob-switch" for="ob-universal-language">
+                                    <input type="checkbox" id="ob-universal-language" />
+                                    <span class="ob-switch-slider" aria-hidden="true"></span>
                                 </label>
+                            </div>
+                            <div class="ob-settings-row">
+                                <span class="ob-settings-row-label" data-i18n="onboarding.look.appearance">Theme</span>
+                                <div class="ob-seg ob-seg--3 ob-seg--inline" role="radiogroup">
+                                    <button type="button" class="ob-seg-btn" data-ob-ui-theme="dark" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.dark">Dark</span></button>
+                                    <button type="button" class="ob-seg-btn" data-ob-ui-theme="light" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.light">Light</span></button>
+                                    <button type="button" class="ob-seg-btn" data-ob-ui-theme="system" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.system">System</span></button>
+                                </div>
+                            </div>
+                            <div class="ob-settings-row">
+                                <span class="ob-settings-row-label" data-i18n="onboarding.look.themeColor">Accent</span>
+                                <label class="ob-color-field" for="ob-theme-color">
+                                    <input type="color" id="ob-theme-color" class="ob-color-picker" value="#1a1a1a" aria-label="Theme color" data-i18n-aria="onboarding.look.themeColorAria" />
+                                    <input type="text" id="ob-theme-hex" class="ob-color-hex" value="#1A1A1A" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Theme color hex" data-i18n-aria="onboarding.look.themeColorHexAria" />
+                                </label>
+                            </div>
+                        </div>
+                        <div class="ob-section ob-section--roomy">
+                            <span class="ob-section-label" data-i18n="onboarding.urlBar.title">Address bar</span>
+                            <div class="ob-layout-grid ob-layout-grid--2 ob-layout-grid--spacious" role="radiogroup">
+                                <button type="button" class="ob-layout-opt" data-ob-url-bar="standard" aria-pressed="false">
+                                    <span class="ob-mini ob-mini--url-standard" aria-hidden="true">
+                                        <span class="ob-mini-toolbar ob-mini-toolbar--full"></span>
+                                        <span class="ob-mini-page"></span>
+                                    </span>
+                                    <span class="ob-layout-label" data-i18n="onboarding.urlBar.standard">Standard</span>
+                                    <span class="ob-layout-hint" data-i18n="onboarding.urlBar.standardHint">Always visible at the top of the page.</span>
+                                </button>
+                                <button type="button" class="ob-layout-opt" data-ob-url-bar="float" aria-pressed="false">
+                                    <span class="ob-mini ob-mini--url-float" aria-hidden="true">
+                                        <span class="ob-mini-toolbar ob-mini-toolbar--float"></span>
+                                        <span class="ob-mini-page"></span>
+                                    </span>
+                                    <span class="ob-layout-label" data-i18n="onboarding.urlBar.float">Float</span>
+                                    <span class="ob-layout-hint" data-i18n="onboarding.urlBar.floatHint">Hidden until you hover near the top edge.</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ob-panel ob-panel--layout" data-ob-panel="tabs" hidden>
+                        <h2 class="ob-title" id="ob-tabs-title" data-i18n="onboarding.tabLayout.title">Tabs</h2>
+                        <div class="ob-layout-grid ob-layout-grid--spacious" role="radiogroup" aria-labelledby="ob-tabs-title">
+                            <button type="button" class="ob-layout-opt" data-ob-tab-layout="side" aria-pressed="false">
+                                <span class="ob-mini ob-mini--tabs-side" aria-hidden="true">
+                                    <span class="ob-mini-rail"><span class="ob-mini-tab"></span><span class="ob-mini-tab"></span><span class="ob-mini-tab ob-mini-tab--active"></span></span>
+                                    <span class="ob-mini-page"></span>
+                                </span>
+                                <span class="ob-layout-label" data-i18n="onboarding.tabLayout.side">Sidebar</span>
+                            </button>
+                            <button type="button" class="ob-layout-opt" data-ob-tab-layout="top" aria-pressed="false">
+                                <span class="ob-mini ob-mini--tabs-top" aria-hidden="true">
+                                    <span class="ob-mini-tabstrip"><span class="ob-mini-tab"></span><span class="ob-mini-tab ob-mini-tab--active"></span><span class="ob-mini-tab"></span></span>
+                                    <span class="ob-mini-page"></span>
+                                </span>
+                                <span class="ob-layout-label" data-i18n="onboarding.tabLayout.top">Top</span>
+                            </button>
+                            <button type="button" class="ob-layout-opt" data-ob-tab-layout="bottom" aria-pressed="false">
+                                <span class="ob-mini ob-mini--tabs-bottom" aria-hidden="true">
+                                    <span class="ob-mini-page"></span>
+                                    <span class="ob-mini-tabstrip ob-mini-tabstrip--bottom"><span class="ob-mini-tab"></span><span class="ob-mini-tab ob-mini-tab--active"></span><span class="ob-mini-tab"></span></span>
+                                </span>
+                                <span class="ob-layout-label" data-i18n="onboarding.tabLayout.bottom">Bottom</span>
+                            </button>
+                        </div>
+                        <div class="ob-section ob-section--roomy" id="ob-sidebar-side-row">
+                            <span class="ob-section-label" data-i18n="onboarding.look.sidebar">Sidebar side</span>
+                            <div class="ob-seg ob-seg--2" role="radiogroup">
+                                <button type="button" class="ob-seg-btn" data-ob-sidebar="left" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.left">Left</span></button>
+                                <button type="button" class="ob-seg-btn" data-ob-sidebar="right" aria-pressed="false"><span class="ob-seg-title" data-i18n="common.right">Right</span></button>
                             </div>
                         </div>
                     </div>
 
                     <div class="ob-panel ob-panel--ready" data-ob-panel="ready" hidden>
-                        <span class="ob-ready-mark" aria-hidden="true"></span>
-                        <h2 class="ob-title" id="ob-ready-title" data-i18n="onboarding.ready.title">You’re ready</h2>
-                        <p class="ob-desc" data-i18n="onboarding.ready.desc">Review what we’ll apply, then open Axis.</p>
+                        <h2 class="ob-title" id="ob-ready-title" data-i18n="onboarding.ready.title">Ready</h2>
+                        <p class="ob-desc ob-desc--tight ob-ready-lead" data-i18n="onboarding.ready.lead">Here is what we will use when you open Axis.</p>
                         <div class="ob-group ob-summary" id="ob-ready-summary"></div>
                         <p class="ob-status" id="ob-ready-status" hidden></p>
                     </div>
@@ -1545,22 +1500,39 @@
                 </div>
             </div>
         </div>
+
+        <div class="ob-skip-overlay ob-confirm-overlay" id="ob-license-decline-overlay" role="alertdialog" aria-modal="true" aria-labelledby="ob-license-decline-title" aria-hidden="true" hidden>
+            <div class="ob-skip-overlay-panel ob-confirm-panel">
+                <h2 class="ob-skip-overlay-title" id="ob-license-decline-title" data-i18n="onboarding.license.declineTitle">Exit Axis?</h2>
+                <div class="ob-skip-overlay-copy">
+                    <p data-i18n="onboarding.license.declineBody">Without accepting the license, Axis will close. You can open Axis again and accept to continue setup.</p>
+                </div>
+                <div class="ob-skip-overlay-actions">
+                    <button type="button" class="ob-skip-overlay-btn ob-skip-overlay-btn--stay" id="ob-license-decline-cancel">
+                        <span class="ob-skip-overlay-btn-title" data-i18n="common.cancel">Cancel</span>
+                    </button>
+                    <button type="button" class="ob-skip-overlay-btn ob-skip-overlay-btn--exit" id="ob-license-decline-confirm">
+                        <span class="ob-skip-overlay-btn-title" data-i18n="onboarding.license.exitAxis">Close Axis</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
+
     <script src="axis-i18n.js"></script>
-    <script src="axis-locale-packs.js"></script>
-    <script src="axis-locale-packs-more.js"></script>
-    <script src="axis-locale-packs-fix.js"></script>
-    <script src="axis-locale-quality.js"></script>
-    <script src="axis-locale-auto.js"></script>
+    <script src="axis-locale-index.js"></script>
+    <script src="axis-language-names.js"></script>
+    <script src="axis-locale-boot.js"></script>
+    <script src="axis-locale-split.js"></script>
     <script src="axis-profile-icons.js"></script>
     <script src="axis-icon-picker.js"></script>
-    <script src="axis-ntp-greetings.js"></script>
     <script src="axis-ntp-widgets.js"></script>
     <script src="axis-profile-swipe.js"></script>
     <script src="axis-undo.js"></script>
+    <script src="axis-split-view.js"></script>
     <script src="axis-ai-providers.js"></script>
-    <script src="axis-onboarding.js"></script>
+        <script src="axis-onboarding.js"></script>
     <script src="axis-anchored-popover.js"></script>
     <script src="axis-tab-ancestry.js"></script>
     <script src="axis-site-style.js"></script>
