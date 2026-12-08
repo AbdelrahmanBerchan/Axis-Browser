@@ -8,7 +8,7 @@ function axisEnsureExtensionChromeApiShims() {
   try {
     const root = typeof globalThis !== 'undefined' ? globalThis : window;
     const chromeObj = root.chrome;
-    if (!chromeObj) return;
+    if (!chromeObj) return false;
     const noop = function () {
       const cb = arguments.length ? arguments[arguments.length - 1] : null;
       if (typeof cb === 'function') setTimeout(() => cb(), 0);
@@ -63,6 +63,7 @@ function axisEnsureExtensionChromeApiShims() {
     if (chromeObj.runtime && typeof chromeObj.runtime.setUninstallURL !== 'function') {
       chromeObj.runtime.setUninstallURL = noop;
     }
+    return true;
   } catch (_) {
     /* ignore */
   }
