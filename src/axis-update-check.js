@@ -3,16 +3,21 @@
  * Finds a newer release, shows a sidebar banner, prefetches the installer,
  * then Restart verifies, replaces the app after quit, and relaunches. User data is untouched.
  */
-const { app, dialog, shell, net, BrowserWindow } = require('electron');
+const { app, dialog, shell, net, BrowserWindow, webContents } = require('electron');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const AxisI18n = require('./axis-i18n');
-require('./axis-locale-packs');
-require('./axis-locale-packs-more');
-require('./axis-locale-packs-fix');
+
+function openHttps(url) {
+    try {
+        const u = new URL(String(url || ''));
+        if (u.protocol !== 'https:') return;
+        void shell.openExternal(u.href);
+    } catch (_) {}
+}
 
 function t(key, vars) {
     try {
@@ -44,6 +49,9 @@ let lastStatus = {
     packaged: false
 };
 
+let getLastUpdateCheckAt = () => 0;
+let setLastUpdateCheckAt = () => {};
+let automaticUpdateChecks = () => true;
 let getParentWindow = () => BrowserWindow.getFocusedWindow() || null;
 let quitForUpdate = async () => {
     app.quit();
@@ -145,6 +153,9 @@ function publicStatus(extra = {}) {
         releaseUrl: lastStatus.releaseUrl || '',
         packaged: isPackagedApp(),
         progress: typeof lastStatus.progress === 'number' ? lastStatus.progress : null,
+        ready: updatePackageReady(),
+        automatic: automaticUpdateChecks(),
+        lastChecked: Number(lastStatus.lastChecked) || Number(getLastUpdateCheckAt()) || null,
         ...extra
     };
 }
@@ -160,14 +171,36 @@ function setStatus(patch) {
     return publicStatus();
 }
 
+function updatePackageReady() {
+    if (!lastStatus.available || lastStatus.preview) return false;
+    if (!prefetch.path) return false;
+    try {
+        return fs.existsSync(prefetch.path);
+    } catch (_) {
+        return false;
+    }
+}
+
 function broadcastStatus() {
     const payload = publicStatus();
+    const sent = new Set();
+    const send = (wc) => {
+        if (!wc || wc.isDestroyed?.() || sent.has(wc.id)) return;
+        sent.add(wc.id);
+        try {
+            wc.send('axis-update-status', payload);
+        } catch (_) {}
+    };
     for (const win of BrowserWindow.getAllWindows()) {
         if (!win || win.isDestroyed()) continue;
-        try {
-            win.webContents.send('axis-update-status', payload);
-        } catch (_) {}
+        send(win.webContents);
     }
+    try {
+        for (const wc of webContents.getAllWebContents()) {
+            const url = String(wc.getURL?.() || '');
+            if (url.includes('settings.html')) send(wc);
+        }
+    } catch (_) {}
 }
 
 function fetchBuffer(url, headers = {}) {
@@ -849,7 +882,7 @@ async function checkForUpdates(options = {}) {
                         cancelId: 1
                     })
                     .then((res) => {
-                        if (res.response === 0) void shell.openExternal(release.htmlUrl);
+                        if (res.response === 0) openHttps(release.htmlUrl);
                     });
             }
             return { ok: true, updateAvailable: false, indeterminate: true };
@@ -898,23 +931,23 @@ async function checkForUpdates(options = {}) {
         return { ok: false, error: err && err.message ? err.message : 'Update check failed' };
     } finally {
         checkInProgress = false;
+        lastStatus.lastChecked = Date.now();
+        try { setLastUpdateCheckAt(lastStatus.lastChecked); } catch (_) {}
+        broadcastStatus();
     }
 }
 
 async function applyAvailableUpdate() {
     if (applyInProgress) return { ok: false, busy: true };
-    if (lastStatus.preview) {
-        return { ok: false, preview: true, message: 'This is only a preview of the banner.' };
-    }
     if (!lastRelease || !lastStatus.available) {
         return { ok: false, message: t('update.noReady') };
     }
     if (!isPackagedApp()) {
-        setStatus({
-            status: 'error',
-            message: t('update.unpackaged')
-        });
-        return { ok: false, unpackaged: true };
+        app.relaunch();
+        setTimeout(() => {
+            app.quit();
+        }, 50);
+        return { ok: true, relaunched: true };
     }
 
     const assets = pickReleaseAssets(lastRelease.assets);
@@ -924,7 +957,7 @@ async function applyAvailableUpdate() {
             message: t('update.noInstaller')
         });
         try {
-            await shell.openExternal(lastRelease.htmlUrl);
+            openHttps(lastRelease.htmlUrl);
         } catch (_) {}
         return { ok: false, message: 'No installer asset' };
     }
@@ -953,17 +986,6 @@ async function applyAvailableUpdate() {
 }
 
 function dismissUpdateBanner() {
-    if (lastStatus.preview) {
-        lastStatus = {
-            ...lastStatus,
-            available: false,
-            preview: false,
-            status: 'idle',
-            message: ''
-        };
-        broadcastStatus();
-        return publicStatus();
-    }
     if (lastStatus.version) {
         dismissedVersion = lastStatus.version;
         try {
@@ -976,24 +998,6 @@ function dismissUpdateBanner() {
         preview: false,
         status: 'idle',
         message: ''
-    };
-    broadcastStatus();
-    return publicStatus();
-}
-
-function previewUpdateBanner() {
-    const version = currentVersionLabel() || '99.0.0';
-    const repo = resolveGithubRepo();
-    lastStatus = {
-        available: true,
-        preview: true,
-        version,
-        channel: 'preview',
-        currentVersion: version,
-        status: 'available',
-        message: '',
-        releaseUrl: `https://github.com/${repo}/releases`,
-        packaged: isPackagedApp()
     };
     broadcastStatus();
     return publicStatus();
@@ -1012,10 +1016,6 @@ function getCheckForUpdatesMenuItem() {
     };
 }
 
-function getPreviewUpdateBannerMenuItem() {
-    return null;
-}
-
 function install(options = {}) {
     if (typeof options.getParentWindow === 'function') {
         getParentWindow = options.getParentWindow;
@@ -1029,17 +1029,29 @@ function install(options = {}) {
     if (typeof options.setDismissedUpdateVersion === 'function') {
         setDismissedUpdateVersion = options.setDismissedUpdateVersion;
     }
+    if (typeof options.automaticUpdateChecks === 'function') {
+        automaticUpdateChecks = options.automaticUpdateChecks;
+    }
+    if (typeof options.getLastUpdateCheckAt === 'function') {
+        getLastUpdateCheckAt = options.getLastUpdateCheckAt;
+    }
+    if (typeof options.setLastUpdateCheckAt === 'function') {
+        setLastUpdateCheckAt = options.setLastUpdateCheckAt;
+    }
+    const savedCheck = Number(getLastUpdateCheckAt()) || 0;
+    if (savedCheck) lastStatus.lastChecked = savedCheck;
     dismissedVersion = String(getDismissedUpdateVersion() || '').trim();
     lastStatus.currentVersion = currentVersionLabel();
     lastStatus.packaged = isPackagedApp();
     const runSilentCheck = () => {
         if (isUpdateCheckDisabled()) return;
+        if (!automaticUpdateChecks()) return;
         void checkForUpdates({ silent: true });
     };
     setTimeout(runSilentCheck, 8000);
     // Re-check periodically so a new GitHub release shows up without relaunching.
     if (!install._interval) {
-        install._interval = setInterval(runSilentCheck, 6 * 60 * 60 * 1000);
+        install._interval = setInterval(runSilentCheck, 60 * 60 * 1000);
         if (typeof install._interval.unref === 'function') install._interval.unref();
     }
 }
@@ -1049,10 +1061,8 @@ module.exports = {
     checkForUpdates,
     applyAvailableUpdate,
     dismissUpdateBanner,
-    previewUpdateBanner,
     getUpdateStatus,
     getCheckForUpdatesMenuItem,
-    getPreviewUpdateBannerMenuItem,
     compareVersions,
     parseVersionParts,
     isShellIpc
