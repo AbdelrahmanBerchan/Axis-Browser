@@ -12,7 +12,6 @@
     if (!panel) return;
     const sidebarInset = opts.sidebarInset ?? 8;
     const gap = opts.gap ?? 4;
-    const arrowSize = opts.arrowSize ?? 8;
     const panelWidth = opts.panelWidth ?? 248;
     const vh = window.innerHeight || document.documentElement.clientHeight;
     const vw = window.innerWidth || document.documentElement.clientWidth;
@@ -54,70 +53,73 @@
       anchorBottom = 92;
     }
 
-    if (tabsScroller && anchorEl && tabsScroller.contains(anchorEl)) {
-      try {
-        const sr = tabsScroller.getBoundingClientRect();
-        anchorTop = Math.max(anchorTop, sr.top + 4);
-        anchorBottom = Math.min(anchorBottom, sr.bottom - 4);
-        if (anchorBottom <= anchorTop) {
-          anchorTop = sr.top + 8;
-          anchorBottom = sr.bottom - 8;
-        }
-      } catch (_) {}
-    }
+    const placement = opts.tabBarPlacement || 'side';
+    const horizontalBar = placement === 'top' || placement === 'bottom';
+    const contentArea = document.getElementById('content-area');
+    const contentRect = horizontalBar ? contentArea?.getBoundingClientRect?.() : null;
 
-    const sideLeft = sideRect ? sideRect.left + sidebarInset : sidebarInset;
-    const sideRight = sideRect ? sideRect.right - sidebarInset : vw - sidebarInset;
+    let sideLeft = sideRect ? sideRect.left + sidebarInset : sidebarInset;
+    let sideRight = sideRect ? sideRect.right - sidebarInset : vw - sidebarInset;
+    if (contentRect && contentRect.width > 80) {
+      sideLeft = contentRect.left + sidebarInset;
+      sideRight = contentRect.right - sidebarInset;
+    }
     const width = Math.min(panelWidth, Math.max(160, sideRight - sideLeft));
     let left = anchorX - width / 2;
     left = Math.max(sideLeft, Math.min(left, sideRight - width));
 
     panel.style.width = `${width}px`;
     panel.style.left = `${left}px`;
+    if (panel.parentElement !== document.body) document.body.appendChild(panel);
 
     const wasHidden = panel.classList.contains('hidden');
     const prevVis = panel.style.visibility;
-    const prevPos = panel.style.position;
     if (wasHidden) panel.classList.remove('hidden');
     panel.style.visibility = 'hidden';
     panel.style.position = 'fixed';
     panel.style.pointerEvents = 'none';
-    const measuredH = Math.max(panel.offsetHeight || 0, opts.minHeight || 120);
-    panel.style.visibility = prevVis || '';
-    panel.style.position = prevPos || '';
-    panel.style.pointerEvents = '';
-    if (wasHidden) panel.classList.add('hidden');
+    panel.style.maxHeight = '';
+    const arrowExtra = 14;
+    const naturalH = panel.offsetHeight || opts.minHeight || 80;
 
-    const spaceBelow = vh - anchorBottom - sidebarInset;
-    const spaceAbove = anchorTop - sidebarInset;
-    const need = measuredH + gap + arrowSize;
-    let below = spaceBelow >= need || spaceBelow >= spaceAbove;
-    if (spaceBelow < need && spaceAbove >= need) below = false;
-    else if (spaceBelow < need && spaceAbove < need) below = spaceBelow >= spaceAbove;
+    const edgeInset = 8;
+    const spaceBelow = Math.max(0, vh - anchorBottom - edgeInset);
+    const spaceAbove = Math.max(0, anchorTop - edgeInset);
+    let below = spaceBelow >= spaceAbove;
+    if (placement === 'bottom' && spaceAbove >= 160) below = false;
+    if (placement === 'top' && spaceBelow >= 160) below = true;
 
-    const anchorMidY = (anchorTop + anchorBottom) / 2;
-    if (below && spaceBelow < need && anchorMidY > vh * 0.62 && spaceAbove > spaceBelow) {
-      below = false;
-    }
-
+    const room = Math.max(48, (below ? spaceBelow : spaceAbove) - gap - 10);
+    const cap = Math.min(naturalH, room, vh - edgeInset * 2);
+    panel.style.maxHeight = 'none';
+    panel.style.overflow = 'visible';
+    const card = panel.querySelector('.tab-ancestry-card');
+    if (card) card.style.maxHeight = `${Math.max(48, Math.round(cap))}px`;
     panel.classList.toggle('is-anchor-below', below);
     panel.classList.toggle('is-anchor-above', !below);
+    /* Measure actual rendered panel height AFTER card maxHeight & anchor class are applied. */
+    const realH = Math.max(1, panel.offsetHeight || card?.offsetHeight || cap);
+    const placeGap = below ? gap + 2 : gap;
 
-    let top;
-    if (below) {
-      top = anchorBottom + gap;
-    } else {
-      top = anchorTop - gap - measuredH;
-    }
-    const maxTop = vh - sidebarInset - Math.min(measuredH, vh - sidebarInset * 2);
-    top = Math.max(sidebarInset, Math.min(top, maxTop));
+    let top = below
+      ? anchorBottom + placeGap
+      : anchorTop - placeGap - realH;
+    const maxTop = Math.max(edgeInset, vh - edgeInset - realH);
+    top = Math.max(edgeInset, Math.min(top, maxTop));
+
+    panel.style.top = `${Math.round(top)}px`;
+    panel.style.visibility = prevVis || '';
+    panel.style.pointerEvents = '';
+    if (wasHidden) panel.classList.add('hidden');
 
     panel.style.top = `${Math.round(top)}px`;
 
     const arrowX = Math.max(14, Math.min(anchorX - left, width - 14));
     if (arrow) {
       const showArrow = !!(anchorEl || anchorPoint);
-      arrow.style.display = showArrow ? '' : 'none';
+      arrow.style.display = showArrow ? 'block' : 'none';
+      arrow.style.opacity = showArrow ? '1' : '0';
+      arrow.style.visibility = showArrow ? 'visible' : 'hidden';
       arrow.style.left = `${arrowX}px`;
       arrow.style.marginLeft = '-7px';
     }
