@@ -117,9 +117,18 @@
   }
 
   function unwrapApiKey(rawKey) {
-    const k = String(rawKey || '').trim();
-    if (!k || k.startsWith('axisenc:v1:')) return '';
+    if (rawKey && typeof rawKey === 'object') {
+      if (typeof rawKey.apiKey === 'string') return unwrapApiKey(rawKey.apiKey);
+      return '';
+    }
+    const k = typeof rawKey === 'string' ? rawKey.trim() : '';
+    if (!k || k === '[object Object]') return '';
     return k;
+  }
+
+  function keyLooksSealed(key) {
+    const k = String(key || '').trim();
+    return k.startsWith('axisenc:v1:');
   }
 
   function sanitizeEntry(raw) {
@@ -127,7 +136,21 @@
     const provider = String(raw.provider || '').trim();
     const def = getProviderDef(provider);
     const apiKey = unwrapApiKey(raw.apiKey);
-    if (!def || !apiKey) return null;
+    if (!def) return null;
+    const id0 = String(raw.id || '').trim();
+    const sealed = keyLooksSealed(raw?.apiKey) || keyLooksSealed(apiKey);
+    if (!apiKey) {
+      if (id0 && sealed) {
+        return {
+          id: id0,
+          provider: def.id,
+          label: String(raw.label || '').trim().slice(0, 64),
+          apiKey: String(raw.apiKey).trim(),
+          model: String(raw.model || '').trim().slice(0, 120)
+        };
+      }
+      return null;
+    }
     const id = String(raw.id || '').trim() || createProviderId();
     const label = String(raw.label || '').trim().slice(0, 64);
     const model = String(raw.model || '').trim().slice(0, 120);
@@ -138,7 +161,23 @@
   function normalizeSettings(settings) {
     const s = settings && typeof settings === 'object' ? settings : {};
     const rawList = Array.isArray(s.aiProviders) ? s.aiProviders : [];
-    const aiProviders = rawList.map(sanitizeEntry).filter(Boolean);
+    const aiProviders = rawList
+      .map((raw) => {
+        const e = sanitizeEntry(raw);
+        if (e) return e;
+        const def = getProviderDef(String(raw?.provider || '').trim());
+        const id = String(raw?.id || '').trim();
+        const key = typeof raw?.apiKey === 'string' ? raw.apiKey.trim() : '';
+        if (!def || !id || !key) return null;
+        return {
+          id,
+          provider: def.id,
+          label: String(raw.label || '').trim().slice(0, 64),
+          apiKey: key,
+          model: String(raw.model || '').trim().slice(0, 120)
+        };
+      })
+      .filter(Boolean);
     let activeAiProviderId = String(s.activeAiProviderId || '').trim() || null;
 
     if (!aiProviders.length) {
@@ -167,7 +206,7 @@
   }
 
   function maskApiKey(key, providerId) {
-    const k = String(key || '').trim();
+    const k = unwrapApiKey(key);
     if (!k) return '';
     const def = getProviderDef(providerId);
     const hint = def?.keyPlaceholder || '…';
@@ -625,6 +664,9 @@
   async function chatCompletionStream(entry, messages, options = {}, onDelta) {
     const sanitized = sanitizeEntry(entry);
     if (!sanitized) throw new Error('No valid API key configured.');
+    if (keyLooksSealed(sanitized.apiKey)) {
+      throw new Error('This API key is locked. Open Settings → AI Chat and save the key again.');
+    }
     const def = getProviderDef(sanitized.provider);
     if (!def) throw new Error(`Unknown provider: ${sanitized.provider}`);
     if (typeof onDelta !== 'function') {
@@ -756,6 +798,9 @@
   async function chatCompletion(entry, messages, options = {}) {
     const sanitized = sanitizeEntry(entry);
     if (!sanitized) throw new Error('No valid API key configured.');
+    if (keyLooksSealed(sanitized.apiKey)) {
+      throw new Error('This API key is locked. Open Settings → AI Chat and save the key again.');
+    }
     const def = getProviderDef(sanitized.provider);
     if (!def) throw new Error(`Unknown provider: ${sanitized.provider}`);
     if (def.kind === 'gemini') {
@@ -771,6 +816,7 @@
     listProviderDefs,
     getProviderDef,
     createProviderId,
+    unwrapApiKey,
     sanitizeEntry,
     normalizeSettings,
     getActiveEntry,
