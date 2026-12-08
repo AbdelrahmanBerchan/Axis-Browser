@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https: http: file:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark" id="axis-whatsnew-color-scheme">
+    <title data-i18n="chrome.whatsNew">What’s new</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        html { background: #101012; }
+        html:not(.axis-dark) { background: #f4f4f6; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #f5f5f7;
+            background: #101012;
+            -webkit-font-smoothing: antialiased;
+        }
+        html:not(.axis-dark) body { color: #1d1d1f; background: #f4f4f6; }
+        .whats-new-wrap {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 32px 24px 48px;
+        }
+        .whats-new-title {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-bottom: 20px;
+        }
+        .whats-new-body {
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-size: 13px;
+            line-height: 1.6;
+            opacity: 0.92;
+        }
+        .whats-new-body h2,
+        .whats-new-body h3 {
+            font-size: 15px;
+            font-weight: 600;
+            margin: 1.25em 0 0.35em;
+        }
+        .whats-new-loading { opacity: 0.55; }
+    </style>
+</head>
+<body>
+    <main class="whats-new-wrap">
+        <h1 class="whats-new-title" id="whats-new-heading" data-i18n="chrome.whatsNew">What’s new</h1>
+        <article class="whats-new-body whats-new-loading" id="whats-new-body" aria-busy="true"></article>
+    </main>
+    <script src="axis-i18n.js"></script>
+    <script src="axis-locale-index.js"></script>
+    <script src="axis-locale-boot.js"></script>
+    <script src="axis-locale-split.js"></script>
+    <script src="whats-new.js"></script>
+</body>
+</html>
