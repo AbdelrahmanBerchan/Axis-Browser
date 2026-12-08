@@ -50,6 +50,7 @@
                 menu?.classList.add('hidden');
                 trigger?.setAttribute('aria-expanded', 'false');
                 settingsProfileMenuOpen = false;
+                profileMenuOutsideArmed = false;
             }
 
             function openSettingsProfileMenu() {
@@ -58,6 +59,10 @@
                 menu?.classList.remove('hidden');
                 trigger?.setAttribute('aria-expanded', 'true');
                 settingsProfileMenuOpen = true;
+                profileMenuOutsideArmed = false;
+                setTimeout(() => {
+                    profileMenuOutsideArmed = settingsProfileMenuOpen;
+                }, 0);
             }
 
             function toggleSettingsProfileMenu() {
@@ -142,7 +147,7 @@
                 wireSettingsProfileListHandlers();
             }
 
-            const INCOG_SETTINGS_SECTIONS = new Set(['customization', 'newtab', 'ai', 'shortcuts']);
+            const INCOG_SETTINGS_SECTIONS = new Set(['customization', 'tabbar', 'ai', 'shortcuts', 'about']);
 
             function isSettingsSectionAllowed(section) {
                 if (settingsEditingProfileId === 'incognito') {
@@ -204,9 +209,11 @@
                 e.stopPropagation();
                 toggleSettingsProfileMenu();
             });
+            let profileMenuOutsideArmed = false;
             document.addEventListener('click', (e) => {
                 if (!settingsProfileMenuOpen) return;
                 if (e.target.closest('#settings-profile-switch')) return;
+                if (!profileMenuOutsideArmed) return;
                 closeSettingsProfileMenu();
             });
             document.addEventListener('keydown', (e) => {
@@ -254,20 +261,25 @@
                 { action: 'toggle-chat', labelKey: 'shortcut.openChat' },
                 { action: 'settings', labelKey: 'shortcut.openSettings' },
                 { action: 'clear-history', labelKey: 'shortcut.clearHistory' },
-                { action: 'stop-loading', label: 'Stop loading' },
-                { action: 'toggle-notes', label: 'Toggle notes' },
-                { action: 'toggle-extensions', label: 'Toggle extensions' },
-                { action: 'toggle-adblock', label: 'Toggle ad blocker' },
-                { action: 'open-incognito-window', label: 'New incognito window' },
-                { action: 'copy-title', label: 'Copy page title' },
-                { action: 'open-settings-newtab', label: 'New tab settings' },
-                { action: 'open-settings-vault', label: 'Passwords & cards settings' },
-                { action: 'open-settings-extensions', label: 'Extensions settings' },
-                { action: 'open-settings-permissions', label: 'Site permissions settings' },
-                { action: 'open-settings-profiles', label: 'Profiles settings' },
-                { action: 'tab-volume-up', label: 'Tab volume up' },
-                { action: 'tab-volume-down', label: 'Tab volume down' },
-                { action: 'toggle-tab-mono', label: 'Toggle tab mono audio' },
+                { action: 'stop-loading', labelKey: 'shortcut.stopLoading' },
+                { action: 'toggle-notes', labelKey: 'shortcut.toggleNotes' },
+                { action: 'toggle-extensions', labelKey: 'shortcut.toggleExtensions' },
+                { action: 'toggle-adblock', labelKey: 'shortcut.toggleAdblock' },
+                { action: 'open-incognito-window', labelKey: 'shortcut.newIncognitoWindow' },
+                { action: 'copy-title', labelKey: 'shortcut.copyTitle' },
+                { action: 'open-settings-vault', labelKey: 'shortcut.openSettingsVault' },
+                { action: 'open-settings-extensions', labelKey: 'shortcut.openSettingsExtensions' },
+                { action: 'open-settings-permissions', labelKey: 'shortcut.openSettingsPermissions' },
+                { action: 'open-settings-profiles', labelKey: 'shortcut.openSettingsProfiles' },
+                { action: 'tab-volume-up', labelKey: 'shortcut.tabVolumeUp' },
+                { action: 'tab-volume-down', labelKey: 'shortcut.tabVolumeDown' },
+                { action: 'toggle-tab-mono', labelKey: 'shortcut.toggleTabMono' },
+                { action: 'split-view-new-pane', labelKey: 'shortcut.splitNewPane' },
+                { action: 'split-view-with-previous', labelKey: 'shortcut.splitWithPrevious' },
+                { action: 'split-view-unsplit', labelKey: 'shortcut.splitUnsplit' },
+                { action: 'split-view-close', labelKey: 'shortcut.splitClose' },
+                { action: 'split-view-next-pane', labelKey: 'shortcut.splitNextPane' },
+                { action: 'split-view-prev-pane', labelKey: 'shortcut.splitPrevPane' },
                 ...Array.from({ length: 9 }, (_, i) => ({
                     action: 'switch-tab-' + (i + 1),
                     labelKey: 'shortcut.switchTab',
@@ -280,6 +292,18 @@
                 const I = window.AxisI18n;
                 if (!I) return;
                 const next = I.sanitizeLocale(code || settings.uiLanguage) || I.detectSystemLocale() || 'en';
+                if (
+                    next !== 'en' &&
+                    typeof I.hasPack === 'function' &&
+                    !I.hasPack(next) &&
+                    typeof I.ensureLocale === 'function' &&
+                    !applySettingsLanguage._tried?.[next]
+                ) {
+                    if (!applySettingsLanguage._tried) applySettingsLanguage._tried = {};
+                    applySettingsLanguage._tried[next] = true;
+                    void Promise.resolve(I.ensureLocale(next)).then(() => applySettingsLanguage(code));
+                    return;
+                }
                 settings.uiLanguage = next;
                 I.setLocale(next);
                 I.applyToDom(document);
@@ -302,10 +326,17 @@
                 try { renderAiProvidersList(); } catch (_) {}
                 try { renderNtpWidgetSettingsList(); } catch (_) {}
                 try { populateSpeechVoices(); } catch (_) {}
+                document.querySelectorAll('.sidebar-item').forEach((item) => {
+                    const label = item.querySelector('span')?.textContent?.trim();
+                    if (label) item.title = label;
+                });
+                try { renderThemeScheduleList(); } catch (_) {}
+                try { void refreshAboutPane(); } catch (_) {}
                 if (settingsDynamicI18nReady) {
                     try { renderSitePermissionTable(); } catch (_) {}
                     try { void loadExtensions(); } catch (_) {}
                     try { void populateHistory(); } catch (_) {}
+                    try { void loadCookieSites(); } catch (_) {}
                     // Never wipe an open view/edit panel (Touch ID focus refresh used to
                     // re-render these lists and close the panel a moment after opening).
                     const vaultUiBusy =
@@ -380,8 +411,12 @@
 
                 if (uniToggle) uniToggle.checked = uniOn;
                 if (F?.fillSelect) {
-                    if (profileSel) F.fillSelect(profileSel, profileFont, tFn);
-                    if (universalSel) F.fillSelect(universalSel, universalFont, tFn);
+                    if (profileSel && document.activeElement !== profileSel) {
+                        F.fillSelect(profileSel, profileFont, tFn);
+                    }
+                    if (universalSel && document.activeElement !== universalSel) {
+                        F.fillSelect(universalSel, universalFont, tFn);
+                    }
                 } else {
                     if (profileSel) profileSel.value = profileFont;
                     if (universalSel) universalSel.value = universalFont;
@@ -441,10 +476,10 @@
 
                 if (uniToggle) uniToggle.checked = uniOn;
 
-                if (I && profileSel) {
+                if (I && profileSel && document.activeElement !== profileSel) {
                     I.fillSelect(profileSel, profileLang);
                 }
-                if (I && universalSel) {
+                if (I && universalSel && document.activeElement !== universalSel) {
                     I.fillSelect(universalSel, universalLang);
                 }
                 if (profileSel) {
@@ -532,11 +567,59 @@
                 return [...orderedMods.map((m) => (m === 'Cmd' ? 'Win' : m)), ...keys].join('+');
             }
             
+            function mergeAiProvidersPreservingKeys(prevList, nextList) {
+                const prev = Array.isArray(prevList) ? prevList : [];
+                const next = Array.isArray(nextList) ? nextList : [];
+                const prevById = new Map(
+                    prev.map((p) => [String(p?.id || '').trim(), p]).filter(([id]) => id)
+                );
+                const out = [];
+                for (const raw of next) {
+                    if (!raw || typeof raw !== 'object') continue;
+                    const id = String(raw.id || '').trim();
+                    const prevEntry = id ? prevById.get(id) : null;
+                    let apiKey = AxisAiProviders.unwrapApiKey(raw.apiKey);
+                    if (!apiKey && prevEntry) apiKey = AxisAiProviders.unwrapApiKey(prevEntry.apiKey);
+                    const merged = {
+                        ...(prevEntry && typeof prevEntry === 'object' ? prevEntry : {}),
+                        ...raw,
+                        apiKey
+                    };
+                    const entry = AxisAiProviders.sanitizeEntry(merged);
+                    if (entry) {
+                        out.push(entry);
+                        continue;
+                    }
+                    if (id && apiKey) {
+                        const provider = String(merged.provider || prevEntry?.provider || '').trim();
+                        const def = AxisAiProviders.getProviderDef?.(provider);
+                        if (def) {
+                            out.push({
+                                id,
+                                provider: def.id,
+                                label: String(merged.label || prevEntry?.label || '').trim().slice(0, 64),
+                                apiKey,
+                                model: String(merged.model || prevEntry?.model || '').trim().slice(0, 120)
+                            });
+                        }
+                    }
+                }
+                return out;
+            }
+
             async function saveSetting(key, value, _notifyTheme) {
                 if (typeof window.electronAPI === 'undefined') return;
                 // setSetting persists and broadcasts settings-updated with the new value -
                 // no second notify (that forced a slower full reload).
                 await window.electronAPI.setSetting(key, value);
+                if (key === 'aiProviders') {
+                    const prev = Array.isArray(settings.aiProviders) ? settings.aiProviders : [];
+                    settings.aiProviders = mergeAiProvidersPreservingKeys(
+                        prev,
+                        Array.isArray(value) ? value : []
+                    );
+                    return;
+                }
                 settings[key] = value;
             }
             
@@ -549,19 +632,22 @@
             let customGestures = [];
             let customGestureDraft = null;
             let screenTimeSelectedDate = '';
-            const GESTURE_LABELS = {
-                'swipe-left': '← Swipe left',
-                'swipe-right': '→ Swipe right',
-                'swipe-up': '↑ Swipe up',
-                'swipe-down': '↓ Swipe down',
-                'pinch-in': 'Pinch in',
-                'pinch-out': 'Pinch out',
-                tap: 'Tap',
-                'double-tap': 'Double tap',
-                'triple-tap': 'Triple tap',
-                'long-press': 'Long press',
-                'two-finger-tap': 'Two-finger tap'
-            };
+            function gestureLabel(id) {
+                const key = {
+                    'swipe-left': 'settings.gestures.label.swipeLeft',
+                    'swipe-right': 'settings.gestures.label.swipeRight',
+                    'swipe-up': 'settings.gestures.label.swipeUp',
+                    'swipe-down': 'settings.gestures.label.swipeDown',
+                    'pinch-in': 'settings.gestures.label.pinchIn',
+                    'pinch-out': 'settings.gestures.label.pinchOut',
+                    tap: 'settings.gestures.label.tap',
+                    'double-tap': 'settings.gestures.label.doubleTap',
+                    'triple-tap': 'settings.gestures.label.tripleTap',
+                    'long-press': 'settings.gestures.label.longPress',
+                    'two-finger-tap': 'settings.gestures.label.twoFingerTap'
+                }[id];
+                return key ? t(key) : id;
+            }
             try {
                 const [loadedSettings, loadedDefaults, loadedOverrides] = await Promise.all([
                     window.electronAPI.getSettings(),
@@ -572,14 +658,58 @@
                 shortcutDefaults = loadedDefaults || {};
                 shortcutOverrides = loadedOverrides || {};
             } catch (e) { console.error(e); }
-            
+
+            const bootLang = settings.uiLanguage;
+            const Iboot = window.AxisI18n;
+            if (Iboot?.ensureLocale && bootLang) {
+                try {
+                    await Iboot.ensureLocale(bootLang);
+                } catch (_) {}
+            }
+
             // Populate form
             applySettingsLanguage(settings.uiLanguage);
             applySettingsFont(settings.uiFont);
             document.getElementById('ui-theme').value =
                 settings.uiTheme === 'light' || settings.uiTheme === 'system' ? settings.uiTheme : 'dark';
+            function activeScheduleUiTheme() {
+                if (!settings?.themeScheduleEnabled || !Array.isArray(settings.themeSchedule)) return '';
+                const now = new Date();
+                const mins = now.getHours() * 60 + now.getMinutes();
+                let best = '';
+                let bestStart = -1;
+                let latest = '';
+                let latestStart = -1;
+                let earliest = Infinity;
+                let count = 0;
+                const uiOf = (row) =>
+                    row?.uiTheme === 'light' || row?.uiTheme === 'dark' || row?.uiTheme === 'system'
+                        ? row.uiTheme
+                        : '';
+                for (const row of settings.themeSchedule) {
+                    const m = /^(\d{1,2})[:：](\d{2})/.exec(String(row?.start || '').trim());
+                    if (!m) continue;
+                    const start = Math.min(23, Number(m[1])) * 60 + Math.min(59, Number(m[2]));
+                    count += 1;
+                    if (start <= mins && start >= bestStart) {
+                        bestStart = start;
+                        best = uiOf(row);
+                    }
+                    if (start >= latestStart) {
+                        latestStart = start;
+                        latest = uiOf(row);
+                    }
+                    if (start < earliest) earliest = start;
+                }
+                if (bestStart >= 0) return best;
+                if (count >= 2 && mins < earliest) return latest;
+                return '';
+            }
             async function resolveEffectiveUiTheme() {
-                const pref = settings?.uiTheme;
+                /* The Appearance control is what Settings shows. A schedule still changes the browser. */
+                const chosen = settings?.uiTheme;
+                if (chosen === 'light' || chosen === 'dark') return chosen;
+                const pref = activeScheduleUiTheme() || chosen;
                 if (pref === 'light') return 'light';
                 if (pref === 'dark') return 'dark';
                 if (pref === 'system') {
@@ -595,13 +725,25 @@
                 let isLight = boot?.effectiveUiTheme === 'light';
                 if (settings.uiTheme === 'light') isLight = true;
                 else if (settings.uiTheme === 'dark') isLight = false;
-                document.documentElement.classList.toggle('settings-light-tint', isLight);
+                const root = document.documentElement;
+                root.classList.toggle('axis-dark', !isLight);
+                root.classList.toggle('settings-light-tint', isLight);
+                root.style.colorScheme = isLight ? 'light' : 'dark';
+                const meta = document.getElementById('axis-settings-color-scheme');
+                if (meta) meta.setAttribute('content', isLight ? 'light' : 'dark');
                 syncNativeWindowChromeTransparency();
             }
             async function syncSettingsLightTint() {
                 const isLight = (await resolveEffectiveUiTheme()) === 'light';
-                document.documentElement.classList.toggle('settings-light-tint', isLight);
+                const root = document.documentElement;
+                root.classList.toggle('axis-dark', !isLight);
+                root.classList.toggle('settings-light-tint', isLight);
+                root.style.colorScheme = isLight ? 'light' : 'dark';
+                const meta = document.getElementById('axis-settings-color-scheme');
+                if (meta) meta.setAttribute('content', isLight ? 'light' : 'dark');
                 syncNativeWindowChromeTransparency();
+                paintSettingsChrome();
+                root.classList.remove('axis-theme-live', 'axis-settings-tinted');
                 if (activeSection === 'screentime') void renderScreenTimePane();
             }
             function syncNativeWindowChromeTransparency() {
@@ -614,6 +756,31 @@
             window.electronAPI?.onSystemUiThemeChanged?.(() => {
                 if (settings?.uiTheme === 'system') void syncSettingsLightTint();
             });
+            function normalizeTabBarLayout(raw) {
+                const v = String(raw || '').trim();
+                if (v === 'top' || v === 'bottom' || v === 'side') return v;
+                return 'side';
+            }
+            function syncTabBarLayoutControls() {
+                const layout = normalizeTabBarLayout(settings.tabBarLayout);
+                const layoutEl = document.getElementById('tab-bar-layout');
+                const sideRow = document.getElementById('sidebar-side-row');
+                const zoomRow = document.getElementById('sidebar-zoom-row');
+                const zoomInput = document.getElementById('sidebar-zoom');
+                const zoomDesc = document.getElementById('sidebar-zoom-desc');
+                const horizontal = layout === 'top' || layout === 'bottom';
+                if (layoutEl) layoutEl.value = layout;
+                if (sideRow) sideRow.classList.toggle('settings-subrow-hidden', horizontal);
+                if (zoomRow) zoomRow.classList.toggle('settings-row-disabled', horizontal);
+                if (zoomInput) zoomInput.disabled = horizontal;
+                if (zoomDesc) {
+                    zoomDesc.textContent = horizontal
+                        ? t('settings.sidebarZoom.topDisabled')
+                        : t('settings.sidebarZoom.desc');
+                }
+                settings.tabBarLayout = layout;
+            }
+            syncTabBarLayoutControls();
             document.getElementById('sidebar-position').value = settings.sidebarPosition || 'left';
             syncLanguageControls();
             syncFontControls();
@@ -633,6 +800,32 @@
             syncSidebarZoomControl(settings.sidebarZoom);
             document.getElementById('search-engine').value = settings.searchEngine || 'google';
             document.getElementById('always-show-full-url').checked = !!settings.alwaysShowFullUrl;
+            const urlBarStyleSel = document.getElementById('url-bar-style');
+            if (urlBarStyleSel) urlBarStyleSel.value = settings.urlBarStyle === 'float' ? 'float' : 'standard';
+            const pageFillEl = document.getElementById('page-fill');
+            if (pageFillEl) pageFillEl.checked = settings.pageFill === true;
+            const showTidyEl = document.getElementById('show-tab-bar-tidy');
+            if (showTidyEl) showTidyEl.checked = settings.showTabBarTidy !== false;
+            const showClearEl = document.getElementById('show-tab-bar-clear');
+            if (showClearEl) showClearEl.checked = settings.showTabBarClear !== false;
+            const sleepEnabledEl = document.getElementById('sleep-tabs-enabled');
+            if (sleepEnabledEl) sleepEnabledEl.checked = settings.sleepTabsEnabled !== false;
+            window.__axisSyncSleepTabsAvailability?.();
+            const sleepMinutesEl = document.getElementById('sleep-tabs-minutes');
+            if (sleepMinutesEl) {
+                const mins = Math.min(10080, Math.max(1, Number(settings.sleepTabsMinutes) || 10));
+                sleepMinutesEl.value = String(mins);
+            }
+            const sleepUnitEl = document.getElementById('sleep-tabs-unit');
+            if (sleepUnitEl) {
+                const unit = settings.sleepTabsUnit;
+                sleepUnitEl.value = unit === 'seconds' || unit === 'hours' ? unit : 'minutes';
+            }
+            const sleepExEl = document.getElementById('sleep-tabs-exceptions');
+            if (sleepExEl) {
+                const list = Array.isArray(settings.sleepTabsExceptions) ? settings.sleepTabsExceptions : [];
+                sleepExEl.value = list.join(', ');
+            }
             document.getElementById('https-only-mode').checked = !!settings.httpsOnlyMode;
             document.getElementById('ad-blocker-enabled').checked = settings.adBlockerEnabled !== false;
             document.getElementById('javascript-enabled').checked = settings.javascriptEnabled !== false;
@@ -655,7 +848,7 @@
                 });
             }
             function formatGestureLabel(gesture) {
-                return GESTURE_LABELS[gesture] || 'Gesture';
+                return gestureLabel(gesture) || t('settings.gestures.customTitle');
             }
             function syncGesturesSettingsUi() {
                 const navOn = settings.navGestureEnabled !== false;
@@ -675,16 +868,28 @@
                 syncGesturesSettingsUi();
             }
             syncUnpinnedClearCustomRow();
-            document.getElementById('speech-enabled').checked = settings.speechEnabled !== false;
-            document.getElementById('speech-rate').value = String(settings.speechRate || 1);
-            document.getElementById('speech-pitch').value = String(settings.speechPitch || 1);
+            const speechEnabledEl = document.getElementById('speech-enabled');
+            if (speechEnabledEl) speechEnabledEl.checked = settings.speechEnabled !== false;
+            const speechRateEl = document.getElementById('speech-rate');
+            if (speechRateEl) speechRateEl.value = String(settings.speechRate || 1);
+            const speechPitchEl = document.getElementById('speech-pitch');
+            if (speechPitchEl) speechPitchEl.value = String(settings.speechPitch || 1);
 
             let speechVoicePersist = settings.speechVoiceURI || '';
-            function populateSpeechVoices() {
+            async function populateSpeechVoices() {
                 const sel = document.getElementById('speech-voice');
-                if (!sel || typeof window.speechSynthesis === 'undefined') return;
+                if (!sel) return;
+                let voices = [];
+                try {
+                    const listed = await window.electronAPI?.listSpeechVoices?.();
+                    if (Array.isArray(listed) && listed.length) voices = listed;
+                } catch (_) {}
+                if (!voices.length && typeof window.speechSynthesis !== 'undefined') {
+                    voices = window.speechSynthesis.getVoices().slice();
+                }
+                if (!voices.length && typeof window.speechSynthesis === 'undefined') return;
                 const wasUserPick = sel.value;
-                const voices = window.speechSynthesis.getVoices().slice().sort((a, b) => {
+                voices = voices.slice().sort((a, b) => {
                     const la = (a.lang || '').toLowerCase();
                     const lb = (b.lang || '').toLowerCase();
                     if (la !== lb) return la.localeCompare(lb);
@@ -720,12 +925,16 @@
                 window.speechSynthesis.getVoices();
                 setTimeout(populateSpeechVoices, 250);
             }
+            let themeScheduleItems = [];
+            let themeScheduleEditUntil = 0;
             document.getElementById('theme-color').value = settings.themeColor || '#1a1a1a';
             document.getElementById('gradient-color').value = settings.gradientColor || '#2a2a2a';
             document.getElementById('gradient-enabled').checked = settings.gradientEnabled || false;
             document.getElementById('gradient-direction').value = settings.gradientDirection || '135deg';
+            fillThemeScheduleForm();
             document.getElementById('transparent-sites').checked = !!settings.transparentSites;
-            document.getElementById('site-theme-color').checked = !!settings.siteThemeColor;
+            const siteThemeEl = document.getElementById('site-theme-color');
+            if (siteThemeEl) siteThemeEl.checked = false;
             document.getElementById('link-preview').checked = settings.linkPreview !== false;
             const navGestureEnabledEl = document.getElementById('nav-gesture-enabled');
             const navGestureSensitivityEl = document.getElementById('nav-gesture-sensitivity');
@@ -744,11 +953,30 @@
                 settings.aiProviders = norm.aiProviders;
                 settings.activeAiProviderId = norm.activeAiProviderId;
             }
-            ensureAiProvidersFromSettings();
 
             async function persistAiProviders() {
-                ensureAiProvidersFromSettings();
-                await saveSetting('aiProviders', settings.aiProviders, false);
+                const payload = Array.isArray(settings.aiProviders)
+                    ? settings.aiProviders
+                          .map((p) => {
+                              if (!p || typeof p !== 'object') return null;
+                              const id = String(p.id || '').trim();
+                              const provider = String(p.provider || '').trim();
+                              const apiKey = AxisAiProviders.unwrapApiKey(p.apiKey);
+                              if (!id || !provider || !apiKey) return null;
+                              return {
+                                  id,
+                                  provider,
+                                  label: String(p.label || '').trim().slice(0, 64),
+                                  apiKey,
+                                  model: String(p.model || '').trim().slice(0, 120)
+                              };
+                          })
+                          .filter(Boolean)
+                    : [];
+                settings.aiProviders = payload;
+                window.__axisAiProvidersTouchedAt = Date.now();
+                await saveSetting('aiProviders', payload, false);
+                window.__axisAiProvidersTouchedAt = Date.now();
                 await saveSetting('activeAiProviderId', settings.activeAiProviderId || '', false);
             }
 
@@ -879,7 +1107,9 @@
                     setAiProviderFormOpen(true);
                     if (aiProviderType) aiProviderType.value = entry.provider || 'groq';
                     if (aiProviderLabel) aiProviderLabel.value = entry.label || '';
-                    if (aiProviderKey) aiProviderKey.value = entry.apiKey || '';
+                    if (aiProviderKey) {
+                        aiProviderKey.value = AxisAiProviders.unwrapApiKey(entry.apiKey) || '';
+                    }
                     syncAiProviderKeyInputType();
                     syncAiProviderAddForm();
                     renderAiProvidersList();
@@ -920,7 +1150,6 @@
             }
 
             function renderAiProvidersList() {
-                ensureAiProvidersFromSettings();
                 if (!aiProvidersList) return;
                 aiProvidersList.innerHTML = '';
                 const list = settings.aiProviders || [];
@@ -985,6 +1214,18 @@
                     removeBtn.className = 'destructive';
                     removeBtn.textContent = t('common.remove');
                     removeBtn.addEventListener('click', async () => {
+                        aiProvidersToastMsg(t('settings.ai.waitingAuth'));
+                        try {
+                            const ok = await window.electronAPI.vaultVerifyDevice(t('settings.ai.removeKey'));
+                            if (!ok) {
+                                aiProvidersToastMsg(t('settings.ai.authCancelled'), true);
+                                return;
+                            }
+                        } catch (e) {
+                            aiProvidersToastMsg(e?.message || t('settings.ai.verifyFail'), true);
+                            return;
+                        }
+                        aiProvidersToastMsg('');
                         settings.aiProviders = (settings.aiProviders || []).filter((p) => p.id !== entry.id);
                         if (settings.activeAiProviderId === entry.id) {
                             settings.activeAiProviderId = settings.aiProviders[0]?.id || null;
@@ -1010,7 +1251,7 @@
                         keyDisplayEl.type = 'text';
                         keyDisplayEl.readOnly = true;
                         keyDisplayEl.className = 'ai-key-mask-display';
-                        keyDisplayEl.value = String(entry.apiKey).trim();
+                        keyDisplayEl.value = AxisAiProviders.unwrapApiKey(entry.apiKey);
                         keyDisplayEl.setAttribute('aria-label', 'Saved API key (visible)');
                     } else {
                         keyDisplayEl = document.createElement('div');
@@ -1158,6 +1399,8 @@
                 ntpModeSel.value = settings.newTabMode === 'spotlight' ? 'spotlight' : 'page';
             }
 
+            const shopKeyUi = new Map();
+
             function renderNtpWidgetSettingsList() {
                 const api = window.AxisNtpWidgets;
                 const list = document.getElementById('ntp-widgets-active-list');
@@ -1196,7 +1439,8 @@
                         type !== 'clock' &&
                         type !== 'airquality' &&
                         type !== 'markets' &&
-                        type !== 'calendar'
+                        type !== 'calendar' &&
+                        type !== 'shopping'
                     ) {
                         continue;
                     }
@@ -1285,6 +1529,163 @@
       <option value="1"${weekStartsOn === 1 ? ' selected' : ''}>${esc(t('ntp.widget.monday'))}</option>
     </select>`
                                     )
+                            )
+                        );
+                        continue;
+                    }
+
+                    if (type === 'shopping') {
+                        const freq = window.AxisNtpWidgets?.normalizeShopFrequency
+                            ? window.AxisNtpWidgets.normalizeShopFrequency(w.config?.frequency)
+                            : w.config?.frequency || 'startup';
+                        const freqLabel = (id, fallback) => {
+                            const key = {
+                                startup: 'ntp.widget.shopFreqStartup',
+                                '1d': 'ntp.widget.shopFreqDay',
+                                '3d': 'ntp.widget.shopFreq3Days',
+                                '7d': 'ntp.widget.shopFreqWeek',
+                                '14d': 'ntp.widget.shopFreq2Weeks'
+                            }[id];
+                            return key ? t(key) : fallback;
+                        };
+                        const freqOpts = [
+                            ['startup', 'On Axis startup'],
+                            ['1d', 'Once a day, on startup'],
+                            ['3d', 'Once every 3 days, on startup'],
+                            ['7d', 'Once a week, on startup'],
+                            ['14d', 'Once every 2 weeks, on startup']
+                        ]
+                            .map(
+                                ([id, fallback]) =>
+                                    `<option value="${id}"${freq === id ? ' selected' : ''}>${esc(freqLabel(id, fallback))}</option>`
+                            )
+                            .join('');
+                        const stores = api?.normalizeShopStores
+                            ? api.normalizeShopStores(w.config?.stores)
+                            : [];
+                        const storeRows = stores
+                            .map((name, idx) => {
+                                const label = esc(name);
+                                const upDisabled = idx === 0 ? ' disabled' : '';
+                                const downDisabled = idx === stores.length - 1 ? ' disabled' : '';
+                                return `<li class="ntp-ticker-row" data-ntp-shop-row data-widget-id="${wid}" data-store="${label}" data-index="${idx}">
+  <div class="ntp-ticker-row-sym">${label}</div>
+  <div class="ntp-ticker-row-actions">
+    <button type="button" class="ntp-ticker-move" data-ntp-shop-move="up" data-widget-id="${wid}" data-store="${label}"${upDisabled} aria-label="Move ${label} up">↑</button>
+    <button type="button" class="ntp-ticker-move" data-ntp-shop-move="down" data-widget-id="${wid}" data-store="${label}"${downDisabled} aria-label="Move ${label} down">↓</button>
+  </div>
+  <button type="button" class="ntp-ticker-remove" data-ntp-shop-remove data-widget-id="${wid}" data-store="${label}" aria-label="Remove ${label}">×</button>
+</li>`;
+                            })
+                            .join('');
+                        const entry = api?.normalizeShopKey
+                            ? api.normalizeShopKey(w.config?.aiKey)
+                            : w.config?.aiKey || null;
+                        const keyUi = shopKeyUi.get(wid) || {};
+                        const providers = window.AxisAiProviders?.listProviderDefs
+                            ? window.AxisAiProviders.listProviderDefs()
+                            : [];
+                        const pickedProvider =
+                            keyUi.editing && entry?.provider
+                                ? entry.provider
+                                : providers[0]?.id || 'groq';
+                        const providerOpts = providers
+                            .map((def) => {
+                                const name = def.freeTier ? `${def.name} (Free)` : def.name;
+                                return `<option value="${esc(def.id)}"${def.id === pickedProvider ? ' selected' : ''}>${esc(name)}</option>`;
+                            })
+                            .join('');
+                        const keyPlaceholder = window.AxisAiProviders?.getProviderDef?.(pickedProvider)?.keyPlaceholder;
+                        const formOpen = !!keyUi.open;
+                        const revealed = !!keyUi.revealed && !!entry?.apiKey;
+                        const displayName = entry
+                            ? window.AxisAiProviders?.displayName
+                                ? window.AxisAiProviders.displayName(entry)
+                                : entry.provider
+                            : '';
+                        const masked = entry
+                            ? window.AxisAiProviders?.maskApiKey
+                                ? window.AxisAiProviders.maskApiKey(entry.apiKey, entry.provider)
+                                : '••••'
+                            : '';
+                        const savedRow = entry
+                            ? `<div class="ai-key-entry is-active${keyUi.editing ? ' is-editing' : ''}">
+  <div class="ai-key-entry-main">
+    <div class="ai-key-entry-label">
+      <div class="row-title">${esc(displayName)}</div>
+      <div class="row-desc ai-key-active-status">${esc(t('settings.ai.active'))}</div>
+    </div>
+    <div class="ai-key-entry-actions">
+      ${keyUi.editing ? '' : `<button type="button" class="secondary" data-ntp-shop-key-edit data-widget-id="${wid}">${esc(t('common.edit'))}</button>`}
+      <button type="button" class="destructive" data-ntp-shop-key-remove data-widget-id="${wid}">${esc(t('common.remove'))}</button>
+    </div>
+  </div>
+  <div class="ai-key-mask-row">
+    ${revealed
+        ? `<input type="text" class="ai-key-mask-display" readonly value="${esc(entry.apiKey)}" aria-label="Saved API key (visible)">`
+        : `<div class="ai-key-mask-display" aria-label="Saved API key (hidden)">${esc(masked)}</div>`}
+    <button type="button" class="vault-icon-btn" data-ntp-shop-eye data-widget-id="${wid}" aria-pressed="${revealed ? 'true' : 'false'}" aria-label="${esc(revealed ? t('settings.ai.hideKey') : t('settings.ai.showKey'))}" title="${esc(revealed ? t('settings.ai.hideKey') : t('settings.ai.showKey'))}"></button>
+  </div>
+</div>`
+                            : '';
+                        const form = `<div class="ai-key-add-block${formOpen ? '' : ' hidden'}${keyUi.editing ? ' is-editing' : ''}">
+  <div class="ai-key-form-head">
+    <div class="row-title">${esc(keyUi.editing ? t('settings.ai.editKey') : t('settings.aiKey.title'))}</div>
+  </div>
+  <div class="ai-key-form-fields">
+    <label class="ai-key-field">
+      <span class="ai-key-field-label">${esc(t('settings.ai.provider'))}</span>
+      <select class="ai-provider-type-select" data-ntp-shop-provider data-widget-id="${wid}" aria-label="${esc(t('settings.ai.provider'))}">${providerOpts}</select>
+    </label>
+    <label class="ai-key-field">
+      <span class="ai-key-field-label">${esc(t('settings.aiLabel'))}</span>
+      <input type="text" class="ai-provider-label-input" data-ntp-shop-label data-widget-id="${wid}" value="${esc(keyUi.editing ? entry?.label || '' : '')}" placeholder="${esc(t('settings.ai.labelPlaceholder'))}" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="ai-key-field">
+      <span class="ai-key-field-label">${esc(t('settings.aiApiKey'))}</span>
+      <input type="${keyUi.editing ? 'text' : 'password'}" class="ai-provider-key-input" data-ntp-shop-secret data-widget-id="${wid}" value="${esc(keyUi.editing ? entry?.apiKey || '' : '')}" placeholder="${esc(keyPlaceholder ? `Paste key (${keyPlaceholder})` : t('settings.aiPasteKey'))}" autocomplete="off" spellcheck="false">
+    </label>
+  </div>
+  <div class="ai-key-actions">
+    <button type="button" data-ntp-shop-key-save data-widget-id="${wid}">${esc(keyUi.editing ? t('settings.ai.saveChanges') : t('settings.aiSaveKey'))}</button>
+    <button type="button" class="secondary" data-ntp-shop-key-cancel data-widget-id="${wid}">${esc(t('common.cancel'))}</button>
+    <button type="button" class="ai-key-link-btn" data-ntp-shop-key-get data-widget-id="${wid}">${esc(t('settings.ai.getKey'))}</button>
+  </div>
+</div>`;
+                        const toast = keyUi.toast
+                            ? `<p class="ai-key-toast${keyUi.error ? ' error' : ''}">${esc(keyUi.toast)}</p>`
+                            : '<p class="ai-key-toast"></p>';
+                        cards.push(
+                            card(
+                                title,
+                                field(
+                                    t('ntp.widget.shopProduct'),
+                                    `<input type="text" data-ntp-field="product" data-widget-id="${wid}" value="${esc(w.config?.product || '')}" placeholder="${esc(t('ntp.widget.shopProductPh'))}" maxlength="160">`
+                                ) +
+                                    `<div class="ntp-widget-settings-field ntp-ticker-picker" data-widget-id="${wid}">
+  <div class="ntp-widget-settings-field-label">${esc(t('ntp.widget.shopStores'))}</div>
+  <ul class="ntp-ticker-list" data-ntp-shop-list data-widget-id="${wid}">${storeRows}</ul>
+  <input type="text" class="ntp-weather-city-search" data-ntp-shop-add data-widget-id="${wid}" placeholder="${esc(t('ntp.widget.shopStorePh'))}" spellcheck="false" maxlength="40" autocomplete="off">
+</div>` +
+                                    field(
+                                        t('ntp.widget.shopNotes'),
+                                        `<textarea data-ntp-field="notes" data-widget-id="${wid}" rows="2" maxlength="500" placeholder="${esc(t('ntp.widget.shopNotesPh'))}">${esc(w.config?.notes || '')}</textarea>`
+                                    ) +
+                                    field(
+                                        t('ntp.widget.shopPlace'),
+                                        `<input type="text" data-ntp-field="place" data-widget-id="${wid}" value="${esc(w.config?.place || '')}" placeholder="${esc(t('ntp.widget.shopPlacePh'))}" maxlength="80">`
+                                    ) +
+                                    field(
+                                        t('ntp.widget.shopWhen'),
+                                        `<select data-ntp-field="frequency" data-widget-id="${wid}">${freqOpts}</select>`
+                                    ) +
+                                    `<div class="ntp-shop-key" data-widget-id="${wid}">
+  <div class="ntp-shop-key-label">${esc(t('settings.aiApiKey'))}</div>
+  ${savedRow}
+  ${entry ? '' : `<div class="ai-key-toolbar${formOpen ? ' hidden' : ''}"><button type="button" class="ai-key-add-btn" data-ntp-shop-key-open data-widget-id="${wid}">${esc(t('settings.aiKey.title'))}</button></div>`}
+  ${form}
+  ${toast}
+</div>`
                             )
                         );
                         continue;
@@ -1425,6 +1826,7 @@
                     tpl.innerHTML = combined;
                     list.appendChild(tpl.content);
                 }
+                list.querySelectorAll('[data-ntp-shop-eye]').forEach((btn) => mountVaultEyeButton(btn));
             }
 
             function syncNtpWidgetSettingsFields() {
@@ -1486,6 +1888,45 @@
                 renderNtpWidgetSettingsList();
             }
 
+            function getNtpShopStores(widgetId) {
+                const api = window.AxisNtpWidgets;
+                const layout = api
+                    ? api.normalizeLayout(settings.ntpWidgetLayout)
+                    : Array.isArray(settings.ntpWidgetLayout)
+                      ? settings.ntpWidgetLayout
+                      : [];
+                const w = layout.find((x) => x.id === widgetId);
+                if (!w) return [];
+                return api?.normalizeShopStores ? api.normalizeShopStores(w.config?.stores) : [];
+            }
+
+            async function setNtpShopStores(widgetId, stores) {
+                const api = window.AxisNtpWidgets;
+                const next = api?.normalizeShopStores
+                    ? api.normalizeShopStores(stores)
+                    : (Array.isArray(stores) ? stores : []).slice(0, 8);
+                await patchNtpWidgetConfigById(widgetId, {
+                    stores: next,
+                    lastResult: undefined,
+                    lastScanAt: undefined,
+                    lastAttemptAt: undefined,
+                    lastAttemptSig: undefined
+                });
+                renderNtpWidgetSettingsList();
+            }
+
+            async function moveNtpShopStore(widgetId, name, delta) {
+                const list = getNtpShopStores(widgetId);
+                const from = list.findIndex((item) => item.toLowerCase() === String(name || '').toLowerCase());
+                if (from < 0) return;
+                const to = from + delta;
+                if (to < 0 || to >= list.length) return;
+                const next = list.slice();
+                const [item] = next.splice(from, 1);
+                next.splice(to, 0, item);
+                await setNtpShopStores(widgetId, next);
+            }
+
             async function moveNtpTicker(widgetId, symbol, delta) {
                 const list = getNtpTickerSymbols(widgetId);
                 const from = list.indexOf(symbol);
@@ -1532,13 +1973,255 @@
             syncUnpinnedClearCustomRow();
             syncGradientRowsVisibility();
             
+            function themeGradientDirs() {
+                return [
+                    ['to right', t('common.right')],
+                    ['to left', t('common.left')],
+                    ['to bottom', t('settings.gradient.bottom')],
+                    ['to top', t('settings.gradient.top')],
+                    ['135deg', t('settings.gradient.diagonal')]
+                ];
+            }
+            function themeHexOk(value, fallback) {
+                return /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? String(value) : fallback;
+            }
+            function themeGradientDirection(value) {
+                const v = String(value || '');
+                return themeGradientDirs().some(([dir]) => dir === v) ? v : '135deg';
+            }
+            function nextScheduleClock() {
+                const d = new Date(Date.now() + 60 * 60 * 1000);
+                return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            }
+            function scheduleClockParts(value) {
+                const m = /^(\d{1,2})[:：](\d{2})/.exec(String(value || '').trim());
+                if (!m) {
+                    const fallback = nextScheduleClock();
+                    const parts = fallback.split(':');
+                    return { h: Number(parts[0]), m: Number(parts[1]) };
+                }
+                return {
+                    h: Math.min(23, Math.max(0, Number(m[1]))),
+                    m: Math.min(59, Math.max(0, Number(m[2])))
+                };
+            }
+            function scheduleClockString(h, m) {
+                const hour = Math.min(23, Math.max(0, Math.floor(Number(h) || 0)));
+                const minute = Math.min(59, Math.max(0, Math.floor(Number(m) || 0)));
+                return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+            }
+            function normalizeScheduleClock(value) {
+                const m = /^(\d{1,2})[:：](\d{2})(?::\d{2})?$/.exec(String(value || '').trim());
+                if (!m) return '';
+                const h = Math.min(23, Math.max(0, Number(m[1])));
+                const min = Math.min(59, Math.max(0, Number(m[2])));
+                return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+            }
+            function readThemeScheduleFromSettings() {
+                const raw = settings.themeSchedule;
+                const list = Array.isArray(raw) ? raw : [];
+                return list.slice(0, 10).map((row, index) => ({
+                    id: String(row?.id || `ts${index}`),
+                    start: normalizeScheduleClock(row?.start) || nextScheduleClock(),
+                    themeColor: themeHexOk(row?.themeColor, settings.themeColor || '#1a1a1a'),
+                    gradientColor: themeHexOk(row?.gradientColor, settings.gradientColor || '#2a2a2a'),
+                    gradientEnabled: row?.gradientEnabled === true,
+                    gradientDirection: themeGradientDirection(row?.gradientDirection || settings.gradientDirection),
+                    uiTheme: row?.uiTheme === 'light' || row?.uiTheme === 'system' ? row.uiTheme : 'dark'
+                }));
+            }
+            function themeScheduleBusy() {
+                const el = document.activeElement;
+                if (el && el.closest && el.closest('#theme-schedule-block')) return true;
+                return Date.now() < themeScheduleEditUntil;
+            }
+            function holdThemeScheduleEdit() {
+                themeScheduleEditUntil = Date.now() + 1200;
+            }
+            function syncThemeScheduleRows() {
+                const on = document.getElementById('theme-schedule-enabled')?.checked === true;
+                document.getElementById('theme-schedule-block')?.classList.toggle('visible', on);
+            }
+            function renderThemeScheduleList() {
+                const list = document.getElementById('theme-schedule-list');
+                const add = document.getElementById('theme-schedule-add');
+                if (!list) return;
+                list.replaceChildren();
+                if (!themeScheduleItems.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'theme-schedule-empty';
+                    empty.textContent = t('settings.themeSchedule.empty');
+                    list.appendChild(empty);
+                }
+                themeScheduleItems.forEach((item, index) => {
+                    const row = document.createElement('div');
+                    row.className = 'theme-schedule-item';
+                    const parts = scheduleClockParts(item.start);
+                    const clock = document.createElement('span');
+                    clock.className = 'theme-schedule-clock';
+                    const hour = document.createElement('input');
+                    hour.type = 'number';
+                    hour.min = '0';
+                    hour.max = '23';
+                    hour.step = '1';
+                    hour.className = 'theme-schedule-hour';
+                    hour.setAttribute('aria-label', t('settings.themeSchedule.hour'));
+                    hour.value = String(parts.h).padStart(2, '0');
+                    const colon = document.createElement('span');
+                    colon.className = 'theme-schedule-colon';
+                    colon.textContent = ':';
+                    const minute = document.createElement('input');
+                    minute.type = 'number';
+                    minute.min = '0';
+                    minute.max = '59';
+                    minute.step = '1';
+                    minute.className = 'theme-schedule-minute';
+                    minute.setAttribute('aria-label', t('settings.themeSchedule.minute'));
+                    minute.value = String(parts.m).padStart(2, '0');
+                    clock.append(hour, colon, minute);
+                    const color = document.createElement('input');
+                    color.type = 'color';
+                    color.value = item.themeColor;
+                    color.title = t('settings.themeSchedule.themeColor');
+                    const gradToggle = document.createElement('label');
+                    gradToggle.className = 'theme-schedule-gradient';
+                    const gradOn = document.createElement('input');
+                    gradOn.type = 'checkbox';
+                    gradOn.checked = item.gradientEnabled === true;
+                    const gradText = document.createElement('span');
+                    gradText.textContent = t('settings.themeSchedule.gradient');
+                    gradToggle.append(gradOn, gradText);
+                    const grad = document.createElement('input');
+                    grad.type = 'color';
+                    grad.value = item.gradientColor;
+                    grad.title = t('settings.themeSchedule.secondColor');
+                    grad.hidden = item.gradientEnabled !== true;
+                    const dir = document.createElement('select');
+                    dir.className = 'theme-schedule-dir';
+                    dir.title = t('settings.themeSchedule.gradientDir');
+                    themeGradientDirs().forEach(([value, label]) => {
+                        const opt = document.createElement('option');
+                        opt.value = value;
+                        opt.textContent = label;
+                        dir.appendChild(opt);
+                    });
+                    dir.value = themeGradientDirection(item.gradientDirection);
+                    dir.hidden = item.gradientEnabled !== true;
+                    const look = document.createElement('select');
+                    ['light', 'dark', 'system'].forEach((value) => {
+                        const opt = document.createElement('option');
+                        opt.value = value;
+                        opt.textContent =
+                            value === 'system'
+                                ? t('common.system')
+                                : value === 'light'
+                                  ? t('common.light')
+                                  : t('common.dark');
+                        look.appendChild(opt);
+                    });
+                    look.value = item.uiTheme === 'light' || item.uiTheme === 'system' ? item.uiTheme : 'dark';
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'theme-schedule-remove';
+                    remove.textContent = t('settings.themeSchedule.remove');
+                    const write = () => {
+                        const start = scheduleClockString(hour.value, minute.value);
+                        themeScheduleItems[index] = {
+                            ...themeScheduleItems[index],
+                            start,
+                            themeColor: themeHexOk(color.value, item.themeColor),
+                            gradientColor: themeHexOk(grad.value, item.gradientColor),
+                            gradientEnabled: gradOn.checked === true,
+                            gradientDirection: themeGradientDirection(dir.value),
+                            uiTheme: look.value === 'light' || look.value === 'system' ? look.value : 'dark'
+                        };
+                        persistThemeSchedule();
+                    };
+                    const padClock = () => {
+                        const parsed = scheduleClockParts(scheduleClockString(hour.value, minute.value));
+                        hour.value = String(parsed.h).padStart(2, '0');
+                        minute.value = String(parsed.m).padStart(2, '0');
+                    };
+                    hour.addEventListener('change', () => {
+                        padClock();
+                        write();
+                    });
+                    minute.addEventListener('change', () => {
+                        padClock();
+                        write();
+                    });
+                    color.addEventListener('pointerdown', holdThemeScheduleEdit);
+                    grad.addEventListener('pointerdown', holdThemeScheduleEdit);
+                    color.addEventListener('input', () => {
+                        holdThemeScheduleEdit();
+                        write();
+                    });
+                    grad.addEventListener('input', () => {
+                        holdThemeScheduleEdit();
+                        write();
+                    });
+                    color.addEventListener('change', () => {
+                        holdThemeScheduleEdit();
+                        write();
+                    });
+                    grad.addEventListener('change', () => {
+                        holdThemeScheduleEdit();
+                        write();
+                    });
+                    gradOn.addEventListener('change', () => {
+                        grad.hidden = !gradOn.checked;
+                        dir.hidden = !gradOn.checked;
+                        write();
+                    });
+                    dir.addEventListener('change', write);
+                    look.addEventListener('change', write);
+                    remove.addEventListener('click', () => {
+                        themeScheduleItems.splice(index, 1);
+                        renderThemeScheduleList();
+                        persistThemeSchedule();
+                    });
+                    row.append(clock, color, gradToggle, grad, dir, look, remove);
+                    list.appendChild(row);
+                });
+                if (add) add.disabled = themeScheduleItems.length >= 10;
+                syncThemeScheduleRows();
+            }
+            function fillThemeScheduleForm() {
+                if (themeScheduleBusy()) return;
+                themeScheduleItems = readThemeScheduleFromSettings();
+                const enabled = document.getElementById('theme-schedule-enabled');
+                if (enabled && document.activeElement !== enabled) enabled.checked = !!settings.themeScheduleEnabled;
+                renderThemeScheduleList();
+            }
+            function persistThemeSchedule() {
+                settings.themeScheduleEnabled = document.getElementById('theme-schedule-enabled')?.checked === true;
+                settings.themeSchedule = themeScheduleItems.map((item) => ({
+                    id: item.id,
+                    start: item.start,
+                    themeColor: item.themeColor,
+                    gradientColor: item.gradientColor,
+                    gradientEnabled: item.gradientEnabled === true,
+                    gradientDirection: themeGradientDirection(item.gradientDirection),
+                    uiTheme: item.uiTheme
+                }));
+                saveSetting('themeScheduleEnabled', settings.themeScheduleEnabled, true);
+                saveSetting('themeSchedule', settings.themeSchedule, true);
+            }
+            function paintSettingsChrome() {
+                if (!settings) return;
+                const root = document.documentElement;
+                root.classList.remove('axis-theme-live', 'axis-settings-tinted');
+                [
+                    '--settings-bg',
+                    '--settings-sidebar-bg',
+                    '--settings-card-bg',
+                    '--settings-control-bg',
+                    '--settings-hover-bg',
+                    '--settings-bg-image'
+                ].forEach((name) => root.style.removeProperty(name));
+            }
             function updateThemePreview() {
-                const el = document.getElementById('theme-preview');
-                const theme = document.getElementById('theme-color').value;
-                const grad = document.getElementById('gradient-color').value;
-                const enabled = document.getElementById('gradient-enabled').checked;
-                const dir = document.getElementById('gradient-direction').value;
-                el.style.background = enabled ? `linear-gradient(${dir}, ${theme}, ${grad})` : theme;
+                paintSettingsChrome();
             }
             updateThemePreview();
 
@@ -1547,11 +2230,62 @@
                 document.getElementById('ui-theme').value =
                     settings.uiTheme === 'light' || settings.uiTheme === 'system' ? settings.uiTheme : 'dark';
                 await syncSettingsLightTint();
-                document.getElementById('sidebar-position').value = settings.sidebarPosition || 'left';
+                function normalizeTabBarLayout(raw) {
+                const v = String(raw || '').trim();
+                if (v === 'top' || v === 'bottom' || v === 'side') return v;
+                return 'side';
+            }
+            function syncTabBarLayoutControls() {
+                const layout = normalizeTabBarLayout(settings.tabBarLayout);
+                const layoutEl = document.getElementById('tab-bar-layout');
+                const sideRow = document.getElementById('sidebar-side-row');
+                const zoomRow = document.getElementById('sidebar-zoom-row');
+                const zoomInput = document.getElementById('sidebar-zoom');
+                const zoomDesc = document.getElementById('sidebar-zoom-desc');
+                const horizontal = layout === 'top' || layout === 'bottom';
+                if (layoutEl) layoutEl.value = layout;
+                if (sideRow) sideRow.classList.toggle('settings-subrow-hidden', horizontal);
+                if (zoomRow) zoomRow.classList.toggle('settings-row-disabled', horizontal);
+                if (zoomInput) zoomInput.disabled = horizontal;
+                if (zoomDesc) {
+                    zoomDesc.textContent = horizontal
+                        ? t('settings.sidebarZoom.topDisabled')
+                        : t('settings.sidebarZoom.desc');
+                }
+                settings.tabBarLayout = layout;
+            }
+            syncTabBarLayoutControls();
+            document.getElementById('sidebar-position').value = settings.sidebarPosition || 'left';
                 syncLanguageControls();
                 syncSidebarZoomControl(settings.sidebarZoom);
                 document.getElementById('search-engine').value = settings.searchEngine || 'google';
                 document.getElementById('always-show-full-url').checked = !!settings.alwaysShowFullUrl;
+                const urlBarStyleSel = document.getElementById('url-bar-style');
+                if (urlBarStyleSel) urlBarStyleSel.value = settings.urlBarStyle === 'float' ? 'float' : 'standard';
+                const pageFillEl = document.getElementById('page-fill');
+                if (pageFillEl) pageFillEl.checked = settings.pageFill === true;
+                const showTidyEl = document.getElementById('show-tab-bar-tidy');
+                if (showTidyEl) showTidyEl.checked = settings.showTabBarTidy !== false;
+                const showClearEl = document.getElementById('show-tab-bar-clear');
+                if (showClearEl) showClearEl.checked = settings.showTabBarClear !== false;
+                const sleepEnabledEl = document.getElementById('sleep-tabs-enabled');
+                if (sleepEnabledEl) sleepEnabledEl.checked = settings.sleepTabsEnabled !== false;
+            window.__axisSyncSleepTabsAvailability?.();
+                const sleepMinutesEl = document.getElementById('sleep-tabs-minutes');
+                if (sleepMinutesEl) {
+                    const mins = Math.min(10080, Math.max(1, Number(settings.sleepTabsMinutes) || 10));
+                    sleepMinutesEl.value = String(mins);
+                }
+                const sleepUnitEl = document.getElementById('sleep-tabs-unit');
+                if (sleepUnitEl) {
+                    const unit = settings.sleepTabsUnit;
+                    sleepUnitEl.value = unit === 'seconds' || unit === 'hours' ? unit : 'minutes';
+                }
+                const sleepExEl = document.getElementById('sleep-tabs-exceptions');
+                if (sleepExEl) {
+                    const list = Array.isArray(settings.sleepTabsExceptions) ? settings.sleepTabsExceptions : [];
+                    sleepExEl.value = list.join(', ');
+                }
                 document.getElementById('https-only-mode').checked = !!settings.httpsOnlyMode;
                 document.getElementById('ad-blocker-enabled').checked = settings.adBlockerEnabled !== false;
                 document.getElementById('javascript-enabled').checked = settings.javascriptEnabled !== false;
@@ -1562,16 +2296,21 @@
                 );
                 document.getElementById('unpinned-clear-custom-minutes').value = String(unpinnedCustomMins);
                 syncUnpinnedClearCustomRow();
-                document.getElementById('speech-enabled').checked = settings.speechEnabled !== false;
-                document.getElementById('speech-rate').value = String(settings.speechRate || 1);
-                document.getElementById('speech-pitch').value = String(settings.speechPitch || 1);
+                const speechEnabledApply = document.getElementById('speech-enabled');
+                if (speechEnabledApply) speechEnabledApply.checked = settings.speechEnabled !== false;
+                const speechRateApply = document.getElementById('speech-rate');
+                if (speechRateApply) speechRateApply.value = String(settings.speechRate || 1);
+                const speechPitchApply = document.getElementById('speech-pitch');
+                if (speechPitchApply) speechPitchApply.value = String(settings.speechPitch || 1);
                 populateSpeechVoices();
                 document.getElementById('theme-color').value = settings.themeColor || '#1a1a1a';
                 document.getElementById('gradient-color').value = settings.gradientColor || '#2a2a2a';
                 document.getElementById('gradient-enabled').checked = settings.gradientEnabled || false;
                 document.getElementById('gradient-direction').value = settings.gradientDirection || '135deg';
+                fillThemeScheduleForm();
                 document.getElementById('transparent-sites').checked = !!settings.transparentSites;
-                document.getElementById('site-theme-color').checked = !!settings.siteThemeColor;
+                const siteThemeApply = document.getElementById('site-theme-color');
+                if (siteThemeApply) siteThemeApply.checked = false;
                 document.getElementById('link-preview').checked = settings.linkPreview !== false;
                 const navGestureEnabledApply = document.getElementById('nav-gesture-enabled');
                 const navGestureSensitivityApply = document.getElementById('nav-gesture-sensitivity');
@@ -1584,7 +2323,6 @@
                     navGestureSensitivityApply.value = String(sensApply);
                     if (navGestureSensitivityLabelApply) navGestureSensitivityLabelApply.textContent = `${sensApply}%`;
                 }
-                ensureAiProvidersFromSettings();
                 resetAiProviderForm();
                 renderAiProvidersList();
                 const wclRawApply = Number(settings.windowChromeLight);
@@ -1738,6 +2476,119 @@
                 });
             }
 
+            function formatMemorySize(kb) {
+                const mb = (Number(kb) || 0) / 1024;
+                if (mb >= 1024) return (mb / 1024).toFixed(1) + ' GB';
+                if (mb >= 100) return Math.round(mb) + ' MB';
+                return (Math.round(mb * 10) / 10).toFixed(1) + ' MB';
+            }
+
+            let memoryStatsTimer = null;
+            let memoryTabsExpanded = false;
+            const MEMORY_TAB_PREVIEW = 5;
+            function escapeMemoryText(value) {
+                return String(value || '').replace(/[&<>"]/g, (ch) => (
+                    ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : '&quot;'
+                ));
+            }
+            async function refreshMemoryStats() {
+                const appEl = document.getElementById('memory-stat-app');
+                if (!appEl || !window.electronAPI?.getMemoryStats) return;
+                let stats = null;
+                try { stats = await window.electronAPI.getMemoryStats(); } catch (_) { stats = null; }
+                if (!stats) return;
+                const totalKB = Number(stats.totalKB) || 0;
+                appEl.textContent = formatMemorySize(totalKB);
+                const tabsEl = document.getElementById('memory-stat-tabs');
+                const asleepEl = document.getElementById('memory-stat-asleep');
+                const tabCount = Number(stats.tabCount) || 0;
+                const asleep = Number(stats.asleep) || 0;
+                if (tabsEl) {
+                    tabsEl.textContent =
+                        tabCount === 1
+                            ? t('settings.memory.tabCountOne')
+                            : t('settings.memory.tabCountMany', { n: tabCount });
+                }
+                if (asleepEl) {
+                    asleepEl.textContent =
+                        asleep === 0
+                            ? t('settings.memory.sleepNone')
+                            : asleep === 1
+                              ? t('settings.memory.sleepOne')
+                              : t('settings.memory.sleepMany', { n: asleep });
+                }
+                const parts = stats.parts || {};
+                const setPart = (id, kb) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = formatMemorySize(kb);
+                };
+                setPart('memory-part-app', parts.browser);
+                setPart('memory-part-gpu', parts.gpu);
+                setPart('memory-part-tabs', parts.tabs);
+                setPart('memory-part-other', parts.other);
+                const panel = document.getElementById('memory-tab-panel');
+                const list = document.getElementById('memory-tab-list');
+                const moreBtn = document.getElementById('memory-tab-more');
+                const empty = document.getElementById('memory-tab-empty');
+                const rows = Array.isArray(stats.tabs) ? stats.tabs : [];
+                if (empty) empty.hidden = rows.length > 0;
+                if (panel) panel.classList.toggle('is-expanded', memoryTabsExpanded);
+                if (!list) return;
+                const shown = memoryTabsExpanded ? rows : rows.slice(0, MEMORY_TAB_PREVIEW);
+                const hiddenCount = Math.max(0, rows.length - MEMORY_TAB_PREVIEW);
+                const maxKB = rows.reduce((max, tab) => Math.max(max, Number(tab.kb) || 0), 1);
+                const markup = shown.map((tab) => {
+                    const title = escapeMemoryText(tab.title || tab.host || 'Tab');
+                    const host = escapeMemoryText(tab.host || '');
+                    const asleepMark = tab.asleep
+                        ? `<span class="memory-asleep">${escapeMemoryText(t('settings.memory.asleepBadge'))}</span>`
+                        : '';
+                    const pct = Math.max(6, Math.round(((Number(tab.kb) || 0) / maxKB) * 100));
+                    const rowClass = tab.asleep ? 'memory-tab-row memory-tab-row--asleep' : 'memory-tab-row';
+                    const share =
+                        tab.sharedRenderer && tab.pidKb
+                            ? ` <span class="memory-tab-host">(${escapeMemoryText(
+                                  t('settings.memory.sharedRenderer', {
+                                      size: formatMemorySize(tab.pidKb)
+                                  })
+                              )})</span>`
+                            : '';
+                    return `<div class="${rowClass}"><div class="memory-tab-copy"><span class="memory-tab-title">${title}${asleepMark}</span>${host ? `<span class="memory-tab-host">${host}</span>` : ''}${share}</div><span class="memory-tab-bar" aria-hidden="true"><span style="width:${pct}%"></span></span><span class="memory-tab-meta">${formatMemorySize(tab.kb)}</span></div>`;
+                }).join('');
+                list.innerHTML = markup;
+                if (moreBtn) {
+                    const needsMore = rows.length > MEMORY_TAB_PREVIEW;
+                    moreBtn.toggleAttribute('hidden', !needsMore);
+                    moreBtn.setAttribute('aria-expanded', memoryTabsExpanded ? 'true' : 'false');
+                    if (needsMore) {
+                        moreBtn.textContent = memoryTabsExpanded
+                            ? t('settings.memory.showLess')
+                            : t('settings.memory.showMore', { n: rows.length - MEMORY_TAB_PREVIEW });
+                    }
+                }
+            }
+
+            const memoryMoreBtn = document.getElementById('memory-tab-more');
+            if (memoryMoreBtn && !memoryMoreBtn.dataset.bound) {
+                memoryMoreBtn.dataset.bound = '1';
+                memoryMoreBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    memoryTabsExpanded = !memoryTabsExpanded;
+                    void refreshMemoryStats();
+                });
+            }
+
+            function startMemoryStats() {
+                if (memoryStatsTimer) return;
+                void refreshMemoryStats();
+                memoryStatsTimer = setInterval(() => { void refreshMemoryStats(); }, 1000);
+            }
+
+            function syncMemoryStatsPolling() {
+                startMemoryStats();
+            }
+
             function showActiveSectionOnly(section) {
                 const target = section || activeSection || 'customization';
                 document.querySelectorAll('.sidebar-item').forEach(n => n.classList.remove('active'));
@@ -1753,6 +2604,11 @@
                     pane.style.display = 'block';
                 }
                 activeSection = target;
+                if (item) {
+                    try { window.electronAPI?.reportSettingsSection?.(target); } catch (_) {}
+                }
+                try { window.AxisI18n?.applyToDom?.(pane || document); } catch (_) {}
+                startMemoryStats();
             }
 
             let switchSection = function(section) {
@@ -1764,6 +2620,9 @@
             window.__axisSwitchSettingsSection = switchSection;
             document.querySelectorAll('.sidebar-item').forEach(item => {
                 item.addEventListener('click', () => switchSection(item.dataset.section));
+                /* Narrow windows show the sidebar as icons only. */
+                const label = item.querySelector('span')?.textContent?.trim();
+                if (label && !item.title) item.title = label;
             });
 
             document.getElementById('settings-main')?.addEventListener('click', (e) => {
@@ -2065,20 +2924,22 @@
 
             let cookieSitesCache = [];
             function formatCookieExpiryLabel(cookie) {
-                if (!cookie || cookie.session) return 'Session';
+                if (!cookie || cookie.session) return t('settings.cookies.session');
                 const exp = Number(cookie.expirationDate);
-                if (!exp || exp <= 0) return 'Session';
+                if (!exp || exp <= 0) return t('settings.cookies.session');
                 const d = new Date(exp * 1000);
-                if (Number.isNaN(d.getTime())) return 'Session';
-                if (d.getTime() < Date.now()) return `Expired · ${d.toLocaleString()}`;
+                if (Number.isNaN(d.getTime())) return t('settings.cookies.session');
+                if (d.getTime() < Date.now()) {
+                    return t('settings.cookies.expired', { date: d.toLocaleString() });
+                }
                 return d.toLocaleString();
             }
             function cookieFlagsLabel(cookie) {
                 const parts = [];
-                parts.push(cookie.secure ? 'Secure' : 'Not secure');
-                parts.push(cookie.httpOnly ? 'HttpOnly' : 'Script readable');
+                parts.push(cookie.secure ? t('settings.cookies.secure') : t('settings.cookies.notSecure'));
+                parts.push(cookie.httpOnly ? t('settings.cookies.httpOnly') : t('settings.cookies.scriptReadable'));
                 const ss = String(cookie.sameSite || 'unspecified');
-                if (ss && ss !== 'unspecified') parts.push(`SameSite=${ss}`);
+                if (ss && ss !== 'unspecified') parts.push(t('settings.cookies.sameSite', { value: ss }));
                 return parts.join(' · ');
             }
             function appendCookieDetailRows(container, cookies) {
@@ -2086,7 +2947,7 @@
                 if (!cookies.length) {
                     const empty = document.createElement('div');
                     empty.className = 'cookie-detail-empty';
-                    empty.textContent = 'No cookies for this site.';
+                    empty.textContent = t('settings.cookies.emptySite');
                     container.appendChild(empty);
                     return;
                 }
@@ -2097,10 +2958,10 @@
                     head.className = 'cookie-detail-head';
                     const name = document.createElement('div');
                     name.className = 'cookie-detail-name';
-                    name.textContent = c.name || '(unnamed)';
+                    name.textContent = c.name || t('settings.cookies.unnamed');
                     const path = document.createElement('div');
                     path.className = 'cookie-detail-path';
-                    path.textContent = `Path ${c.path || '/'}`;
+                    path.textContent = t('settings.cookies.path', { path: c.path || '/' });
                     head.append(name, path);
                     const meta = document.createElement('div');
                     meta.className = 'cookie-detail-meta';
@@ -2116,7 +2977,7 @@
             async function loadCookieDetailsForSite(siteEl, domain) {
                 const list = siteEl.querySelector('.cookie-detail-list');
                 if (!list) return;
-                list.innerHTML = '<div class="cookie-detail-loading">Loading…</div>';
+                list.innerHTML = `<div class="cookie-detail-loading">${escapeHtml(t('settings.cookies.loading'))}</div>`;
                 let cookies = [];
                 try {
                     cookies = (await window.electronAPI.getProfileCookiesForDomain?.(domain)) || [];
@@ -2130,8 +2991,7 @@
                 const listEl = document.getElementById('cookie-site-list');
                 if (!listEl) return;
                 if (settingsEditingProfileId === 'incognito') {
-                    listEl.innerHTML =
-                        '<div class="perm-empty">Not available in Incognito settings.</div>';
+                    listEl.innerHTML = `<div class="perm-empty">${escapeHtml(t('settings.cookies.incognitoUnavailable'))}</div>`;
                     return;
                 }
                 try {
@@ -2206,7 +3066,7 @@
                     const removeBtn = document.createElement('button');
                     removeBtn.type = 'button';
                     removeBtn.className = 'perm-site-remove';
-                    removeBtn.textContent = 'Clear cookies for this site';
+                    removeBtn.textContent = t('settings.cookies.clearSite');
                     removeBtn.addEventListener('click', async (e) => {
                         e.preventDefault();
                         removeBtn.disabled = true;
@@ -2456,9 +3316,35 @@
                     if (!s.profileUiFont && settings.profileUiFont) {
                         s.profileUiFont = settings.profileUiFont;
                     }
+                    const prevAiProviders = Array.isArray(settings.aiProviders) ? settings.aiProviders : [];
+                    const nextAiProviders = Array.isArray(s.aiProviders) ? s.aiProviders : [];
+                    const aiTouchAt = Number(window.__axisAiProvidersTouchedAt) || 0;
+                    if (aiTouchAt && Date.now() - aiTouchAt < 12000) {
+                        s.aiProviders = mergeAiProvidersPreservingKeys(prevAiProviders, nextAiProviders);
+                        if (settings.activeAiProviderId) s.activeAiProviderId = settings.activeAiProviderId;
+                    } else {
+                        s.aiProviders = mergeAiProvidersPreservingKeys(prevAiProviders, nextAiProviders);
+                    }
                     settings = s;
                     settings.sidebarPosition = readLiveSidebarPosition(s.sidebarPosition);
-                    applySettingsLanguage(settings.uiLanguage);
+                    try {
+                        const liveLayout = window.electronAPI?.getTabBarLayout?.();
+                        const norm = (v) => {
+                            const x = String(v || '').trim();
+                            if (x === 'top' || x === 'bottom' || x === 'side') return x;
+                            return 'side';
+                        };
+                        settings.tabBarLayout = norm(liveLayout || s.tabBarLayout);
+                    } catch (_) {
+                        const x = String(s.tabBarLayout || '').trim();
+                        settings.tabBarLayout =
+                            x === 'top' || x === 'bottom' || x === 'side' ? x : 'side';
+                    }
+                    if (!editingText) {
+                        applySettingsLanguage(settings.uiLanguage);
+                    } else {
+                        window.AxisI18n?.setLocale?.(settings.uiLanguage);
+                    }
                     applySettingsFont(settings.uiFont);
 
                     if (!editingText) {
@@ -2475,7 +3361,6 @@
                         ) {
                             syncNtpWidgetSettingsFields();
                         }
-                        ensureAiProvidersFromSettings?.();
                         if (typeof renderAiProvidersList === 'function') renderAiProvidersList();
                         syncSettingsLightTint?.();
                         syncNativeWindowChromeTransparency?.();
@@ -2527,6 +3412,22 @@
                         // Parked updates are for another profile's cache - never apply live.
                         if (data && data.parkedOnly) return;
                         if (data && typeof data.key === 'string' && data.value !== undefined) {
+                            if (data.key === 'aiProviders') {
+                                const prev = Array.isArray(settings.aiProviders) ? settings.aiProviders : [];
+                                settings.aiProviders = mergeAiProvidersPreservingKeys(
+                                    prev,
+                                    Array.isArray(data.value) ? data.value : []
+                                );
+                                window.__axisAiProvidersTouchedAt = Date.now();
+                                renderAiProvidersList();
+                                return;
+                            }
+                            if (data.key === 'activeAiProviderId') {
+                                settings.activeAiProviderId = data.value || null;
+                                window.__axisAiProvidersTouchedAt = Date.now();
+                                renderAiProvidersList();
+                                return;
+                            }
                             settings[data.key] = data.value;
                             if (
                                 data.key === 'navGestureEnabled' ||
@@ -2539,6 +3440,10 @@
                         }
                         if (data && data.key === 'sidebarPosition') {
                             applySidebarPositionToForm(data.value);
+                        }
+                        if (data && data.key === 'tabBarLayout') {
+                            settings.tabBarLayout = normalizeTabBarLayout(data.value);
+                            syncTabBarLayoutControls();
                         }
                         if (data && data.key === 'screenTimeEnabled') {
                             const el = document.getElementById('screen-time-enabled');
@@ -2579,6 +3484,8 @@
                 if (window.electronAPI?.onSettingsStoreUpdated) {
                     window.electronAPI.onSettingsStoreUpdated(() => {
                         applySidebarPositionToForm(readLiveSidebarPosition(settings.sidebarPosition));
+                        const aiTouchAt = Number(window.__axisAiProvidersTouchedAt) || 0;
+                        if (aiTouchAt && Date.now() - aiTouchAt < 12000) return;
                         scheduleSettingsStoreRefresh(60);
                     });
                 }
@@ -2851,6 +3758,12 @@
                     })();
                 });
             });
+            document.getElementById('tab-bar-layout')?.addEventListener('change', (e) => {
+                const layout = normalizeTabBarLayout(e.target.value);
+                settings.tabBarLayout = layout;
+                syncTabBarLayoutControls();
+                saveSetting('tabBarLayout', layout, false);
+            });
             document.getElementById('sidebar-position').addEventListener('change', e => saveSetting('sidebarPosition', e.target.value, false));
             let sidebarZoomSaveTimer = null;
             const persistSidebarZoom = (raw) => {
@@ -2877,6 +3790,65 @@
             });
             document.getElementById('search-engine').addEventListener('change', e => saveSetting('searchEngine', e.target.value, false));
             document.getElementById('always-show-full-url').addEventListener('change', e => saveSetting('alwaysShowFullUrl', e.target.checked, false));
+            document.getElementById('url-bar-style')?.addEventListener('change', (e) => {
+                const v = e.target.value === 'float' ? 'float' : 'standard';
+                saveSetting('urlBarStyle', v, false);
+            });
+            document.getElementById('page-fill')?.addEventListener('change', (e) => {
+                saveSetting('pageFill', e.target.checked === true, false);
+            });
+            document.getElementById('show-tab-bar-tidy')?.addEventListener('change', (e) => {
+                saveSetting('showTabBarTidy', e.target.checked === true, false);
+            });
+            document.getElementById('show-tab-bar-clear')?.addEventListener('change', (e) => {
+                saveSetting('showTabBarClear', e.target.checked === true, false);
+            });
+            function syncSleepTabsAvailability() {
+                const on = document.getElementById('sleep-tabs-enabled')?.checked === true;
+                for (const id of ['sleep-tabs-minutes-row', 'sleep-tabs-exceptions-row']) {
+                    const row = document.getElementById(id);
+                    if (!row) continue;
+                    row.classList.toggle('is-disabled', !on);
+                    row.querySelectorAll('input, select').forEach((input) => {
+                        input.disabled = !on;
+                    });
+                }
+            }
+            window.__axisSyncSleepTabsAvailability = syncSleepTabsAvailability;
+            document.getElementById('sleep-tabs-enabled')?.addEventListener('change', (e) => {
+                saveSetting('sleepTabsEnabled', e.target.checked === true, false);
+                syncSleepTabsAvailability();
+            });
+            syncSleepTabsAvailability();
+            function clampSleepAmount(raw, unit) {
+                const n = Math.round(Number(raw) || 0);
+                const u = unit === 'seconds' || unit === 'hours' ? unit : 'minutes';
+                const max = u === 'seconds' ? 86400 : u === 'hours' ? 168 : 10080;
+                return Math.min(max, Math.max(1, n || (u === 'minutes' ? 10 : 1)));
+            }
+            document.getElementById('sleep-tabs-minutes')?.addEventListener('change', (e) => {
+                const unit = document.getElementById('sleep-tabs-unit')?.value || 'minutes';
+                const amount = clampSleepAmount(e.target.value, unit);
+                e.target.value = String(amount);
+                saveSetting('sleepTabsMinutes', amount, false);
+            });
+            document.getElementById('sleep-tabs-unit')?.addEventListener('change', (e) => {
+                const unit = e.target.value === 'seconds' || e.target.value === 'hours' ? e.target.value : 'minutes';
+                const amountEl = document.getElementById('sleep-tabs-minutes');
+                const amount = clampSleepAmount(amountEl?.value, unit);
+                if (amountEl) amountEl.value = String(amount);
+                saveSetting('sleepTabsUnit', unit, false);
+                saveSetting('sleepTabsMinutes', amount, false);
+            });
+            document.getElementById('sleep-tabs-exceptions')?.addEventListener('change', (e) => {
+                const list = String(e.target.value || '')
+                    .split(/[\n,]/)
+                    .map((item) => item.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0])
+                    .filter(Boolean);
+                const unique = [...new Set(list)].slice(0, 200);
+                e.target.value = unique.join(', ');
+                saveSetting('sleepTabsExceptions', unique, false);
+            });
             document.getElementById('https-only-mode').addEventListener('change', e => saveSetting('httpsOnlyMode', e.target.checked, false));
             document.getElementById('ad-blocker-enabled').addEventListener('change', e => saveSetting('adBlockerEnabled', e.target.checked, false));
             document.getElementById('javascript-enabled').addEventListener('change', e => saveSetting('javascriptEnabled', e.target.checked, false));
@@ -2999,13 +3971,13 @@
                 e.target.value = String(mins);
                 saveSetting('unpinnedClearCustomMinutes', mins, false);
             });
-            document.getElementById('speech-enabled').addEventListener('change', e => saveSetting('speechEnabled', e.target.checked, false));
-            document.getElementById('speech-voice').addEventListener('change', e => {
+            document.getElementById('speech-enabled')?.addEventListener('change', e => saveSetting('speechEnabled', e.target.checked, false));
+            document.getElementById('speech-voice')?.addEventListener('change', e => {
                 speechVoicePersist = e.target.value || '';
                 saveSetting('speechVoiceURI', e.target.value || '', false);
             });
-            document.getElementById('speech-rate').addEventListener('change', e => saveSetting('speechRate', parseFloat(e.target.value), false));
-            document.getElementById('speech-pitch').addEventListener('change', e => saveSetting('speechPitch', parseFloat(e.target.value), false));
+            document.getElementById('speech-rate')?.addEventListener('change', e => saveSetting('speechRate', parseFloat(e.target.value), false));
+            document.getElementById('speech-pitch')?.addEventListener('change', e => saveSetting('speechPitch', parseFloat(e.target.value), false));
             document.getElementById('ambient-audio-enabled').addEventListener('change', e => {
                 syncAmbientControlsDisabled();
                 saveSetting('ambientAudioEnabled', e.target.checked, false);
@@ -3063,6 +4035,24 @@
                 saveSetting('gradientDirection', e.target.value, true);
                 updateThemePreview();
             });
+            document.getElementById('theme-schedule-enabled')?.addEventListener('change', () => {
+                syncThemeScheduleRows();
+                persistThemeSchedule();
+            });
+            document.getElementById('theme-schedule-add')?.addEventListener('click', () => {
+                if (themeScheduleItems.length >= 10) return;
+                themeScheduleItems.push({
+                    id: `ts${Date.now().toString(36)}`,
+                    start: nextScheduleClock(),
+                    themeColor: themeHexOk(settings.themeColor, '#1a1a1a'),
+                    gradientColor: themeHexOk(settings.gradientColor, '#2a2a2a'),
+                    gradientEnabled: false,
+                    gradientDirection: themeGradientDirection(settings.gradientDirection),
+                    uiTheme: settings.uiTheme === 'light' || settings.uiTheme === 'system' ? settings.uiTheme : 'dark'
+                });
+                renderThemeScheduleList();
+                persistThemeSchedule();
+            });
             document.getElementById('ntp-welcome-enabled')?.addEventListener('change', e => {
                 syncNtpSettingsNestedState();
                 saveSetting('ntpWelcomeEnabled', e.target.checked, false);
@@ -3095,6 +4085,15 @@
                 saveSetting('ntpShowWidgetsEditButton', e.target.checked, false)
             );
             document.getElementById('ntp-widgets-active-list')?.addEventListener('change', (e) => {
+                const shopProvider = e.target.closest('[data-ntp-shop-provider]');
+                if (shopProvider) {
+                    const def = window.AxisAiProviders?.getProviderDef?.(shopProvider.value);
+                    const secret = shopProvider.closest('.ntp-shop-key')?.querySelector('[data-ntp-shop-secret]');
+                    if (secret && def?.keyPlaceholder && !String(secret.value || '').trim()) {
+                        secret.placeholder = `Paste key (${def.keyPlaceholder})`;
+                    }
+                    return;
+                }
                 const input = e.target.closest('[data-ntp-field][data-widget-id]');
                 if (!input) return;
                 const field = input.dataset.ntpField;
@@ -3112,6 +4111,21 @@
                     value = window.AxisNtpWidgets?.normalizeCalendarViewMode
                         ? window.AxisNtpWidgets.normalizeCalendarViewMode(value)
                         : value || 'auto';
+                }
+                if (field === 'frequency') {
+                    value = window.AxisNtpWidgets?.normalizeShopFrequency
+                        ? window.AxisNtpWidgets.normalizeShopFrequency(value)
+                        : value || 'startup';
+                }
+                if (field === 'product' || field === 'notes' || field === 'place') {
+                    void patchNtpWidgetConfigById(widgetId, {
+                        [field]: value,
+                        lastResult: undefined,
+                        lastScanAt: undefined,
+                        lastAttemptAt: undefined,
+                        lastAttemptSig: undefined
+                    });
+                    return;
                 }
                 void patchNtpWidgetConfigById(widgetId, { [field]: value });
             });
@@ -3261,6 +4275,17 @@
             });
 
             document.getElementById('ntp-widgets-active-list')?.addEventListener('keydown', (e) => {
+                const addStore = e.target.closest('[data-ntp-shop-add]');
+                if (addStore && e.key === 'Enter') {
+                    e.preventDefault();
+                    const widgetId = addStore.dataset.widgetId;
+                    const name = String(addStore.value || '').trim();
+                    if (!widgetId || name.length < 2) return;
+                    const next = getNtpShopStores(widgetId).concat(name);
+                    addStore.value = '';
+                    void setNtpShopStores(widgetId, next);
+                    return;
+                }
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 const opt = e.target.closest('[data-ntp-ticker-pick]');
                 if (!opt) return;
@@ -3268,7 +4293,195 @@
                 opt.click();
             });
 
+            function shopKeyState(widgetId) {
+                const cur = shopKeyUi.get(widgetId) || {};
+                return cur;
+            }
+
+            async function saveShopKey(widgetId, root) {
+                const provider = root?.querySelector('[data-ntp-shop-provider]')?.value || 'groq';
+                let apiKey = String(root?.querySelector('[data-ntp-shop-secret]')?.value || '').trim();
+                const label = String(root?.querySelector('[data-ntp-shop-label]')?.value || '').trim();
+                const ui = shopKeyState(widgetId);
+                const existing = getNtpShopKey(widgetId);
+                if (ui.editing && !apiKey) apiKey = String(existing?.apiKey || '').trim();
+                if (!apiKey) {
+                    shopKeyUi.set(widgetId, { ...ui, open: true, toast: t('settings.ai.pasteKeyFirst'), error: true });
+                    renderNtpWidgetSettingsList();
+                    return;
+                }
+                const entry = window.AxisAiProviders?.sanitizeEntry?.({
+                    id: existing?.id || window.AxisAiProviders.createProviderId(),
+                    provider,
+                    label,
+                    apiKey,
+                    model: existing?.model || ''
+                });
+                if (!entry) {
+                    shopKeyUi.set(widgetId, { ...ui, open: true, toast: t('settings.ai.saveKeyFail'), error: true });
+                    renderNtpWidgetSettingsList();
+                    return;
+                }
+                shopKeyUi.set(widgetId, {
+                    open: false,
+                    editing: false,
+                    revealed: false,
+                    toast: t('common.saved'),
+                    error: false
+                });
+                await patchNtpWidgetConfigById(widgetId, {
+                    aiKey: entry,
+                    lastResult: undefined,
+                    lastScanAt: undefined,
+                    lastAttemptAt: undefined,
+                    lastAttemptSig: undefined
+                });
+                renderNtpWidgetSettingsList();
+            }
+
+            function getNtpShopKey(widgetId) {
+                const api = window.AxisNtpWidgets;
+                const layout = api
+                    ? api.normalizeLayout(settings.ntpWidgetLayout)
+                    : Array.isArray(settings.ntpWidgetLayout)
+                      ? settings.ntpWidgetLayout
+                      : [];
+                const w = layout.find((x) => x.id === widgetId);
+                if (!w) return null;
+                return api?.normalizeShopKey ? api.normalizeShopKey(w.config?.aiKey) : w.config?.aiKey || null;
+            }
+
             document.getElementById('ntp-widgets-active-list')?.addEventListener('click', (e) => {
+                const shopKeyOpen = e.target.closest('[data-ntp-shop-key-open]');
+                if (shopKeyOpen) {
+                    e.preventDefault();
+                    const widgetId = shopKeyOpen.dataset.widgetId;
+                    shopKeyUi.set(widgetId, { open: true, editing: false, revealed: false, toast: '', error: false });
+                    renderNtpWidgetSettingsList();
+                    document.querySelector(`[data-ntp-shop-secret][data-widget-id="${CSS.escape(widgetId)}"]`)?.focus();
+                    return;
+                }
+                const shopKeyCancel = e.target.closest('[data-ntp-shop-key-cancel]');
+                if (shopKeyCancel) {
+                    e.preventDefault();
+                    const widgetId = shopKeyCancel.dataset.widgetId;
+                    const ui = shopKeyState(widgetId);
+                    shopKeyUi.set(widgetId, { ...ui, open: false, editing: false, toast: '', error: false });
+                    renderNtpWidgetSettingsList();
+                    return;
+                }
+                const shopKeySave = e.target.closest('[data-ntp-shop-key-save]');
+                if (shopKeySave) {
+                    e.preventDefault();
+                    const widgetId = shopKeySave.dataset.widgetId;
+                    const root = shopKeySave.closest('.ntp-shop-key');
+                    if (widgetId && root) void saveShopKey(widgetId, root);
+                    return;
+                }
+                const shopKeyGet = e.target.closest('[data-ntp-shop-key-get]');
+                if (shopKeyGet) {
+                    e.preventDefault();
+                    const root = shopKeyGet.closest('.ntp-shop-key');
+                    const provider = root?.querySelector('[data-ntp-shop-provider]')?.value || 'groq';
+                    const def = window.AxisAiProviders?.getProviderDef?.(provider);
+                    const url = def?.signupUrl || 'https://console.groq.com/keys';
+                    if (window.electronAPI?.openExternalUrl) window.electronAPI.openExternalUrl(url);
+                    else if (window.electronAPI?.openUrlInBrowser) window.electronAPI.openUrlInBrowser(url);
+                    return;
+                }
+                const shopKeyEdit = e.target.closest('[data-ntp-shop-key-edit]');
+                if (shopKeyEdit) {
+                    e.preventDefault();
+                    const widgetId = shopKeyEdit.dataset.widgetId;
+                    const entry = getNtpShopKey(widgetId);
+                    if (!widgetId || !entry) return;
+                    void (async () => {
+                        shopKeyUi.set(widgetId, { ...shopKeyState(widgetId), toast: t('settings.ai.waitingAuth'), error: false });
+                        renderNtpWidgetSettingsList();
+                        try {
+                            const ok = await window.electronAPI.vaultVerifyDevice(t('settings.ai.editKey'));
+                            if (!ok) {
+                                shopKeyUi.set(widgetId, { open: false, editing: false, revealed: false, toast: t('settings.ai.authCancelled'), error: true });
+                                renderNtpWidgetSettingsList();
+                                return;
+                            }
+                            shopKeyUi.set(widgetId, { open: true, editing: true, revealed: false, toast: '', error: false });
+                            renderNtpWidgetSettingsList();
+                            document.querySelector(`[data-ntp-shop-secret][data-widget-id="${CSS.escape(widgetId)}"]`)?.focus();
+                        } catch (err) {
+                            shopKeyUi.set(widgetId, { open: false, editing: false, revealed: false, toast: err?.message || t('settings.ai.verifyFail'), error: true });
+                            renderNtpWidgetSettingsList();
+                        }
+                    })();
+                    return;
+                }
+                const shopKeyRemove = e.target.closest('[data-ntp-shop-key-remove]');
+                if (shopKeyRemove) {
+                    e.preventDefault();
+                    const widgetId = shopKeyRemove.dataset.widgetId;
+                    if (!widgetId) return;
+                    shopKeyUi.set(widgetId, { open: false, editing: false, revealed: false, toast: '', error: false });
+                    void patchNtpWidgetConfigById(widgetId, {
+                        aiKey: undefined,
+                        lastResult: undefined,
+                        lastScanAt: undefined,
+                        lastAttemptAt: undefined,
+                        lastAttemptSig: undefined
+                    }).then(() => renderNtpWidgetSettingsList());
+                    return;
+                }
+                const shopEye = e.target.closest('[data-ntp-shop-eye]');
+                if (shopEye) {
+                    e.preventDefault();
+                    const widgetId = shopEye.dataset.widgetId;
+                    const ui = shopKeyState(widgetId);
+                    if (ui.revealed) {
+                        shopKeyUi.set(widgetId, { ...ui, revealed: false, toast: '', error: false });
+                        renderNtpWidgetSettingsList();
+                        return;
+                    }
+                    void (async () => {
+                        shopKeyUi.set(widgetId, { ...ui, toast: t('settings.ai.waitingAuth'), error: false });
+                        renderNtpWidgetSettingsList();
+                        try {
+                            const ok = await window.electronAPI.vaultVerifyDevice(t('settings.ai.showKey'));
+                            if (!ok) {
+                                shopKeyUi.set(widgetId, { ...shopKeyState(widgetId), toast: t('settings.ai.authCancelled'), error: true });
+                                renderNtpWidgetSettingsList();
+                                return;
+                            }
+                            shopKeyUi.set(widgetId, { ...shopKeyState(widgetId), revealed: true, toast: '', error: false });
+                            renderNtpWidgetSettingsList();
+                        } catch (err) {
+                            shopKeyUi.set(widgetId, { ...shopKeyState(widgetId), toast: err?.message || t('settings.ai.verifyFail'), error: true });
+                            renderNtpWidgetSettingsList();
+                        }
+                    })();
+                    return;
+                }
+                const shopMove = e.target.closest('[data-ntp-shop-move]');
+                if (shopMove) {
+                    e.preventDefault();
+                    if (shopMove.disabled) return;
+                    const widgetId = shopMove.dataset.widgetId;
+                    const name = shopMove.getAttribute('data-store') || '';
+                    const dir = shopMove.getAttribute('data-ntp-shop-move') === 'up' ? -1 : 1;
+                    if (!widgetId || !name) return;
+                    void moveNtpShopStore(widgetId, name, dir);
+                    return;
+                }
+                const shopRemove = e.target.closest('[data-ntp-shop-remove]');
+                if (shopRemove) {
+                    e.preventDefault();
+                    const widgetId = shopRemove.dataset.widgetId;
+                    const name = shopRemove.getAttribute('data-store') || '';
+                    if (!widgetId || !name) return;
+                    const next = getNtpShopStores(widgetId).filter(
+                        (item) => item.toLowerCase() !== name.toLowerCase()
+                    );
+                    void setNtpShopStores(widgetId, next);
+                    return;
+                }
                 const moveBtn = e.target.closest('[data-ntp-ticker-move]');
                 if (moveBtn) {
                     e.preventDefault();
@@ -3366,7 +4579,7 @@
             document.getElementById('transparent-sites').addEventListener('change', e => {
                 saveSetting('transparentSites', e.target.checked, true);
             });
-            document.getElementById('site-theme-color').addEventListener('change', e => {
+            document.getElementById('site-theme-color')?.addEventListener('change', e => {
                 saveSetting('siteThemeColor', e.target.checked, true);
             });
             document.getElementById('link-preview').addEventListener('change', e => {
@@ -3432,7 +4645,9 @@
                 </div>`;
             }
 
-            function getFilteredHistoryItems() {
+            let historyFilteredCache = null;
+
+            function filterHistoryLocally() {
                 const q = historySearchQuery.trim().toLowerCase();
                 if (!q) return historyAllItems;
                 return historyAllItems.filter((item) => {
@@ -3440,6 +4655,31 @@
                     const url = String(item.url || '').toLowerCase();
                     return title.includes(q) || url.includes(q);
                 });
+            }
+
+            function getFilteredHistoryItems() {
+                if (Array.isArray(historyFilteredCache)) return historyFilteredCache;
+                return filterHistoryLocally();
+            }
+
+            async function refreshHistoryFilter() {
+                const q = historySearchQuery.trim();
+                if (!q) {
+                    historyFilteredCache = historyAllItems;
+                    return;
+                }
+                try {
+                    if (typeof window.electronAPI?.filterHistory === 'function') {
+                        const hits = await window.electronAPI.filterHistory(q);
+                        if (historySearchQuery.trim() !== q) return;
+                        if (Array.isArray(hits)) {
+                            historyFilteredCache = hits;
+                            return;
+                        }
+                    }
+                } catch (_) {}
+                if (historySearchQuery.trim() !== q) return;
+                historyFilteredCache = filterHistoryLocally();
             }
 
             function wireHistoryListHandlers(list) {
@@ -3574,6 +4814,7 @@
                 try {
                     historyAllItems = (await window.electronAPI.getHistory()) || [];
                     historySearchQuery = document.getElementById('history-search')?.value || '';
+                    await refreshHistoryFilter();
                     renderMoreHistory(true);
                 } catch (e) {
                     list.innerHTML = '<div class="empty-state">' + escapeHtml(t('settings.history.loadFail')) + '</div>';
@@ -3583,8 +4824,10 @@
             document.getElementById('history-search').addEventListener('input', (e) => {
                 historySearchQuery = e.target.value || '';
                 if (historySearchTimer) clearTimeout(historySearchTimer);
-                historySearchTimer = setTimeout(() => {
+                historySearchTimer = setTimeout(async () => {
                     historySearchTimer = null;
+                    await refreshHistoryFilter();
+                    if ((document.getElementById('history-search')?.value || '') !== historySearchQuery) return;
                     renderMoreHistory(true);
                 }, 120);
             });
@@ -6256,6 +7499,100 @@
                 }
             }
 
+            let aboutWired = false;
+            let aboutUpdateReady = false;
+
+            function fillAboutCopy(info) {
+                const versionRow = document.getElementById('about-version-row');
+                const engineEl = document.getElementById('about-engine');
+                const chromiumEl = document.getElementById('about-chromium');
+                const versionText = info?.version ? String(info.version) : '';
+                if (versionRow) versionRow.textContent = versionText || '—';
+                if (engineEl) engineEl.textContent = info?.electron ? String(info.electron) : '—';
+                if (chromiumEl) {
+                    const chrome = info?.chrome ? String(info.chrome).split('.')[0] : '';
+                    chromiumEl.textContent = chrome || '—';
+                }
+                return versionText;
+            }
+
+            function paintAboutStatus(status, info) {
+                const checkBtn = document.getElementById('about-check');
+                fillAboutCopy(info);
+                const updateReady = !!(status?.available && !status?.preview && status?.version);
+                aboutUpdateReady = updateReady;
+                if (checkBtn) {
+                    if (updateReady) {
+                        checkBtn.textContent = t('settings.about.installVersion', {
+                            ver: String(status.version || '')
+                        });
+                    } else if (status?.status === 'checking') checkBtn.textContent = t('settings.about.checking');
+                    else if (status?.status === 'installing') checkBtn.textContent = t('settings.about.restarting');
+                    else checkBtn.textContent = t('settings.about.check');
+                }
+                const lastEl = document.getElementById('about-last-check');
+                if (lastEl) {
+                    const when = Number(status?.lastChecked);
+                    lastEl.textContent = Number.isFinite(when) && when > 0
+                        ? new Date(when).toLocaleString()
+                        : t('settings.about.notYet');
+                }
+                const autoEl = document.getElementById('about-auto-updates');
+                if (autoEl && document.activeElement !== autoEl) {
+                    autoEl.checked = status?.automatic !== false;
+                }
+            }
+
+            async function refreshAboutPane() {
+                const checkBtn = document.getElementById('about-check');
+                let info = null;
+                let status = null;
+                try { info = await window.electronAPI?.getAboutInfo?.(); } catch (_) {}
+                try { status = await window.electronAPI?.getUpdateStatus?.(); } catch (_) {}
+                paintAboutStatus(status, info);
+                if (!aboutWired) {
+                    aboutWired = true;
+                    checkBtn?.addEventListener('click', async () => {
+                        if (aboutUpdateReady) {
+                            if (checkBtn) checkBtn.textContent = t('settings.about.restarting');
+                            let result = null;
+                            try { result = await window.electronAPI?.restartToUpdate?.(); } catch (_) {}
+                            if (result && result.ok === false) {
+                                if (checkBtn) checkBtn.textContent = t('settings.about.installFailed');
+                            }
+                            return;
+                        }
+                        if (checkBtn) checkBtn.textContent = t('settings.about.checking');
+                        try { await window.electronAPI?.checkForUpdates?.(); } catch (_) {}
+                        await refreshAboutPane();
+                    });
+                    document.querySelectorAll('[data-about-link]').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            const url = btn.getAttribute('data-about-link');
+                            if (!url) return;
+                            const open = window.electronAPI?.openUrlInBrowser || window.electronAPI?.openExternalUrl;
+                            if (typeof open === 'function') void open(url);
+                        });
+                    });
+                    document.querySelectorAll('[data-about-section]').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            const section = btn.getAttribute('data-about-section');
+                            document.querySelector(`.sidebar-item[data-section="${section}"]`)?.click();
+                        });
+                    });
+                    document.getElementById('about-auto-updates')?.addEventListener('change', (e) => {
+                        void window.electronAPI?.setAutomaticUpdateChecks?.(!!e.target.checked);
+                    });
+                    try {
+                        window.electronAPI?.onAxisUpdateStatus?.((payload) => {
+                            if (document.getElementById('about-pane')?.classList.contains('active')) {
+                                paintAboutStatus(payload, info);
+                            }
+                        });
+                    } catch (_) {}
+                }
+            }
+
             const refreshSettingsSectionInternal = (section) => {
                 if (section === 'screentime') void renderScreenTimePane();
                 else if (section === 'history') void populateHistory();
@@ -6266,8 +7603,10 @@
                 else if (section === 'profiles') void refreshProfilesPane();
                 else if (section === 'shortcuts') {
                     void reloadShortcutState().then(() => renderShortcuts());
-                } else if (section === 'gestures') {
+                }                 else if (section === 'gestures') {
                     syncGesturesSettingsUi();
+                } else if (section === 'about') {
+                    void refreshAboutPane();
                 }
             };
             window.__axisRefreshAllSettingsData = () => {
