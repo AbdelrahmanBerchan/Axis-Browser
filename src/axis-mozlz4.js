@@ -5,22 +5,32 @@ try {
   lz4js = require('lz4js');
 } catch (_) {}
 
-/** Decompress Firefox mozLz40 / jsonlz4 buffers to UTF-8 text. */
-function decompressMozLz4(buffer) {
-  if (!buffer || buffer.length < 13) return null;
-  if (buffer.toString('ascii', 0, 8) !== 'mozLz40\0') return null;
-  if (!lz4js) return null;
+function headerOk(buffer) {
+  return !!(
+    buffer &&
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 8) === 'mozLz40\0'
+  );
+}
+
+/** JS: raw LZ4 block after the mozLz40 header (Firefox jsonlz4). */
+function decompressMozLz4Js(buffer) {
+  if (!headerOk(buffer) || !lz4js || typeof lz4js.decompressBlock !== 'function') return null;
   const outSize = buffer.readUInt32LE(8);
+  if (!outSize || outSize > 64 * 1024 * 1024) return null;
   const compressed = buffer.subarray(12);
   try {
-    const out = lz4js.decompress(compressed);
-    const bytes = out instanceof Uint8Array ? out : new Uint8Array(out);
-    const text = Buffer.from(bytes).toString('utf8');
-    if (outSize > 0 && bytes.length < outSize * 0.5) return null;
-    return text;
+    const dst = new Uint8Array(outSize);
+    const written = lz4js.decompressBlock(compressed, dst, 0, compressed.length, 0);
+    if (!written || written < outSize * 0.5) return null;
+    return Buffer.from(dst.subarray(0, written)).toString('utf8');
   } catch (_) {
     return null;
   }
 }
 
-module.exports = { decompressMozLz4 };
+function decompressMozLz4(buffer) {
+  return decompressMozLz4Js(buffer);
+}
+
+module.exports = { decompressMozLz4, decompressMozLz4Js };
