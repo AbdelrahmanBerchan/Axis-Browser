@@ -62,6 +62,6 @@ Official releases and branding are maintained by **Abdelrahman Berchan**.
 
 ## License
 
-Licensed under the **Axis Browser Public License (ABPL)**. See [LICENSE](./LICENSE.md) for the full terms.
+Licensed under the **GNU General Public License v3.0**. See [LICENSE](./LICENSE.md) for the full terms.
 
 You may view, study, use, and modify Axis privately, and you may contribute back to the official project. Publishing modified versions, independent forks, rebrands, or competing browsers based on Axis requires written permission from the author.
