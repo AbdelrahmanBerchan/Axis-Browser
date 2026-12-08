@@ -413,11 +413,22 @@
       const arrow = panel.querySelector('.tab-ancestry-arrow');
       const pos = root.AxisAnchoredPopover?.position;
       if (pos) {
+        const mainArea = document.getElementById('main-area');
+        const tabBarPlacement = mainArea?.classList.contains('tab-bar-bottom')
+          ? 'bottom'
+          : mainArea?.classList.contains('tab-bar-top')
+            ? 'top'
+            : 'side';
+        const scrollRoot =
+          mainArea?.querySelector('.tabs-scrollport') ||
+          document.querySelector('.tabs-container');
         pos(panel, arrow, {
           anchorEl: anchor?.tabEl || null,
           anchorPoint: anchor?.point || null,
           panelWidth: 248,
-          minHeight: 200
+          minHeight: 200,
+          scrollRoot,
+          tabBarPlacement
         });
         return;
       }
