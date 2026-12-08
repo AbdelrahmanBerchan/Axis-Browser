@@ -111,6 +111,23 @@
         });
       }
     } catch (_) {}
+    try {
+      if (navigator && typeof navigator.getBattery === 'function') {
+        navigator.getBattery = () =>
+          Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
+      }
+    } catch (_) {}
+    try {
+      if (navigator && 'connection' in navigator && navigator.connection) {
+        const c = navigator.connection;
+        if (c && 'rtt' in c) {
+          Object.defineProperty(c, 'rtt', {
+            configurable: true,
+            get: () => 50 + (seed % 40)
+          });
+        }
+      }
+    } catch (_) {}
   } catch (_) {}
 })();`;
 
