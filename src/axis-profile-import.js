@@ -76,6 +76,336 @@ function firefoxTimeToIso(microseconds) {
   }
 }
 
+function slugifyBrowserId(name) {
+  return (
+    String(name || 'browser')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'browser'
+  );
+}
+
+function prettifyBrowserDirName(name) {
+  const raw = String(name || '').trim();
+  if (!raw) return 'Browser';
+  return raw
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function chromiumUserDataDirFromCandidate(folderPath) {
+  const nested = path.join(folderPath, 'User Data');
+  if (pathExists(path.join(nested, 'Local State'))) return nested;
+  if (pathExists(path.join(folderPath, 'Local State'))) return folderPath;
+  return null;
+}
+
+function resolveDefDataPath(def) {
+  const raw = def.resolvePath();
+  if (def.engine === 'firefox') return raw;
+  const direct = chromiumUserDataDirFromCandidate(raw);
+  if (direct) return direct;
+  const parent = path.dirname(raw);
+  if (parent && parent !== raw) {
+    const fromParent = chromiumUserDataDirFromCandidate(parent);
+    if (fromParent) return fromParent;
+  }
+  return raw;
+}
+
+const DISCOVERY_DIR_BLOCK = new Set([
+  'axis',
+  'code',
+  'cursor',
+  'discord',
+  'discordcanary',
+  'discordptb',
+  'slack',
+  'spotify',
+  'notion',
+  'figma',
+  'zoom',
+  'zoom.us',
+  'postman',
+  'docker',
+  'ledger live',
+  'linear',
+  'github',
+  'obsidian',
+  'microsoft teams',
+  'com.openai.chat',
+  'visual studio code',
+  'electron',
+  'nativefier',
+  'loom',
+  'clickup',
+  'twitch',
+  'steam',
+  'whatsapp',
+  'signal',
+  'telegram',
+  'element',
+  '1password',
+  'bitwarden',
+  'dashlane',
+  'raycast',
+  'cleanshot',
+  'cleanshot x',
+  'transmission',
+  'vlc',
+  'iterm',
+  'iterm2',
+  'warp',
+  'zed',
+  'fleet',
+  'pycharm',
+  'intellij',
+  'intellijidea',
+  'webstorm',
+  'androidstudio',
+  'xcode',
+  'tunnelblick',
+  'nordvpn',
+  'expressvpn',
+  'chatgpt',
+  'claude',
+  'perplexity',
+  'copilot',
+  'windsurf',
+  'jetbrains toolbox',
+  'insomnia',
+  'dbeaver',
+  'mongodb compass',
+  'tableplus',
+  'sequel ace',
+  'nova',
+  'bbedit',
+  'skype',
+  'teams',
+  'outlook',
+  'todoist',
+  'evernote',
+  'bear',
+  'vscode',
+  'vscodium',
+  'cefclient',
+  'google',
+  'google updater',
+  'googlesoftwareupdate',
+  'keystone',
+  'com.google.keystone',
+  'software update',
+  'updater',
+  'installer',
+  'netflix',
+  'spotify',
+  'minecraft',
+  'roblox',
+  'affinity',
+  'canva',
+  'dropbox',
+  'onedrive',
+  'icloud',
+  'virtualbox',
+  'vmware',
+  'parallels',
+  'node',
+  'npm',
+  'android',
+  'sdk',
+  'simulator'
+]);
+
+function isDiscoveryBlockedName(name) {
+  const n = String(name || '')
+    .trim()
+    .toLowerCase();
+  if (!n || n.startsWith('.')) return true;
+  if (DISCOVERY_DIR_BLOCK.has(n)) return true;
+  if (n.endsWith(' helper') || n.includes('crashpad') || n.includes('shadercache')) return true;
+  return false;
+}
+
+function isPlausibleChromiumBrowserUserData(userDataPath, folderLabel) {
+  if (isDiscoveryBlockedName(folderLabel)) return false;
+  try {
+    const profiles = listChromiumProfiles(userDataPath);
+    if (!profiles.length) return false;
+    return profiles.some((p) => {
+      const pp = p.profilePath;
+      return (
+        pathExists(path.join(pp, 'History')) ||
+        pathExists(path.join(pp, 'Bookmarks')) ||
+        pathExists(path.join(pp, 'Web Data'))
+      );
+    });
+  } catch (_) {
+    return false;
+  }
+}
+
+function isPlausibleFirefoxDir(firefoxDir, folderLabel) {
+  if (isDiscoveryBlockedName(folderLabel)) return false;
+  let profiles = [];
+  try {
+    profiles = parseFirefoxProfilesIni(firefoxDir);
+  } catch (_) {
+    profiles = [];
+  }
+  return profiles.some(
+    (p) =>
+      pathExists(path.join(p.profilePath, 'places.sqlite')) ||
+      pathExists(path.join(p.profilePath, 'prefs.js'))
+  );
+}
+
+function scanDiscoveredBrowserDefs(knownResolvedPaths) {
+  const extras = [];
+  const seen = new Set(knownResolvedPaths.map((p) => path.resolve(p)));
+  const home = os.homedir();
+  const isMac = process.platform === 'darwin';
+  const isWin = process.platform === 'win32';
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+
+  const addChromium = (folderLabel, userDataPath) => {
+    const resolved = path.resolve(userDataPath);
+    if (seen.has(resolved)) return;
+    let profileCount = 0;
+    try {
+      profileCount = listChromiumProfiles(resolved).length;
+    } catch (_) {
+      profileCount = 0;
+    }
+    if (profileCount === 0) return;
+    seen.add(resolved);
+    const slug = slugifyBrowserId(folderLabel);
+    extras.push({
+      id: `discovered-${slug}`,
+      name: prettifyBrowserDirName(folderLabel),
+      engine: 'chromium',
+      resolvePath() {
+        return resolved;
+      }
+    });
+  };
+
+  const addFirefoxDir = (folderLabel, firefoxDir) => {
+    const resolved = path.resolve(firefoxDir);
+    if (seen.has(resolved)) return;
+    let profiles = [];
+    try {
+      profiles = parseFirefoxProfilesIni(resolved);
+    } catch (_) {
+      profiles = [];
+    }
+    if (!profiles.length) return;
+    seen.add(resolved);
+    const slug = slugifyBrowserId(folderLabel);
+    extras.push({
+      id: `discovered-${slug}`,
+      name: prettifyBrowserDirName(folderLabel),
+      engine: 'firefox',
+      resolvePath() {
+        return resolved;
+      }
+    });
+  };
+
+  const scanRoots = [];
+  if (isMac) scanRoots.push(path.join(home, 'Library', 'Application Support'));
+  if (isWin) scanRoots.push(localAppData, appData);
+  if (!isMac && !isWin) scanRoots.push(path.join(home, '.config'), home);
+
+  for (const root of scanRoots) {
+    if (!pathExists(root)) continue;
+    let entries = [];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true });
+    } catch (_) {
+      continue;
+    }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      if (ent.name.startsWith('.') || ent.name === 'Axis') continue;
+      const folder = path.join(root, ent.name);
+      const chromiumRoot = chromiumUserDataDirFromCandidate(folder);
+      if (chromiumRoot && isPlausibleChromiumBrowserUserData(chromiumRoot, ent.name)) {
+        addChromium(ent.name, chromiumRoot);
+        continue;
+      }
+      if (pathExists(path.join(folder, 'profiles.ini')) && isPlausibleFirefoxDir(folder, ent.name)) {
+        addFirefoxDir(ent.name, folder);
+      }
+    }
+  }
+
+  return extras;
+}
+
+const dynamicBrowserDefs = new Map();
+
+function resolveBrowserDef(browserId) {
+  const id = String(browserId || '').trim();
+  if (!id) return null;
+  return browserDefs().find((b) => b.id === id) || dynamicBrowserDefs.get(id) || null;
+}
+
+function quickChromiumBrowserSignal(userDataPath) {
+  try {
+    const defDir = path.join(userDataPath, 'Default');
+    if (pathExists(path.join(defDir, 'History')) || pathExists(path.join(defDir, 'Bookmarks'))) {
+      return true;
+    }
+    const entries = fs.readdirSync(userDataPath, { withFileTypes: true });
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      if (ent.name === 'System Profile' || ent.name === 'Guest Profile') continue;
+      const pp = path.join(userDataPath, ent.name);
+      if (pathExists(path.join(pp, 'History')) || pathExists(path.join(pp, 'Bookmarks'))) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+function discoveryNameWorthChecking(name) {
+  if (isDiscoveryBlockedName(name)) return false;
+  const n = String(name || '').toLowerCase();
+  return /browser|chrome|chromium|firefox|edge|brave|arc|dia|opera|vivaldi|zen|wolf|whale|thorium|sidekick|yandex|safari|waterfox|librewolf|tor|cryptotab|sigma|kiwi|epic|naver|whale|maxthon|palemoon|floorp|liberty|surf|fermium|atom|ungoogled|colibri|sidekick|wavebox|station|shift|ghost|mullvad/i.test(
+    n
+  );
+}
+
+function defToImportableRow(def) {
+  const userDataPath = resolveDefDataPath(def);
+  if (!pathExists(userDataPath)) return null;
+  let profileCount = 0;
+  try {
+    profileCount =
+      def.engine === 'firefox'
+        ? parseFirefoxProfilesIni(userDataPath).length
+        : listChromiumProfiles(userDataPath).length;
+  } catch (_) {
+    profileCount = 0;
+  }
+  if (profileCount === 0) return null;
+  return {
+    id: def.id,
+    name: def.name,
+    engine: def.engine,
+    userDataPath,
+    profileCount
+  };
+}
+
+function allBrowserDefs() {
+  return browserDefs()
+    .slice()
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
 function browserDefs() {
   const home = os.homedir();
   const isMac = process.platform === 'darwin';
@@ -107,8 +437,8 @@ function browserDefs() {
     chromium('brave-beta', 'Brave Beta', 'BraveSoftware/Brave-Browser-Beta', 'BraveSoftware/Brave-Browser-Beta/User Data', '.config/BraveSoftware/Brave-Browser-Beta'),
     chromium('brave-nightly', 'Brave Nightly', 'BraveSoftware/Brave-Browser-Nightly', 'BraveSoftware/Brave-Browser-Nightly/User Data', '.config/BraveSoftware/Brave-Browser-Nightly'),
     chromium('chromium', 'Chromium', 'Chromium', 'Chromium/User Data', '.config/chromium'),
-    chromium('arc', 'Arc', 'Arc/User Data', 'Arc/User Data', '.config/arc'),
-    chromium('dia', 'Dia', 'Dia/User Data', 'Dia/User Data', '.config/dia'),
+    chromium('arc', 'Arc', 'Arc', 'Arc/User Data', '.config/arc'),
+    chromium('dia', 'Dia', 'Dia', 'Dia/User Data', '.config/dia'),
     chromium('opera', 'Opera', 'com.operasoftware.Opera', 'Opera Software/Opera Stable', '.config/opera'),
     chromium('opera-gx', 'Opera GX', 'com.operasoftware.OperaGX', 'Opera Software/Opera GX Stable', '.config/opera-gx'),
     chromium('vivaldi', 'Vivaldi', 'Vivaldi', 'Vivaldi/User Data', '.config/vivaldi'),
@@ -597,36 +927,127 @@ function readFirefoxSearchEngine(profilePath) {
   return null;
 }
 
+let importableBrowsersCache = null;
+
 function listImportableBrowsers() {
-  return browserDefs()
-    .map((def) => {
-      const userDataPath = def.resolvePath();
-      if (!pathExists(userDataPath)) return null;
-      let profileCount = 0;
+  if (importableBrowsersCache?.length) return importableBrowsersCache;
+  const result = allBrowserDefs().map((def) => defToImportableRow(def)).filter(Boolean);
+  if (result.length) importableBrowsersCache = result;
+  return result;
+}
+
+function discoverImportableBrowsersAsync() {
+  return new Promise((resolve) => {
+    const known = browserDefs();
+    const seen = new Set(
+      known
+        .map((def) => {
+          try {
+            return path.resolve(resolveDefDataPath(def));
+          } catch (_) {
+            return '';
+          }
+        })
+        .filter(Boolean)
+    );
+    const found = [];
+    const home = os.homedir();
+    const isMac = process.platform === 'darwin';
+    const isWin = process.platform === 'win32';
+    const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+    const appData = process.env.APPDATA || path.join(home, 'AppData', 'Roaming');
+    const scanRoots = [];
+    if (isMac) scanRoots.push(path.join(home, 'Library', 'Application Support'));
+    if (isWin) scanRoots.push(localAppData, appData);
+    if (!isMac && !isWin) scanRoots.push(path.join(home, '.config'), home);
+
+    const queue = [];
+    for (const root of scanRoots) {
+      if (!pathExists(root)) continue;
+      let entries = [];
       try {
-        profileCount =
-          def.engine === 'firefox'
-            ? parseFirefoxProfilesIni(userDataPath).length
-            : listChromiumProfiles(userDataPath).length;
+        entries = fs.readdirSync(root, { withFileTypes: true });
       } catch (_) {
-        profileCount = 0;
+        continue;
       }
-      if (profileCount === 0) return null;
-      return {
-        id: def.id,
-        name: def.name,
-        engine: def.engine,
-        userDataPath,
-        profileCount
-      };
-    })
-    .filter(Boolean);
+      for (const ent of entries) {
+        if (!ent.isDirectory()) continue;
+        if (ent.name.startsWith('.') || ent.name === 'Axis') continue;
+        queue.push({ name: ent.name, folder: path.join(root, ent.name) });
+      }
+    }
+
+    let index = 0;
+    const batch = 12;
+
+    const finish = () => {
+      resolve(found);
+    };
+
+    const step = () => {
+      const end = Math.min(index + batch, queue.length);
+      for (; index < end; index++) {
+        const { name, folder } = queue[index];
+        const chromiumRoot = chromiumUserDataDirFromCandidate(folder);
+        if (chromiumRoot) {
+          const resolved = path.resolve(chromiumRoot);
+          if (seen.has(resolved)) continue;
+          if (!isPlausibleChromiumBrowserUserData(chromiumRoot, name)) {
+            continue;
+          }
+          seen.add(resolved);
+          const slug = slugifyBrowserId(name);
+          const id = `discovered-${slug}`;
+          const def = {
+            id,
+            name: prettifyBrowserDirName(name),
+            engine: 'chromium',
+            resolvePath() {
+              return resolved;
+            }
+          };
+          dynamicBrowserDefs.set(id, def);
+          const row = defToImportableRow(def);
+          if (row) found.push(row);
+          continue;
+        }
+        if (
+          pathExists(path.join(folder, 'profiles.ini')) &&
+          isPlausibleFirefoxDir(folder, name)
+        ) {
+          const resolved = path.resolve(folder);
+          if (seen.has(resolved)) continue;
+          seen.add(resolved);
+          const slug = slugifyBrowserId(name);
+          const id = `discovered-${slug}`;
+          const def = {
+            id,
+            name: prettifyBrowserDirName(name),
+            engine: 'firefox',
+            resolvePath() {
+              return resolved;
+            }
+          };
+          dynamicBrowserDefs.set(id, def);
+          const row = defToImportableRow(def);
+          if (row) found.push(row);
+        }
+      }
+      if (index < queue.length) {
+        setImmediate(step);
+      } else {
+        finish();
+      }
+    };
+
+    setImmediate(step);
+  });
 }
 
 function listBrowserImportProfiles(browserId) {
-  const def = browserDefs().find((b) => b.id === browserId);
+  const def = resolveBrowserDef(browserId);
   if (!def) return [];
-  const userDataPath = def.resolvePath();
+  const userDataPath = resolveDefDataPath(def);
   if (!pathExists(userDataPath)) return [];
   return def.engine === 'firefox'
     ? parseFirefoxProfilesIni(userDataPath)
@@ -693,7 +1114,7 @@ function finalizeImportSource(source) {
 function inferBrowserIdFromPath(profilePath, userDataPath, engine) {
   if (engine !== 'chromium') return '';
   const resolvedUser = path.resolve(userDataPath || resolveChromiumUserDataPath(profilePath));
-  for (const def of browserDefs()) {
+  for (const def of allBrowserDefs()) {
     if (def.engine !== 'chromium') continue;
     try {
       const defPath = path.resolve(def.resolvePath());
@@ -748,7 +1169,7 @@ function resolveImportSource(payload = {}) {
   const browserId = String(payload.browserId || '').trim();
   const sourceProfileId = String(payload.sourceProfileId || '').trim();
   if (!browserId || !sourceProfileId) throw new Error('Choose a browser and profile to import');
-  const def = browserDefs().find((b) => b.id === browserId);
+  const def = resolveBrowserDef(browserId);
   const profiles = listBrowserImportProfiles(browserId);
   const match = profiles.find((p) => p.id === sourceProfileId);
   if (!match) throw new Error('Browser profile not found');
@@ -1558,6 +1979,133 @@ function importAxisProfileBackup(deps, payload, profileNameOverride) {
   return { ok: true, profileId, profileName: allocated.name };
 }
 
+const MAC_BUNDLE_TO_BROWSER_ID = {
+  'com.google.Chrome': 'chrome',
+  'com.google.Chrome.beta': 'chrome-beta',
+  'com.google.Chrome.dev': 'chrome-dev',
+  'com.google.Chrome.canary': 'chrome-canary',
+  'org.mozilla.firefox': 'firefox',
+  'org.mozilla.firefoxdeveloperedition': 'firefox-dev',
+  'org.mozilla.nightly': 'firefox-nightly',
+  'com.microsoft.edgemac': 'edge',
+  'com.microsoft.edgemac.Beta': 'edge-beta',
+  'com.microsoft.edgemac.Dev': 'edge-dev',
+  'com.microsoft.edgemac.Canary': 'edge-canary',
+  'com.brave.Browser': 'brave',
+  'com.brave.Browser.beta': 'brave-beta',
+  'com.brave.Browser.nightly': 'brave-nightly',
+  'org.chromium.Chromium': 'chromium',
+  'company.thebrowser.Browser': 'arc',
+  'company.thebrowser.dia': 'dia',
+  'com.operasoftware.Opera': 'opera',
+  'com.operasoftware.OperaGX': 'opera-gx',
+  'com.vivaldi.Vivaldi': 'vivaldi',
+  'ru.yandex.desktop.yandex-browser': 'yandex',
+  'com.electron.librewolf': 'librewolf',
+  'net.waterfox.waterfox': 'waterfox'
+};
+
+function readMacBundleIdentifier(appPath) {
+  const plistPath = path.join(appPath, 'Contents', 'Info.plist');
+  if (!pathExists(plistPath)) return '';
+  try {
+    const xml = fs.readFileSync(plistPath, 'utf8');
+    const m = xml.match(/<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/i);
+    return m ? String(m[1]).trim() : '';
+  } catch (_) {
+    return '';
+  }
+}
+
+function registerDynamicBrowserDef(def) {
+  if (!def || !def.id) return null;
+  dynamicBrowserDefs.set(def.id, def);
+  return def;
+}
+
+/**
+ * macOS: user picked a .app in /Applications (or elsewhere). Map to importable browser row + profiles.
+ */
+function resolveImportBrowserFromApplication(appPath) {
+  const resolved = path.resolve(String(appPath || '').trim());
+  if (!resolved) return { ok: false, error: 'No application selected' };
+  if (process.platform !== 'darwin') {
+    return { ok: false, error: 'Choose a browser from Applications on macOS, or pick a listed browser.' };
+  }
+  const contents = path.join(resolved, 'Contents');
+  if (!pathExists(contents)) {
+    return { ok: false, error: 'That does not look like a macOS application (.app).' };
+  }
+
+  let def = null;
+  const bundleId = readMacBundleIdentifier(resolved);
+  if (bundleId && MAC_BUNDLE_TO_BROWSER_ID[bundleId]) {
+    def = browserDefs().find((d) => d.id === MAC_BUNDLE_TO_BROWSER_ID[bundleId]) || null;
+  }
+
+  const appLabel = path.basename(resolved, '.app').trim();
+  if (!def && appLabel) {
+    const lower = appLabel.toLowerCase();
+    def =
+      browserDefs().find((d) => String(d.name || '').toLowerCase() === lower) ||
+      browserDefs().find((d) => slugifyBrowserId(d.name) === slugifyBrowserId(appLabel)) ||
+      null;
+  }
+
+  if (!def && appLabel) {
+    const supportRoot = path.join(os.homedir(), 'Library', 'Application Support');
+    const candidates = [appLabel, appLabel.replace(/\s+/g, '')];
+    for (const name of candidates) {
+      const folder = path.join(supportRoot, name);
+      if (!pathExists(folder)) continue;
+      if (pathExists(path.join(folder, 'profiles.ini'))) {
+        def = registerDynamicBrowserDef({
+          id: `app-${slugifyBrowserId(appLabel)}`,
+          name: prettifyBrowserDirName(appLabel),
+          engine: 'firefox',
+          resolvePath() {
+            return folder;
+          }
+        });
+        break;
+      }
+      const chromiumRoot = chromiumUserDataDirFromCandidate(folder) || folder;
+      if (isPlausibleChromiumBrowserUserData(chromiumRoot, name)) {
+        def = registerDynamicBrowserDef({
+          id: `app-${slugifyBrowserId(appLabel)}`,
+          name: prettifyBrowserDirName(appLabel),
+          engine: 'chromium',
+          resolvePath() {
+            return chromiumRoot;
+          }
+        });
+        break;
+      }
+    }
+  }
+
+  if (!def) {
+    return {
+      ok: false,
+      error: 'Could not find browser data for this app. Install it once, then try again.'
+    };
+  }
+
+  registerDynamicBrowserDef(def);
+  importableBrowsersCache = null;
+  const row = defToImportableRow(def);
+  if (!row || !row.profileCount) {
+    return { ok: false, error: 'No importable profiles found for this browser.' };
+  }
+  return {
+    ok: true,
+    browserId: row.id,
+    name: row.name,
+    profileCount: row.profileCount,
+    engine: row.engine
+  };
+}
+
 function inspectCustomProfileFolder(folderPath, options = {}) {
   const profilePath = String(folderPath || '').trim();
   if (!pathExists(profilePath)) return { ok: false, error: 'Folder not found' };
@@ -1602,9 +2150,11 @@ function inspectCustomProfileFolder(folderPath, options = {}) {
 
 module.exports = {
   listImportableBrowsers,
+  discoverImportableBrowsersAsync,
   listBrowserImportProfiles,
   importBrowserProfileData,
   previewBrowserImport,
+  resolveImportBrowserFromApplication,
   inspectCustomProfileFolder,
   buildAxisProfileExportPayload,
   importAxisProfileBackup
