@@ -12,8 +12,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Settings
   getSettings: () => ipcRenderer.invoke('get-settings'),
+  getAiChatCredentials: () => ipcRenderer.invoke('axis-get-ai-chat-credentials'),
   /** Window-wide sidebar side (left/right) - same for every profile. */
   getSidebarPosition: () => ipcRenderer.sendSync('axis-get-sidebar-position'),
+  getUiLanguageSync: () => ipcRenderer.sendSync('axis-get-ui-language'),
+  getTabBarLayout: () => ipcRenderer.sendSync('axis-get-tab-bar-layout'),
   /** Sync; used by standalone `settings.html` before first paint so theme never follows the OS. */
   getSettingsWindowBootstrap: () => ipcRenderer.sendSync('axis-settings-window-bootstrap'),
   getSystemUiTheme: () => ipcRenderer.invoke('get-system-ui-theme'),
@@ -23,6 +26,24 @@ contextBridge.exposeInMainWorld('electronAPI', {
     return () => ipcRenderer.removeListener('system-ui-theme-changed', handler);
   },
   setSetting: (key, value) => ipcRenderer.invoke('set-setting', key, value),
+  setTabLifecycle: (payload) => ipcRenderer.invoke('axis-set-tab-lifecycle', payload),
+  setGuestPresenceSync: (payload) => ipcRenderer.sendSync('axis-set-guest-presence', payload),
+  trimGuestMemorySync: (payload) => ipcRenderer.sendSync('axis-trim-guest-memory', payload),
+  setGuestBackground: (payload) => ipcRenderer.invoke('axis-set-guest-background', payload),
+  listSpeechVoices: () => ipcRenderer.invoke('axis-list-speech-voices'),
+  speakText: (payload) => ipcRenderer.invoke('axis-speak-text', payload),
+  stopSpeech: () => ipcRenderer.invoke('axis-stop-speech'),
+  discardGuest: (payload) => ipcRenderer.invoke('axis-discard-guest', payload),
+  captureGuest: (payload) => ipcRenderer.invoke('axis-capture-guest', payload),
+  refreshShellTint: () => ipcRenderer.invoke('axis-refresh-shell-tint'),
+  getMemoryStats: () => ipcRenderer.invoke('axis-memory-stats'),
+  syncSleepTabs: (payload) => ipcRenderer.invoke('axis-sync-sleep-tabs', payload),
+  pinGuestFrame: (payload) => ipcRenderer.invoke('axis-pin-guest-frame', payload),
+  onPinPageFrame: (callback) => {
+    const handler = () => callback();
+    ipcRenderer.on('axis-pin-page-frame', handler);
+    return () => ipcRenderer.removeListener('axis-pin-page-frame', handler);
+  },
   setSettingsBatch: (patch) => ipcRenderer.invoke('set-settings-batch', patch),
   /** Sync write before quit - avoids losing tab groups when async setSetting does not finish. */
   flushSessionSync: (payload) => ipcRenderer.sendSync('axis-flush-session-sync', payload),
@@ -44,7 +65,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setSettingsUiActive: (active) => ipcRenderer.invoke('set-settings-ui-active', !!active),
   setSettingsEditingProfile: (profileId) =>
     ipcRenderer.invoke('set-settings-editing-profile', profileId),
+  readLicenseMarkdown: () => ipcRenderer.invoke('axis-read-license-markdown'),
+  readChangelogMarkdown: () => ipcRenderer.invoke('axis-read-changelog-markdown'),
+  getWhatsNewTabLoadUrl: () => ipcRenderer.invoke('get-whats-new-tab-load-url'),
   listImportableBrowsers: () => ipcRenderer.invoke('list-importable-browsers'),
+  listImportableBrowsersDiscovered: () => ipcRenderer.invoke('list-importable-browsers-discovered'),
+  pickBrowserProfileFolder: () => ipcRenderer.invoke('pick-browser-profile-folder'),
+  pickBrowserApplication: () => ipcRenderer.invoke('pick-browser-application'),
+  inspectImportProfileFolder: (folderPath) =>
+    ipcRenderer.invoke('inspect-import-profile-folder', folderPath),
   listBrowserImportProfiles: (browserId) => ipcRenderer.invoke('list-browser-import-profiles', browserId),
   previewBrowserImport: (payload) => ipcRenderer.invoke('preview-browser-import', payload),
   importBrowserProfile: (payload) => ipcRenderer.invoke('import-browser-profile', payload),
@@ -55,6 +84,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getSettingsWebviewPreloadPath: () => ipcRenderer.invoke('get-settings-webview-preload-path'),
   openUrlInBrowser: (url) => ipcRenderer.invoke('open-url-in-browser', url),
   openExternalUrl: (url) => ipcRenderer.invoke('open-external-url', url),
+  quitApplication: () => ipcRenderer.invoke('axis-quit-application'),
   printPage: (webContentsId) => ipcRenderer.invoke('print-page', webContentsId),
   getExtensions: () => ipcRenderer.invoke('get-extensions'),
   getAdblockStats: (opts) => ipcRenderer.invoke('axis-get-adblock-stats', opts || {}),
@@ -84,6 +114,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   // History management
   getHistory: () => ipcRenderer.invoke('get-history'),
+  filterHistory: (query) => ipcRenderer.invoke('filter-history', query),
   addHistoryItem: (item) => ipcRenderer.invoke('add-history-item', item),
   getScreenTimeStats: () => ipcRenderer.invoke('get-screen-time-stats'),
   recordScreenTimeTick: (payload) => ipcRenderer.invoke('record-screen-time-tick', payload),
@@ -146,6 +177,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setAxisUndoPending: (pending) => ipcRenderer.send('axis-undo-pending', !!pending),
   navigateActiveTabHistory: (direction, guestWebContentsId) =>
     ipcRenderer.invoke('axis-active-tab-history-nav', direction, guestWebContentsId),
+  onAxisProfileGesture: (callback) => {
+    const handler = (_event, phase) => {
+      if (phase === 'begin' || phase === 'end' || phase === 'fling' || phase === 'flingCancel') {
+        callback(phase);
+      }
+    };
+    ipcRenderer.on('axis-profile-gesture', handler);
+    return () => ipcRenderer.removeListener('axis-profile-gesture', handler);
+  },
   onAxisHostNavGesture: (callback) => {
     const handler = (_event, action) => {
       if (action === 'back' || action === 'forward') callback(action);
@@ -174,6 +214,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('axis-theme-color-header', handler);
     return () => ipcRenderer.removeListener('axis-theme-color-header', handler);
+  },
+  onWindowVisibility: (callback) => {
+    const handler = (_event, payload) => callback(payload);
+    ipcRenderer.on('axis-window-visibility', handler);
+    return () => ipcRenderer.removeListener('axis-window-visibility', handler);
   },
   onHostResizeActive: (callback) => {
     const handler = (_event, active) => callback(!!active);
@@ -214,6 +259,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openOrFocusPersonalWindow: () => ipcRenderer.invoke('open-or-focus-personal-window'),
   getProfiles: () => ipcRenderer.invoke('get-profiles'),
   getProfileBootstrap: (profileId) => ipcRenderer.invoke('get-profile-bootstrap', profileId),
+  listForeignProfileTabs: (profileId) => ipcRenderer.invoke('list-foreign-profile-tabs', profileId),
   getAxisSessionRecovery: () => ipcRenderer.invoke('get-axis-session-recovery'),
   createProfile: (payload) => ipcRenderer.invoke('create-profile', payload),
   updateProfile: (payload) => ipcRenderer.invoke('update-profile', payload),
@@ -236,6 +282,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ),
   openOrFocusProfileWindow: (profileId) => ipcRenderer.invoke('open-or-focus-profile-window', profileId),
   switchProfileInWindow: (profileId) => ipcRenderer.invoke('switch-profile-in-window', profileId),
+  getCurrentProfileId: () => ipcRenderer.invoke('get-current-profile-id'),
   onAxisSwitchProfile: (callback) => {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('axis-switch-profile', handler);
@@ -253,6 +300,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   searchWeatherCities: (query, limit) =>
     ipcRenderer.invoke('axis-search-weather-cities', query, limit),
   searchTickers: (query, limit) => ipcRenderer.invoke('axis-search-tickers', query, limit),
+  searchShoppingDeals: (payload) => ipcRenderer.invoke('axis-search-shopping-deals', payload),
   showFavoriteContextMenu: (x, y, info) => ipcRenderer.invoke('show-favorite-context-menu', x, y, info),
   onFavoriteContextMenuAction: (callback) =>
     ipcRenderer.on('favorite-context-menu-action', (event, action, data) => callback(action, data)),
@@ -302,8 +350,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   // Window controls
   setWindowButtonVisibility: (visible) => ipcRenderer.invoke('set-window-button-visibility', visible),
-  setSidebarTrafficLayout: (sidebarOnRight) =>
-    ipcRenderer.invoke('set-sidebar-traffic-layout', sidebarOnRight),
+  setSidebarTrafficLayout: (sidebarOnRight, tabBarLayout) =>
+    ipcRenderer.invoke('set-sidebar-traffic-layout', sidebarOnRight, tabBarLayout),
   setWindowTitle: (title) => ipcRenderer.invoke('set-window-title', title),
   
   // Keyboard shortcuts
@@ -330,8 +378,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getPerformanceMetrics: () => ipcRenderer.invoke('get-performance-metrics'),
   
   // Sidebar context menu
-  showSidebarContextMenu: (x, y, isRight) => ipcRenderer.invoke('show-sidebar-context-menu', x, y, isRight),
-  onSidebarContextMenuAction: (callback) => ipcRenderer.on('sidebar-context-menu-action', (event, action) => callback(action)),
+  showSidebarContextMenu: (x, y, chromeOpts) =>
+    ipcRenderer.invoke('show-sidebar-context-menu', x, y, chromeOpts),
+  onSidebarContextMenuAction: (callback) => ipcRenderer.on('sidebar-context-menu-action', (event, action, extra) => callback(action, extra)),
   
   // Webpage context menu
   showWebpageContextMenu: (x, y, contextInfo) => ipcRenderer.invoke('show-webpage-context-menu', x, y, contextInfo),
@@ -365,8 +414,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   showIconPicker: (type) => ipcRenderer.invoke('show-icon-picker', type),
   onTriggerNativeEmojiPicker: (callback) => ipcRenderer.on('trigger-native-emoji-picker', (event, type) => callback(type)),
 
+  getAboutInfo: () => ipcRenderer.invoke('axis-about-info'),
+  checkForUpdates: () => ipcRenderer.invoke('check-for-updates'),
   getUpdateStatus: () => ipcRenderer.invoke('axis-update-get-status'),
   restartToUpdate: () => ipcRenderer.invoke('axis-update-restart'),
+  setAutomaticUpdateChecks: (enabled) => ipcRenderer.invoke('axis-set-auto-updates', enabled !== false),
   dismissUpdateBanner: () => ipcRenderer.invoke('axis-update-dismiss'),
   onAxisUpdateStatus: (callback) => {
     const handler = (_event, payload) => callback(payload);
