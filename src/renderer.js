@@ -68,24 +68,17 @@ function repaintVideo(v){
     requestAnimationFrame(function(){try{v.style.transform="";v.style.willChange="";}catch(e){}});
   }catch(e){}
 }
-function nudgeVideo(v,playerRect){
+function nudgeVideo(v){
   if(!v)return;
   var r=v.getBoundingClientRect();
   if(r.width<40||r.height<30)return;
-  var pr=playerRect||r;
-  var broken=v.readyState===0||((v.videoWidth||0)===0&&(v.videoHeight||0)===0&&pr.width>80&&pr.height>60);
-  var pausedStuck=!v.paused&&v.readyState<2&&!v.error;
-  var playingBlack=v.readyState>=2&&!v.paused&&v.currentTime>0&&(v.videoWidth||0)===0&&(v.videoHeight||0)===0;
-  if(broken||pausedStuck||playingBlack){
-    try{v.load();}catch(e){}
-  }
   try{
-    if(v.paused||broken||pausedStuck){
-      var p=v.play();
-      if(p&&typeof p.catch==="function")p.catch(function(){});
+    if(v.readyState>=2){
+      var t=v.currentTime||0;
+      if(t>0.05)v.currentTime=t;
     }
   }catch(e){}
-  if(broken||pausedStuck||playingBlack)repaintVideo(v);
+  repaintVideo(v);
 }
 if(isYt){
   var player=document.querySelector("#movie_player,ytd-player,.html5-video-player");
@@ -93,11 +86,7 @@ if(isYt){
     var pr=player.getBoundingClientRect();
     if(pr.width>=80&&pr.height>=60){
       var yv=player.querySelector("video")||document.querySelector("video.html5-main-video")||document.querySelector("video");
-      nudgeVideo(yv,pr);
-      try{
-        var yt=player.player_||(player.getPlayer?player.getPlayer():null)||window.ytplayer;
-        if(yt&&typeof yt.playVideo==="function")yt.playVideo();
-      }catch(e){}
+      nudgeVideo(yv);
     }
   }
 }
@@ -140,7 +129,8 @@ function applyYt(){var r=document.documentElement;ytVarNames().forEach(function(
 function googleIds(){return["viewport","cnt","gsr","main","center_col","rcnt","rhs","rhscol","lhcol","rso","searchform","tsf","layout","appbar","main-content","search","sfcnt","top_nav","yDmH0d"];}
 function applyGoogle(){googleIds().forEach(function(id){try{var el=document.getElementById(id);if(el){setStyle(el,"background-color",T);setStyle(el,"background-image","none");}}catch(e){}});}
 function applyFrameworkShells(){var sels=["#__next","#root","#app","#react-root",".application-main","#page","#page-content"];sels.forEach(function(sel){try{document.querySelectorAll(sel).forEach(function(el){setStyle(el,"background-color",T);setStyle(el,"background-image","none");});}catch(e){}});try{var b=document.body;if(b&&b.firstElementChild){setStyle(b.firstElementChild,"background-color",T);setStyle(b.firstElementChild,"background-image","none");}}catch(e){}}
-function run(){var host=(String(location.hostname||"")).toLowerCase();var isYt=hostOnDomain(host,"youtube.com")||host==="youtu.be";var isGo=hostOnDomain(host,"google.com")||host.endsWith(".google.com");if(isYt&&isYtWatch()){st.mode="watch";return;}st.mode=isYt?"yt":(isGo?"go":"generic");if(isYt)applyYt();else if(isGo)applyGoogle();else applyFrameworkShells();try{setStyle(document.documentElement,"background-color",T);if(document.body){setStyle(document.body,"background-color",T);setStyle(document.body,"background-image","none");}}catch(e){}}
+function applyGenericCanvas(){applyFrameworkShells();var vw=window.innerWidth||1,vh=window.innerHeight||1,list=[];try{list=document.querySelectorAll("body > *, body > * > *, body > * > * > *");}catch(e){}for(var i=0;i<list.length&&i<80;i++){var el=list[i];if(!el||el.tagName==="VIDEO"||el.tagName==="IMG"||el.tagName==="CANVAS"||el.tagName==="IFRAME")continue;var r=el.getBoundingClientRect();if(r.width<vw*0.7||r.height<vh*0.38)continue;var bg="";try{bg=getComputedStyle(el).backgroundColor||"";}catch(e){}if(!bg||bg==="transparent"||bg==="rgba(0, 0, 0, 0)")continue;setStyle(el,"background-color",T);setStyle(el,"background-image","none");}}
+function run(){var host=(String(location.hostname||"")).toLowerCase();var isYt=hostOnDomain(host,"youtube.com")||host==="youtu.be";var isGo=hostOnDomain(host,"google.com")||host.endsWith(".google.com");if(isYt&&isYtWatch()){st.mode="watch";return;}st.mode=isYt?"yt":(isGo?"go":"generic");if(isYt)applyYt();else if(isGo)applyGoogle();else applyGenericCanvas();try{setStyle(document.documentElement,"background-color",T);if(document.body){setStyle(document.body,"background-color",T);setStyle(document.body,"background-image","none");}}catch(e){}}
 st.run=run;
 st.runSweep=run;
 run();
@@ -203,34 +193,40 @@ function getShortcutEditorActions() {
         { action: 'toggle-chat', labelKey: 'shortcut.openChat' },
         { action: 'settings', labelKey: 'shortcut.openSettings' },
         { action: 'clear-history', labelKey: 'shortcut.clearHistory' },
-        { action: 'stop-loading', label: 'Stop loading' },
-        { action: 'toggle-notes', label: 'Toggle notes' },
-        { action: 'toggle-extensions', label: 'Toggle extensions' },
-        { action: 'toggle-adblock', label: 'Toggle ad blocker' },
-        { action: 'open-incognito-window', label: 'New incognito window' },
-        { action: 'copy-title', label: 'Copy page title' },
-        { action: 'open-settings-newtab', label: 'New tab settings' },
-        { action: 'open-settings-vault', label: 'Passwords & cards settings' },
-        { action: 'open-settings-extensions', label: 'Extensions settings' },
-        { action: 'open-settings-permissions', label: 'Site permissions settings' },
-        { action: 'open-settings-profiles', label: 'Profiles settings' },
-        { action: 'tab-volume-up', label: 'Tab volume up' },
-        { action: 'tab-volume-down', label: 'Tab volume down' },
-        { action: 'toggle-tab-mono', label: 'Toggle tab mono audio' },
+        { action: 'stop-loading', labelKey: 'shortcut.stopLoading' },
+        { action: 'toggle-notes', labelKey: 'shortcut.toggleNotes' },
+        { action: 'toggle-extensions', labelKey: 'shortcut.toggleExtensions' },
+        { action: 'toggle-adblock', labelKey: 'shortcut.toggleAdblock' },
+        { action: 'open-incognito-window', labelKey: 'shortcut.newIncognitoWindow' },
+        { action: 'copy-title', labelKey: 'shortcut.copyTitle' },
+        { action: 'open-settings-vault', labelKey: 'shortcut.openSettingsVault' },
+        { action: 'open-settings-extensions', labelKey: 'shortcut.openSettingsExtensions' },
+        { action: 'open-settings-permissions', labelKey: 'shortcut.openSettingsPermissions' },
+        { action: 'open-settings-profiles', labelKey: 'shortcut.openSettingsProfiles' },
+        { action: 'tab-volume-up', labelKey: 'shortcut.tabVolumeUp' },
+        { action: 'tab-volume-down', labelKey: 'shortcut.tabVolumeDown' },
+        { action: 'toggle-tab-mono', labelKey: 'shortcut.toggleTabMono' },
+        { action: 'split-view-new-pane', labelKey: 'shortcut.splitNewPane' },
+        { action: 'split-view-with-previous', labelKey: 'shortcut.splitWithPrevious' },
+        { action: 'split-view-unsplit', labelKey: 'shortcut.splitUnsplit' },
+        { action: 'split-view-close', labelKey: 'shortcut.splitClose' },
+        { action: 'split-view-next-pane', labelKey: 'shortcut.splitNextPane' },
+        { action: 'split-view-prev-pane', labelKey: 'shortcut.splitPrevPane' },
         ...Array.from({ length: 9 }, (_, i) => ({
             action: `switch-tab-${i + 1}`,
-            label: `Switch to tab ${i + 1}`
+            labelKey: 'shortcut.switchTab',
+            labelN: i + 1
         }))
     ];
 }
 
 /**
  * Shell chrome: Settings ▸ Window transparency (`windowChromeLight`).
- * 0 = opaque. 100 = most light through.
- * Theme RGB is never altered. Transmission = rgba alpha + frost blur on transparent #app.
+ * 0 = opaque. 100 = liquid glass: a thin tint over a wide blur, so the desktop still shines through.
+ * Theme RGB is never altered.
  */
 const AXIS_SHELL_CHROME_OPAQUE = {
-    glassAlpha: 0.88,
+    glassAlpha: 0.62,
     slideOutAlpha: 1,
     popupAlpha: 0.52,
     urlBarAlpha: 0.72,
@@ -257,15 +253,15 @@ const AXIS_SHELL_CHROME_OPAQUE = {
     newTabAskSat: 140,
 };
 const AXIS_SHELL_CHROME_TRANSPARENT = {
-    // Very thin tint + zero blur = sharp wallpaper/desktop light (like transparent URL bar).
-    glassAlpha: 0.14,
+    // A light theme wash stays on the glass at full transparency. The slider still has a long way to travel.
+    glassAlpha: 0.2,
     slideOutAlpha: 0.92,
     popupAlpha: 0.4,
     urlBarAlpha: 0.36,
-    blurMain: 0,
-    satMain: 100,
-    blurStrong: 0,
-    satStrong: 100,
+    blurMain: 100,
+    satMain: 165,
+    blurStrong: 112,
+    satStrong: 165,
     urlBarBlur: 0,
     urlBarSat: 100,
     urlBarTintDefault: 0.36,
@@ -336,14 +332,20 @@ function axisParseFirefoxAmoAddonKey(raw) {
 /** Settings sidebar section ids (`settings.html` `data-section` values). */
 const AXIS_SETTINGS_SECTION_IDS = new Set([
     'customization',
-    'newtab',
+    'tabbar',
     'ai',
     'history',
     'shortcuts',
+    'gestures',
     'permissions',
+    'cookies',
+    'memory',
     'extensions',
+    'profiles',
     'vault',
-    'screentime'
+    'screentime',
+    'incognito',
+    'about'
 ]);
 
 /** Allowlisted settings section id for IPC (never embed arbitrary strings in guest JS). */
@@ -464,6 +466,7 @@ class AxisBrowser {
         this._spotlightOpen = false;
         this._spotlightFromNewTab = false;
         this.NEWTAB_URL = 'axis://newtab'; // Custom new tab page (replaces spotlight)
+        this.WHATS_NEW_URL = 'axis://whats-new';
         /** Tab id whose new-tab / AI chat state is currently painted in the shared `#new-tab-page` overlay. */
         this._ntpUiBoundTabId = null;
         this.NTP_DEFAULT_FAVICON = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><g fill="none" stroke="%23ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25L13 13"/></g></svg>';
@@ -697,6 +700,13 @@ class AxisBrowser {
     async init() {
         // Load settings + shortcut cache in parallel (faster first interaction)
         await Promise.all([this.loadSettings(), this.refreshShortcutCache(), this._loadCustomTrackpadGestures()]);
+        try {
+            const sw = Number(this.settings?.sidebarPixelWidth);
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar && Number.isFinite(sw) && sw >= 160 && sw <= 640) {
+                sidebar.style.setProperty('width', `${Math.round(sw)}px`);
+            }
+        } catch (_) {}
         this._syncLinkPreviewLayout();
         try {
             const recovery = await window.electronAPI.getAxisSessionRecovery?.();
@@ -707,7 +717,35 @@ class AxisBrowser {
         this._loadPersistedUrlBarThemeCache();
         await this.refreshSystemUiTheme();
         this.setupSystemUiThemeListener();
-        this.syncAiProviderFromSettings?.();
+        await this.syncAiProviderFromSettings?.();
+        if (!this._splitVisibilityHook) {
+            this._splitVisibilityHook = true;
+            const kickSplit = () => {
+                if (this.splitView?.tabIds?.length) this._splitKickLayoutPainted?.();
+            };
+            const kickSplitSoon = () => {
+                kickSplit();
+                [40, 160, 420].forEach((ms) => setTimeout(kickSplit, ms));
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) kickSplitSoon();
+                else this._reconcileAllBackgroundTabs?.(this.currentTab);
+            });
+            window.electronAPI?.onWindowVisibility?.((payload) => {
+                if (payload && payload.focused === false) {
+                    this._reconcileAllBackgroundTabs?.(this.currentTab);
+                }
+            });
+            window.addEventListener('focus', kickSplitSoon);
+            window.addEventListener('pageshow', kickSplitSoon);
+            if (!this._bgTabReconcileTimer) {
+                this._bgTabReconcileTimer = setInterval(() => {
+                    if (document.hidden || !document.hasFocus()) {
+                        this._reconcileAllBackgroundTabs?.(this.currentTab);
+                    }
+                }, 12000);
+            }
+        }
         const fallbackWebviewPreloadPath = (() => {
             try {
                 return decodeURIComponent(new URL('webview-preload-bundle.js', window.location.href).pathname);
@@ -759,6 +797,7 @@ class AxisBrowser {
             window.electronAPI.onVaultGuestIpc?.((msg) => this.handleVaultGuestIpc(msg));
         } catch (_) {}
         this._retireLegacyGuestWebview();
+        this.runWhenIdle(() => this._reconcileAllBackgroundTabs?.(this.currentTab));
         this._lastJavascriptEnabled = this.settings?.javascriptEnabled !== false;
         this.syncTransparentSitesUi();
         this.syncAdBlockerUrlBarState();
@@ -831,8 +870,15 @@ class AxisBrowser {
         };
         
         applyThemeNow();
+        try { this._armThemeSchedule(); } catch (_) {}
         
+        this.applyTabBarLayout();
+        this.applyUrlBarStyle();
+        this.applyPageFill();
+        this.applyTabBarTools();
         this.applySidebarPosition(); // Apply saved sidebar position
+        this._setupSleepingTabs();
+        this.syncTabBarChromeMenuLabels?.();
         this.applySidebarZoom();
         this._vaultPickWebview = null;
         this._vaultPendingSave = null;
@@ -846,6 +892,9 @@ class AxisBrowser {
         this.setupSitePermissionPrompts();
         this.setupProfileUi();
         this.ensureProfileSwipeChrome?.();
+        try {
+            if (this.isTabBarHorizontal?.()) this._ensureTopTabBarProfileLead(true);
+        } catch (_) {}
         this.setupProfileSwipeGestures?.();
         this.setupEventListeners();
         this._setupUrlBarButtonPressFeedback();
@@ -876,8 +925,17 @@ class AxisBrowser {
             } finally {
                 this._suppressTabGroupsAutosave = false;
             }
+            this._ensureSidebarOrderFromSaved?.();
             this._applyUnpinnedClearOnStartup();
             this._setupUnpinnedTabsRecoveryPersistence();
+        }
+        try {
+            this._splitSetup?.();
+            this._splitHydrate?.(true);
+            this._splitSyncSidebar?.();
+            this._applySplitLayout?.();
+        } catch (err) {
+            console.warn('[split-view] startup restore failed', err);
         }
 
         this._setupUnpinnedClearTimer();
@@ -1028,6 +1086,20 @@ class AxisBrowser {
         });
     }
 
+    /** True when the tab outputs audible page media (honors tab mute). */
+    _tabOutputsAudibleMedia(tabId, tab, webview) {
+        const nid = this._normalizeTabMapKey(tabId);
+        const t = tab || (nid != null ? this.tabs.get(nid) : null);
+        if (!t || t.isMuted) return false;
+        if (t.isPlayingAudio) return true;
+        const wv = webview || t.webview;
+        if (!wv) return false;
+        try {
+            if (typeof wv.isCurrentlyAudible === 'function' && wv.isCurrentlyAudible()) return true;
+        } catch (_) {}
+        return false;
+    }
+
     _shouldKeepBackgroundMediaAlive(tabId) {
         const nid = this._normalizeTabMapKey(tabId);
         if (nid == null) return false;
@@ -1044,13 +1116,106 @@ class AxisBrowser {
         ) {
             return true;
         }
-        if (
-            this._pipHandoffTabId != null &&
-            this._normalizeTabMapKey(this._pipHandoffTabId) === nid
-        ) {
-            return true;
-        }
+        if (this._isSplitSibling?.(this.currentTab, nid)) return true;
+        if (this._tabOutputsAudibleMedia(nid)) return true;
         return false;
+    }
+
+    /** Hide a background tab that is still playing audio without throttling or muting it. */
+    _styleBackgroundAudibleTabWebview(wv, tab) {
+        if (!wv) return;
+        const tid = this._normalizeTabMapKey(wv.dataset?.tabId);
+        if (tid != null && tid === this._normalizeTabMapKey(this.currentTab)) return;
+        if (tid != null && this._tabInActiveSplit?.(tid)) return;
+        const live = this._splitOf?.(this.currentTab);
+        if (tid != null && live?.tabIds?.includes(tid)) return;
+        this._splitUnpinGuestBox?.(wv);
+        wv.classList.add('inactive');
+        wv.style.setProperty('opacity', '0', 'important');
+        wv.style.setProperty('visibility', 'hidden', 'important');
+        wv.style.setProperty('pointer-events', 'none', 'important');
+        wv.style.setProperty('margin-top', '0', 'important');
+        wv.style.zIndex = '0';
+        wv.style.willChange = '';
+        this._cancelHiddenGuestTrim?.(wv);
+        wv.__axisSurfaceParked = false;
+        wv.__axisMediaSuspendDone = false;
+        if (wv.__axisBgAudioMuted) {
+            wv.__axisBgAudioMuted = false;
+            if (tab && !tab.isMuted) {
+                try {
+                    wv.setAudioMuted?.(false);
+                } catch (_) {}
+            }
+        }
+        this._ensureBackgroundMediaPlayback(wv, tab);
+        try {
+            const wc = wv.getWebContents?.();
+            if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
+                wc.setBackgroundThrottling(false);
+            }
+        } catch (_) {}
+    }
+
+    _guestActiveFrameRate() {
+        return window.electronAPI?.platform === 'darwin' ? 120 : 60;
+    }
+
+    _applyGuestChromiumThrottle(webview, parked) {
+        if (!webview) return;
+        try {
+            const wc = webview.getWebContents?.();
+            if (!wc || wc.isDestroyed?.()) return;
+            wc.setBackgroundThrottling(!!parked);
+            if (typeof wc.setFrameRate === 'function') {
+                wc.setFrameRate(parked ? 1 : this._guestActiveFrameRate());
+            }
+        } catch (_) {}
+    }
+
+    /** Apply full background throttle (surface park + mute bookkeeping) when leaving a tab. */
+    _instantThrottleLeftTab(webview, tab, tabId) {
+        if (!webview) return;
+        const nid = this._normalizeTabMapKey(tabId);
+        if (nid != null && nid === this._normalizeTabMapKey(this.currentTab)) return;
+        if (this._isSplitSibling?.(this.currentTab, nid)) return;
+        if (this._shouldKeepBackgroundMediaAlive(nid)) {
+            if (this._tabOutputsAudibleMedia(nid, tab, webview)) {
+                this._styleBackgroundAudibleTabWebview(webview, tab);
+            }
+            return;
+        }
+        webview.__axisSurfaceParked = false;
+        this._styleInactiveTabWebview(webview);
+        this._suspendInactiveTabGuest(webview, tab, nid);
+    }
+
+    /** Every background tab: throttled unless active, split-visible, or playing audio. */
+    _reconcileAllBackgroundTabs(activeTabId) {
+        const active = this._normalizeTabMapKey(activeTabId ?? this.currentTab);
+        const split = active != null ? this._splitOf?.(active) : null;
+        const splitLive = new Set();
+        if (split?.tabIds?.length) {
+            for (const raw of split.tabIds) {
+                const key = this._normalizeTabMapKey(raw);
+                if (key != null) splitLive.add(key);
+            }
+        }
+        for (const [rawId, tab] of this.tabs) {
+            const id = this._normalizeTabMapKey(rawId);
+            if (id == null || !tab?.webview) continue;
+            if (id === active || splitLive.has(id)) {
+                this._resumeActiveTabGuest(tab.webview, tab);
+                continue;
+            }
+            if (this._shouldKeepBackgroundMediaAlive(id)) {
+                if (this._tabOutputsAudibleMedia(id, tab, tab.webview)) {
+                    this._styleBackgroundAudibleTabWebview(tab.webview, tab);
+                }
+                continue;
+            }
+            this._instantThrottleLeftTab(tab.webview, tab, id);
+        }
     }
 
     _syncWebviewBackgroundThrottling(activeTabId, deferSuspendTabId = null, prevTabId = null) {
@@ -1061,6 +1226,13 @@ class AxisBrowser {
         if (active != null) touch.add(active);
         if (deferSuspend != null) touch.add(deferSuspend);
         if (prev != null) touch.add(prev);
+        const liveSplit = active != null ? this._splitOf?.(active) : null;
+        if (liveSplit?.tabIds) {
+            for (const id of liveSplit.tabIds) {
+                const key = this._normalizeTabMapKey(id);
+                if (key != null) touch.add(key);
+            }
+        }
         // Fast path: only touch the tabs involved in this switch (not every open tab).
         for (const id of touch) {
             const tab = this.tabs.get(id);
@@ -1068,14 +1240,21 @@ class AxisBrowser {
             try {
                 const wc = tab.webview.getWebContents?.();
                 if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
-                    const keepMedia = id === active || this._shouldKeepBackgroundMediaAlive(id);
-                    wc.setBackgroundThrottling(!keepMedia);
+                    const keepMedia =
+                        id === active ||
+                        this._shouldKeepBackgroundMediaAlive(id) ||
+                        !!this._isSplitSibling?.(active, id);
+                    if (keepMedia) wc.setBackgroundThrottling(false);
                 }
             } catch (_) {}
             if (id === active) {
                 this._resumeActiveTabGuest(tab.webview, tab);
             } else if (deferSuspend != null && id === deferSuspend) {
                 /* PiP check in flight - do not pause/mute yet. */
+            } else if (this._isSplitSibling?.(active, id)) {
+                /* Visible sibling pane of the same split - keep it fully live. */
+                this._resumeActiveTabGuest(tab.webview, tab);
+                this._ensureBackgroundMediaPlayback(tab.webview, tab);
             } else if (this._shouldKeepBackgroundMediaAlive(id)) {
                 this._ensureBackgroundMediaPlayback(tab.webview, tab);
             } else {
@@ -1094,24 +1273,18 @@ class AxisBrowser {
                 } catch (_) {}
             }
         }
-        try {
-            const wc = webview.getWebContents?.();
-            if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
-                wc.setBackgroundThrottling(false);
-            }
-        } catch (_) {}
+        this._wakeGuestSurface(webview, { bounds: false });
     }
 
     _suspendInactiveTabGuest(webview, tab, tabId) {
         if (!webview) return;
         const nid = this._normalizeTabMapKey(tabId ?? tab?.id);
+        if (nid != null && nid === this._normalizeTabMapKey(this.currentTab)) return;
         if (nid != null && this._shouldKeepBackgroundMediaAlive(nid)) return;
-        try {
-            const wc = webview.getWebContents?.();
-            if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
-                wc.setBackgroundThrottling(true);
-            }
-        } catch (_) {}
+        if (this._splitPaneShouldStayAwake?.(nid)) return;
+        /* Hidden tabs throttle and drop their surface. Wake restores both before the page is shown. */
+        this._applyGuestChromiumThrottle(webview, true);
+        this._parkGuestSurface(webview);
         if (tab && !tab.isMuted && !webview.__axisUserMutedTab) {
             try {
                 if (typeof webview.setAudioMuted === 'function') {
@@ -1120,6 +1293,9 @@ class AxisBrowser {
                 }
             } catch (_) {}
         }
+        try {
+            if (typeof webview.setBackgroundThrottling === 'function') webview.setBackgroundThrottling(true);
+        } catch (_) {}
         if (webview.__axisMediaSuspendDone) return;
         webview.__axisMediaSuspendDone = true;
         try {
@@ -1127,17 +1303,13 @@ class AxisBrowser {
                 webview.executeJavaScript(
                     `(function(){
                 if (window.__axisMediaPausedByAxis) return;
-                if (window.documentPictureInPicture && documentPictureInPicture.window) return;
                 const pipEl = document.pictureInPictureElement;
+                const playing = [];
                 const nodes = document.querySelectorAll('video,audio');
-                const paused = [];
                 for (const el of nodes) {
-                    if (!el.paused && el !== pipEl) {
-                        paused.push(el);
-                        try { el.pause(); } catch (_) {}
-                    }
+                    if (!el.paused && el !== pipEl) playing.push(el);
                 }
-                if (paused.length) window.__axisMediaPausedByAxis = paused;
+                if (playing.length) window.__axisMediaPausedByAxis = playing;
             })();`,
                     false
                 )
@@ -1145,8 +1317,19 @@ class AxisBrowser {
         } catch (_) {}
     }
 
-    _resumeActiveTabGuest(webview, tab) {
+    async _resumeActiveTabGuest(webview, tab) {
         if (!webview) return;
+        this._wakeGuestSurface(webview);
+        try {
+            webview.classList.remove('axis-profile-webview-suspended');
+            webview.style.removeProperty('visibility');
+            webview.style.removeProperty('opacity');
+            webview.style.removeProperty('pointer-events');
+        } catch (_) {}
+        const tabId = this._normalizeTabMapKey(tab?.id);
+        if (tabId != null && tab?._axisFrozen) {
+            await this._wakeSleepingTab(tabId);
+        }
         try {
             const wc = webview.getWebContents?.();
             if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
@@ -1178,8 +1361,9 @@ class AxisBrowser {
                 if (!list || !list.length) return;
                 for (const el of list) {
                     try {
-                      const p = el.play();
-                      if (p && typeof p.catch === 'function') p.catch(function(){});
+                        if (!el || !el.paused || el.ended) continue;
+                        const p = el.play();
+                        if (p && typeof p.catch === 'function') p.catch(function(){});
                     } catch (_) {}
                 }
             })();`,
@@ -1254,6 +1438,10 @@ class AxisBrowser {
         this.applyUiLanguage(this.settings?.uiLanguage);
         this.applyUiFont(this.settings?.uiFont);
         this._syncNavGestureConfigToAllWebviews();
+        try {
+            this.syncTabBarLayoutFromGlobal();
+        } catch (_) {}
+        await this.syncAiProviderFromSettings?.();
     }
 
     /**
@@ -1273,10 +1461,23 @@ class AxisBrowser {
             'universalUiFont'
         ]);
         if (!langKeys.has(key) && key !== 'ntpWidgetLayout' && key !== 'ntpWidgetsEnabled') {
-            // Still drop bootstrap so the next swipe remounts from disk for any setting.
             try {
                 this._profileBootstrapCache?.delete?.(pid);
             } catch (_) {}
+            const state = this._profileRuntime?.get?.(pid);
+            if (state && typeof state === 'object') {
+                if (!state.settings || typeof state.settings !== 'object') state.settings = {};
+                if (Object.prototype.hasOwnProperty.call(data, 'value')) {
+                    if (key === 'aiProviders' && Array.isArray(data.value) && typeof AxisAiProviders !== 'undefined') {
+                        state.settings.aiProviders = this._mergeAiProvidersPreservingKeys?.(
+                            state.settings.aiProviders,
+                            data.value
+                        ) || data.value;
+                    } else {
+                        state.settings[key] = data.value;
+                    }
+                }
+            }
             return;
         }
         try {
@@ -1414,6 +1615,17 @@ class AxisBrowser {
         if (!I) return;
         const skipNtpWidgets = !!opts.skipNtpWidgets || !!this._profileNtpIsolating;
         const next = I.sanitizeLocale(code || this.settings?.uiLanguage) || I.detectSystemLocale() || 'en';
+        if (
+            next !== 'en' &&
+            typeof I.hasPack === 'function' &&
+            !I.hasPack(next) &&
+            typeof I.ensureLocale === 'function'
+        ) {
+            void Promise.resolve(I.ensureLocale(next)).then(() => {
+                if (I.hasPack(next)) this.applyUiLanguage(code, opts);
+            });
+            return;
+        }
         if (this.settings) this.settings.uiLanguage = next;
         // Keep onboarding's remembered language in sync even when setup is hidden,
         // so a later show/apply cannot snap back to English.
@@ -1424,7 +1636,8 @@ class AxisBrowser {
         // Only refresh the setup overlay while it is open - never let a stale
         // onboarding language default undo a Settings language change.
         if (this._onboarding?.isVisible?.()) {
-            try { this._onboarding.applyLanguage?.(); } catch (_) {}
+            try { this._onboarding.bindLanguageControls?.(); } catch (_) {}
+            try { void this._onboarding.refreshOnboardingI18n?.(); } catch (_) {}
         }
         this.refreshTranslatedTabTitles?.();
         try { this.updateAIChatSetupState?.(); } catch (_) {}
@@ -1524,16 +1737,10 @@ class AxisBrowser {
         try { this.syncProfileSwitcherState?.(); } catch (_) {}
         try { this.updateUrlBar?.(this.getActiveWebview?.(), { skipExtractTheme: true }); } catch (_) {}
         // JS-painted chrome that does not use data-i18n*
+        try { this.applyTabBarLayout?.(); } catch (_) {}
         try { this.applySidebarPosition?.(); } catch (_) {}
         try { this.applySidebarZoom?.(); } catch (_) {}
-        try {
-            const posText = document.getElementById('sidebar-position-text');
-            const ctxText = document.getElementById('sidebar-position-context-text');
-            const right = this.isSidebarRight?.();
-            const label = right ? this.t('menu.moveSidebarLeft') : this.t('menu.moveSidebarRight');
-            if (posText) posText.textContent = label;
-            if (ctxText) ctxText.textContent = label;
-        } catch (_) {}
+        try { this.syncTabBarChromeMenuLabels?.(); } catch (_) {}
     }
 
     refreshTranslatedTabTitles() {
@@ -1554,7 +1761,8 @@ class AxisBrowser {
 
     /** Stored Appearance preference: `light`, `dark`, or `system`. */
     getUiThemePreference() {
-        const v = this.settings?.uiTheme;
+        const scheduled = this._themeSchedulePaint?.uiTheme;
+        const v = scheduled || this.settings?.uiTheme;
         if (v === 'light' || v === 'dark' || v === 'system') return v;
         return 'dark';
     }
@@ -1673,6 +1881,10 @@ class AxisBrowser {
         });
         container.querySelectorAll('.tab').forEach((tabEl) => {
             if (tabEl.classList.contains('tab-favorite-host')) return;
+            if (tabEl.classList.contains('axis-split-tab')) {
+                if (!this._sidebarNodeOwnedByActiveProfile(tabEl)) tabEl.remove();
+                return;
+            }
             const tid = this._normalizeTabMapKey(tabEl.dataset.tabId);
             if (tid == null || !validTabIds.has(tid) || !this._sidebarNodeOwnedByActiveProfile(tabEl)) {
                 tabEl.remove();
@@ -1749,13 +1961,13 @@ class AxisBrowser {
             }
         })();
         const pageKey = this._urlStablePageKey(pageUrl);
-        if (webview.__axisTransparentDomPatchKey === pageKey) {
+        if (webview.__axisTransparentDomPatchKey === `${pageKey}:10`) {
             void this._nudgeTransparentSitesSweep(webview);
             return;
         }
         try {
             await webview.executeJavaScript(AXIS_TRANSPARENT_SITES_DOM_PATCH);
-            webview.__axisTransparentDomPatchKey = pageKey;
+            webview.__axisTransparentDomPatchKey = `${pageKey}:10`;
             webview.__axisTransparentDomPatchUrl = pageUrl;
         } catch (e) {
             /* guest destroyed / CSP (rare for top document) */
@@ -1913,20 +2125,151 @@ class AxisBrowser {
         return parent?.classList?.contains('axis-webview-zoom-stage') ? parent : null;
     }
 
+    _guestWebContentsId(wv) {
+        try {
+            const id = wv && typeof wv.getWebContentsId === 'function' ? wv.getWebContentsId() : 0;
+            return Number(id) || 0;
+        } catch (_) {
+            return 0;
+        }
+    }
+
+    /** Page rect to restore before a hidden guest is shown. Split panes use their own box. */
+    _pageFrameForGuest(wv) {
+        const stage = this._webviewZoomStageForGuest(wv);
+        const target =
+            stage && stage.classList.contains('axis-split-pane')
+                ? stage
+                : document.getElementById('webviews-container');
+        if (!target) return null;
+        const rect = target.getBoundingClientRect();
+        if (rect.width < 40 || rect.height < 40) return null;
+        return {
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+        };
+    }
+
+    _guestMustStayLive(wv) {
+        const tid = this._normalizeTabMapKey(wv?.dataset?.tabId);
+        if (tid == null) return false;
+        if (this._shouldKeepBackgroundMediaAlive(tid)) return true;
+        if (this._splitPaneShouldStayAwake?.(tid)) return true;
+        if (this._tabInActiveSplit?.(tid)) return true;
+        return false;
+    }
+
+    /**
+     * Shrink a hidden guest to 0×0 and let Chromium throttle it. The document stays loaded.
+     * Wake runs before the page is shown, so it does not come back frozen.
+     */
+    _parkGuestSurface(wv, { force = false } = {}) {
+        if (!wv) return;
+        if (!force && this._guestMustStayLive(wv)) return;
+        if (force && this._shouldKeepBackgroundMediaAlive(this._normalizeTabMapKey(wv.dataset?.tabId))) return;
+        this._applyGuestChromiumThrottle(wv, true);
+        if (wv.__axisSurfaceParked) return;
+        const webContentsId = this._guestWebContentsId(wv);
+        if (!webContentsId || !window.electronAPI?.setGuestPresenceSync) {
+            if (!webContentsId && !wv.__axisParkWhenReady) {
+                wv.__axisParkWhenReady = true;
+                wv.addEventListener(
+                    'dom-ready',
+                    () => {
+                        wv.__axisParkWhenReady = false;
+                        if (!wv.__axisSurfaceParked && !this._guestMustStayLive(wv)) {
+                            this._parkGuestSurface(wv, { force });
+                        }
+                    },
+                    { once: true }
+                );
+            }
+            return;
+        }
+        try {
+            window.electronAPI.setGuestPresenceSync({ webContentsId, parked: true });
+            wv.__axisSurfaceParked = true;
+        } catch (_) {
+            return;
+        }
+        this._scheduleHiddenGuestTrim(wv);
+    }
+
+    _wakeGuestSurface(wv, { bounds = true } = {}) {
+        if (!wv) return;
+        this._cancelHiddenGuestTrim(wv);
+        this._applyGuestChromiumThrottle(wv, false);
+        const webContentsId = this._guestWebContentsId(wv);
+        if (!webContentsId || !window.electronAPI?.setGuestPresenceSync) {
+            wv.__axisSurfaceParked = false;
+            return;
+        }
+        const frame = bounds ? this._pageFrameForGuest(wv) : null;
+        try {
+            window.electronAPI.setGuestPresenceSync({
+                webContentsId,
+                parked: false,
+                frame: frame || undefined
+            });
+        } catch (_) {}
+        wv.__axisSurfaceParked = false;
+    }
+
+    _scheduleHiddenGuestTrim(wv) {
+        if (!wv || wv.__axisTrimTimer) return;
+        const tick = () => {
+            wv.__axisTrimTimer = null;
+            if (!wv.__axisSurfaceParked || !wv.isConnected) return;
+            const webContentsId = this._guestWebContentsId(wv);
+            if (webContentsId && window.electronAPI?.trimGuestMemorySync) {
+                try { window.electronAPI.trimGuestMemorySync({ webContentsId }); } catch (_) {}
+            }
+            wv.__axisTrimTimer = setTimeout(tick, 20000);
+        };
+        wv.__axisTrimTimer = setTimeout(tick, 5000);
+    }
+
+    _cancelHiddenGuestTrim(wv) {
+        if (!wv?.__axisTrimTimer) return;
+        clearTimeout(wv.__axisTrimTimer);
+        wv.__axisTrimTimer = null;
+    }
+
     _styleInactiveTabWebview(wv) {
         if (!wv) return;
-        wv.style.opacity = '0';
-        wv.style.visibility = 'hidden';
-        wv.style.pointerEvents = 'none';
+        const tid = this._normalizeTabMapKey(wv.dataset?.tabId);
+        if (tid != null && tid === this._normalizeTabMapKey(this.currentTab)) return;
+        if (tid != null && this._tabInActiveSplit?.(tid)) return;
+        const live = this._splitOf?.(this.currentTab);
+        if (tid != null && live?.tabIds?.includes(tid)) return;
+        const tab = tid != null ? this.tabs.get(tid) : null;
+        if (this._tabOutputsAudibleMedia(tid, tab, wv)) {
+            this._styleBackgroundAudibleTabWebview(wv, tab);
+            return;
+        }
+        this._splitUnpinGuestBox?.(wv);
+        wv.style.setProperty('opacity', '0', 'important');
+        wv.style.setProperty('visibility', 'hidden', 'important');
+        wv.style.setProperty('pointer-events', 'none', 'important');
+        wv.style.setProperty('margin-top', '0', 'important');
         wv.style.zIndex = '0';
         wv.classList.add('inactive');
         wv.style.willChange = '';
         const stage = this._webviewZoomStageForGuest(wv);
-        if (stage) {
-            stage.style.visibility = 'hidden';
-            stage.style.pointerEvents = 'none';
-            stage.style.zIndex = '0';
+        if (stage && !stage.classList.contains('axis-split-pane')) {
+            stage.style.setProperty('width', '0px', 'important');
+            stage.style.setProperty('height', '0px', 'important');
+            stage.style.setProperty('left', '0px', 'important');
+            stage.style.setProperty('top', '0px', 'important');
+            stage.style.setProperty('right', 'auto', 'important');
+            stage.style.setProperty('bottom', 'auto', 'important');
+            stage.style.setProperty('pointer-events', 'none', 'important');
+            wv.style.setProperty('width', '0px', 'important');
+            wv.style.setProperty('height', '0px', 'important');
         }
+        this._parkGuestSurface(wv);
     }
 
     /** Best URL for chrome/overlay (tab.url can lag; inactive guests often report about:blank). */
@@ -1952,6 +2295,7 @@ class AxisBrowser {
             }
         }
         const wv = tab.webview;
+        if (wv?.dataset?.axisFresh === '1') return url;
         if (wv && !wv.classList.contains('inactive')) {
             try {
                 const src = String(wv.getURL() || '').trim();
@@ -1975,13 +2319,32 @@ class AxisBrowser {
             )
         );
         const container = document.getElementById('webviews-container');
+        const splitMembers = (this._splitOf?.(this.currentTab) || this.splitView)?.tabIds || null;
+        const splitSet =
+            splitMembers && splitMembers.length
+                ? new Set(
+                      splitMembers
+                          .map((id) => this._normalizeTabMapKey(id))
+                          .filter((id) => id != null)
+                          .map((id) => String(id))
+                  )
+                : null;
         if (container) {
             for (const wv of container.querySelectorAll('webview')) {
                 if (wv === activeWv || protect.has(wv) || wv.dataset?.axisDeferredDestroy === '1') continue;
+                const wvTid = this._normalizeTabMapKey(wv.dataset?.tabId);
+                if (splitSet && wvTid != null && splitSet.has(String(wvTid))) continue;
+                if (wvTid != null && this._tabInActiveSplit?.(wvTid)) continue;
                 this._styleInactiveTabWebview(wv);
             }
         }
+        if (splitMembers?.length) {
+            try {
+                this._syncSplitPaneWebviews?.();
+            } catch (_) {}
+        }
         if (!activeWv) return;
+        this._wakeGuestSurface(activeWv);
         activeWv.classList.remove('inactive');
         activeWv.classList.remove('axis-profile-webview-suspended');
         const stage = this._webviewZoomStageForGuest(activeWv);
@@ -1990,10 +2353,28 @@ class AxisBrowser {
             stage.style.pointerEvents = 'auto';
             stage.style.zIndex = '1';
         }
+        if (activeWv.dataset?.axisFresh === '1') {
+            activeWv.style.opacity = '1';
+            activeWv.style.visibility = 'visible';
+            activeWv.style.pointerEvents = 'auto';
+            activeWv.style.zIndex = '2';
+            activeWv.style.background = 'var(--axis-webview-canvas, rgb(24, 24, 26))';
+            return;
+        }
         try {
             activeWv.style.removeProperty('opacity');
             activeWv.style.removeProperty('visibility');
             activeWv.style.removeProperty('pointer-events');
+            activeWv.style.removeProperty('width');
+            activeWv.style.removeProperty('height');
+            if (stage && !stage.classList.contains('axis-split-pane')) {
+                stage.style.removeProperty('width');
+                stage.style.removeProperty('height');
+                stage.style.removeProperty('left');
+                stage.style.removeProperty('top');
+                stage.style.removeProperty('right');
+                stage.style.removeProperty('bottom');
+            }
         } catch (_) {}
         activeWv.style.opacity = '1';
         activeWv.style.visibility = 'visible';
@@ -2010,7 +2391,8 @@ class AxisBrowser {
             tab.url = displayUrl;
             this.tabs.set(tid, tab);
         }
-        const isNtp = displayUrl === this.NEWTAB_URL;
+        const inSplit = tid != null && !!this._splitOf?.(tid);
+        const isNtp = displayUrl === this.NEWTAB_URL && !inSplit;
         const isSettings = this._isSettingsTab(tab);
         const isRealSite =
             tab &&
@@ -2078,8 +2460,30 @@ class AxisBrowser {
         }
         this._demoteNonActiveWebviews(wv);
         if (isRealSite || isSettings) {
+            wv.classList.remove('inactive');
+            wv.style.removeProperty('opacity');
+            wv.style.removeProperty('visibility');
+            wv.style.removeProperty('pointer-events');
+            wv.style.removeProperty('width');
+            wv.style.removeProperty('height');
+            wv.style.opacity = '1';
+            wv.style.visibility = 'visible';
             wv.style.pointerEvents = 'auto';
             wv.style.zIndex = '3';
+            const stage = this._webviewZoomStageForGuest?.(wv);
+            if (stage && !stage.classList.contains('axis-split-pane')) {
+                stage.style.removeProperty('opacity');
+                stage.style.removeProperty('visibility');
+                stage.style.removeProperty('pointer-events');
+                stage.style.removeProperty('width');
+                stage.style.removeProperty('height');
+                stage.style.removeProperty('left');
+                stage.style.removeProperty('top');
+                stage.style.removeProperty('right');
+                stage.style.removeProperty('bottom');
+                stage.style.pointerEvents = 'auto';
+                stage.style.visibility = 'visible';
+            }
         }
         try {
             this._syncWebPanelVisualState();
@@ -2130,6 +2534,7 @@ class AxisBrowser {
                 webview.__axisTransparentDomPatchUrl = null;
             }
             const key = await webview.insertCSS(AXIS_TRANSPARENT_SITES_CSS);
+            this._setGuestPageBackground?.(webview, '#00000000');
             if (key) {
                 webview.__axisTransparentCssKey = key;
                 webview.__axisTransparentUrl = url;
@@ -2169,6 +2574,7 @@ class AxisBrowser {
         const cur = this.currentTab;
         this.tabs.forEach((tab, id) => {
             if (!tab?.webview || id === cur) return;
+            if (this._isSplitSibling?.(cur, id)) return;
             this._styleInactiveTabWebview(tab.webview);
         });
     }
@@ -2180,14 +2586,20 @@ class AxisBrowser {
     _prepareWebviewsForTabSwitch(targetTabId, prevTabId = null) {
         const tid = this._normalizeTabMapKey(targetTabId);
         if (tid == null) return;
-        const prev = this._normalizeTabMapKey(prevTabId);
-        if (prev != null && prev !== tid) {
-            const handoff =
-                this._pipHandoffTabId != null &&
-                this._normalizeTabMapKey(this._pipHandoffTabId) === prev;
-            if (handoff) return;
-            const prevTab = this.tabs.get(prev);
-            if (prevTab?.webview) this._styleInactiveTabWebview(prevTab.webview);
+        const container = document.getElementById('webviews-container');
+        if (!container) return;
+        const protect = new Set(
+            [this.pipWebview, this._crossProfileMediaGuest?.webview, this._sidebarMediaDock?.webview].filter(
+                Boolean
+            )
+        );
+        const splitIds = (this._splitOf?.(tid) || this.splitView)?.tabIds || null;
+        for (const wv of container.querySelectorAll('webview')) {
+            const id = this._normalizeTabMapKey(wv.dataset?.tabId);
+            if (id === tid) continue;
+            if (protect.has(wv) || wv.dataset?.axisDeferredDestroy === '1') continue;
+            if (splitIds && splitIds.includes(id)) continue;
+            this._styleInactiveTabWebview(wv);
         }
     }
 
@@ -2200,8 +2612,10 @@ class AxisBrowser {
                 Boolean
             )
         );
+        const splitIds = (this._splitOf?.(this.currentTab) || this.splitView)?.tabIds || null;
         for (const wv of Array.from(container.querySelectorAll('webview'))) {
             if (protect.has(wv) || wv.dataset?.axisDeferredDestroy === '1') continue;
+            if (splitIds && splitIds.includes(this._normalizeTabMapKey(wv.dataset?.tabId))) continue;
             this._styleInactiveTabWebview(wv);
         }
     }
@@ -2240,15 +2654,7 @@ class AxisBrowser {
                 }
             }
             if (!remove) continue;
-            try {
-                this.cleanupWebviewListeners(wv);
-                try {
-                    wv.src = 'about:blank';
-                } catch (_) {}
-            } catch (_) {}
-            try {
-                wv.remove();
-            } catch (_) {}
+            this._destroyGuestWebview(wv);
         }
     }
 
@@ -2284,9 +2690,27 @@ class AxisBrowser {
         }
     }
 
+    _setGuestPageBackground(webview, color) {
+        if (!webview || !window.electronAPI?.setGuestBackground) return;
+        let webContentsId = 0;
+        try { webContentsId = webview.getWebContentsId?.() || 0; } catch (_) {}
+        if (!webContentsId) return;
+        void window.electronAPI.setGuestBackground({ webContentsId, color });
+    }
+
     syncTransparentSitesUi() {
         const on = !!(this.settings && this.settings.transparentSites);
         document.body?.classList.toggle('transparent-sites-mode', on);
+        const guestColor = on ? '#00000000' : (this.isLightUiTheme?.() ? '#ffffff' : '#1c1c1e');
+        for (const tab of this.tabs.values()) {
+            const wv = tab?.webview;
+            if (!wv) continue;
+            this._setGuestPageBackground(wv, guestColor);
+            try {
+                if (on) wv.style.setProperty('background', 'transparent', 'important');
+                else wv.style.removeProperty('background');
+            } catch (_) {}
+        }
         const urlBar = this.elements?.webviewUrlBar;
         if (urlBar && !on) {
             urlBar.style.backdropFilter = '';
@@ -3095,23 +3519,14 @@ class AxisBrowser {
         this.hideSpotlightAskSetup();
         this.closeSpotlightSearch();
 
-        const cur = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
-        const onNtp = cur?.url === this.NEWTAB_URL;
-        if (!onNtp) {
-            const tabId = this.createNewTab(null, {
-                skipSpotlightOverlay: true,
-                skipEnterAnimation: true
-            });
-            if (tabId != null && this._normalizeTabMapKey(this.currentTab) !== tabId) {
-                this.switchToTab(tabId);
-            }
-        } else {
-            this.updateNewTabPageVisibility(true);
+        const chatPanel = document.getElementById('ai-chat-panel');
+        if (chatPanel?.classList.contains('hidden')) {
+            this.toggleAIChat();
         }
-
-        const ntpInput = document.getElementById('new-tab-input');
-        if (ntpInput) ntpInput.value = query;
-        await this.sendNewTabAskMessage();
+        const chatInput = document.getElementById('ai-chat-input');
+        if (!chatInput) return;
+        chatInput.value = query;
+        await this.sendChatMessage();
     }
 
     hideSpotlightAskSetup() {
@@ -3495,6 +3910,10 @@ class AxisBrowser {
     }
 
     async applyAmbientFromSettings() {
+        /* Ambient audio was removed. Make sure nothing from an older session keeps playing. */
+        try { this.stopAmbientAudio?.(); } catch (_) {}
+        this._ambientPreset = null;
+        return;
         const presets = new Set(['rain', 'warm', 'focus', 'ocean', 'wind', 'still']);
         const on = this.settings?.ambientAudioEnabled === true;
         let preset = this.settings?.ambientAudioPreset || 'rain';
@@ -3547,9 +3966,10 @@ class AxisBrowser {
         // Sidebar slide-back functionality
         this.setupSidebarSlideBack();
 
+        this.setupUrlBarFloatPeek();
+
         // Tabs list: show scrollbar only while scrolling
         this.setupTabsScrollbarAutoHide();
-
         // AI text selection detection
         this.setupAISelectionDetection();
         
@@ -3601,10 +4021,7 @@ class AxisBrowser {
         });
         document.getElementById('sidebar-plus-new-tab-group')?.addEventListener('click', () => {
             this.hideSidebarPlusMenu();
-            this.showTabGroupColorPicker((color) => {
-                this.createNewTabGroup(color);
-                this.hideTabGroupColorPicker();
-            });
+            this.createNewTabGroup();
         });
         document.getElementById('sidebar-plus-incognito')?.addEventListener('click', () => {
             this.hideSidebarPlusMenu();
@@ -3703,6 +4120,14 @@ class AxisBrowser {
             e.stopPropagation();
             this.clearUnpinnedTabs();
         });
+        document.querySelector('.tidy-tabs-btn')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.tidyLooseTabs();
+        });
+        document.getElementById('tidy-tabs-floating')?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.tidyLooseTabs();
+        });
 
         // Empty state new tab buttons - open custom new tab page
         el.emptyStateBtn?.addEventListener('click', () => this.createNewTab());
@@ -3713,6 +4138,7 @@ class AxisBrowser {
         el.closeSecurity?.addEventListener('click', () => this.closeSecurityPanel());
         document.getElementById('security-panel-backdrop')?.addEventListener('click', () => this.closeSecurityPanel());
         document.getElementById('tab-ancestry-backdrop')?.addEventListener('click', () => this.closeTabAncestryPanel());
+        document.getElementById('axis-audio-mixer-backdrop')?.addEventListener('click', () => this._hideAudioMixer());
 
         // Backdrop click closes any open modal - use cached elements
         if (el.modalBackdrop) {
@@ -3768,25 +4194,49 @@ class AxisBrowser {
 
         // Sidebar context menu event listeners (now handled via IPC from native menu)
         // Listen for sidebar context menu actions from main process
-        window.electronAPI.onSidebarContextMenuAction((action) => {
+        window.electronAPI.onSidebarContextMenuAction((action, extra) => {
             switch (action) {
                 case 'new-tab':
                     this.createNewTab();
                     break;
+                case 'open-foreign-tab': {
+                    const url = String(extra?.url || '').trim();
+                    const profileId = String(extra?.profileId || '').trim();
+                    if (url && profileId) {
+                        this.createNewTab(url, { profileId });
+                        void this.saveUnpinnedTabs?.();
+                    }
+                    break;
+                }
                 case 'new-incognito-tab':
                     window.electronAPI.openIncognitoWindow();
                     break;
                 case 'new-tab-group':
-            this.showTabGroupColorPicker((color) => {
-                this.createNewTabGroup(color);
-                this.hideTabGroupColorPicker();
-                    });
+                    this.createNewTabGroup();
+                    break;
+                case 'new-tidy-section':
+                    this._createTidySectionFromContext?.();
                     break;
                 case 'toggle-sidebar':
                     this.toggleSidebar();
                     break;
                 case 'toggle-position':
                     this.toggleSidebarPosition();
+                    break;
+                case 'tab-bar-layout-side':
+                    this.setTabBarLayoutFromChrome('side');
+                    break;
+                case 'tab-bar-layout-top':
+                    this.setTabBarLayoutFromChrome('top');
+                    break;
+                case 'tab-bar-layout-bottom':
+                    this.setTabBarLayoutFromChrome('bottom');
+                    break;
+                case 'tab-bar-side-left':
+                    this.setTabBarSideFromChrome('left');
+                    break;
+                case 'tab-bar-side-right':
+                    this.setTabBarSideFromChrome('right');
                     break;
             }
         });
@@ -3797,10 +4247,11 @@ class AxisBrowser {
             this.hideSidebarContextMenu();
         });
         document.getElementById('sidebar-new-tab-group-option')?.addEventListener('click', () => {
-            this.showTabGroupColorPicker((color) => {
-                this.createNewTabGroup(color);
-                this.hideTabGroupColorPicker();
-            });
+            this.createNewTabGroup();
+            this.hideSidebarContextMenu();
+        });
+        document.getElementById('sidebar-new-tidy-section-option')?.addEventListener('click', () => {
+            this._createTidySectionFromContext?.();
             this.hideSidebarContextMenu();
         });
         document.getElementById('sidebar-new-incognito-option')?.addEventListener('click', () => {
@@ -3811,10 +4262,30 @@ class AxisBrowser {
             this.toggleSidebar();
             this.hideSidebarContextMenu();
         });
-        document.getElementById('sidebar-position-option')?.addEventListener('click', () => {
-            this.toggleSidebarPosition();
-            this.hideSidebarContextMenu();
+        const placementParent = document.getElementById('sidebar-placement-option');
+        const placementSub = document.getElementById('sidebar-placement-submenu');
+        placementParent?.addEventListener('mouseenter', () => {
+            placementSub?.classList.remove('hidden');
         });
+        placementParent?.addEventListener('mouseleave', (e) => {
+            if (placementSub?.contains(e.relatedTarget)) return;
+            placementSub?.classList.add('hidden');
+        });
+        placementSub?.addEventListener('mouseleave', (e) => {
+            if (placementParent?.contains(e.relatedTarget)) return;
+            placementSub?.classList.add('hidden');
+        });
+        for (const item of document.querySelectorAll('.sidebar-placement-item')) {
+            item.addEventListener('click', () => {
+                const p = item.getAttribute('data-placement');
+                if (p === 'side-left') this.setTabBarSideFromChrome('left');
+                else if (p === 'side-right') this.setTabBarSideFromChrome('right');
+                else if (p === 'layout-top') this.setTabBarLayoutFromChrome('top');
+                else if (p === 'layout-bottom') this.setTabBarLayoutFromChrome('bottom');
+                else if (p === 'layout-side') this.setTabBarLayoutFromChrome('side');
+                this.hideSidebarContextMenu();
+            });
+        }
         
         // Listen for webpage context menu actions from main process
         window.electronAPI.onWebpageContextMenuAction(async (action, data) => {
@@ -3871,6 +4342,44 @@ class AxisBrowser {
                             animateEnter: true
                         });
                     }
+                    break;
+                case 'open-link-split':
+                    if (data && data.linkURL) {
+                        this.openUrlInSplitView?.(data.linkURL, {
+                            anchorTabId: this._contextMenuSourceTabId ?? this.currentTab,
+                            profileId: data.profileId || null
+                        });
+                    }
+                    break;
+                case 'open-page-split': {
+                    const anchor = this._normalizeTabMapKey(this._contextMenuSourceTabId ?? this.currentTab);
+                    const tab = anchor != null ? this.tabs.get(anchor) : null;
+                    const url = data?.pageURL || this._getTabLivePageUrl?.(tab) || tab?.url || '';
+                    if (url && url !== 'about:blank') {
+                        this.openUrlInSplitView?.(url, { anchorTabId: anchor, profileId: data?.profileId || null });
+                    }
+                    break;
+                }
+                case 'split-new-pane-page':
+                    break;
+                case 'open-foreign-tab': {
+                    const url = String(data?.url || '').trim();
+                    const profileId = String(data?.profileId || '').trim();
+                    if (url && profileId) {
+                        this.createNewTab(url, { profileId });
+                        void this.saveUnpinnedTabs?.();
+                    }
+                    break;
+                }
+                case 'split-move-left':
+                case 'split-move-right':
+                case 'split-remove':
+                case 'split-unsplit-all':
+                case 'split-close':
+                    this.contextMenuTabId = this._normalizeTabMapKey(
+                        this._contextMenuSourceTabId ?? this.currentTab
+                    );
+                    this._handleSplitContextAction?.(action, data);
                     break;
                 case 'copy-link':
                     if (data && data.linkURL) {
@@ -4122,6 +4631,12 @@ class AxisBrowser {
                 }
                 case 'show-ancestry': {
                     const fav = findFav();
+                    const favEl =
+                        fav?.id != null
+                            ? document.querySelector(
+                                  `.favorite-item[data-favorite-id="${CSS.escape(String(fav.id))}"]`
+                              )
+                            : null;
                     let tabId = fav ? this._normalizeTabMapKey(fav.runtimeTabId) : null;
                     if (tabId == null || !this.tabs.has(tabId)) {
                         const url = fav ? this.normalizeFavoriteUrl(fav.url) : '';
@@ -4131,16 +4646,15 @@ class AxisBrowser {
                                     tabId = id;
                                     break;
                                 }
+                                if (tab?.favoriteId != null && fav && String(tab.favoriteId) === String(fav.id)) {
+                                    tabId = id;
+                                    break;
+                                }
                             }
                         }
                     }
-                    if (tabId != null && this.tabs.has(tabId)) {
-                        this.showTabAncestryPanel(tabId);
-                    } else {
-                        this.showNotification(
-                            this.t('ancestry.empty', 'No trail yet for this tab.'),
-                            'info'
-                        );
+                    if (favEl || (tabId != null && this.tabs.has(tabId))) {
+                        this.showTabAncestryPanel(tabId, { anchorEl: favEl });
                     }
                     this.contextMenuFavoriteId = null;
                     break;
@@ -4236,6 +4750,18 @@ class AxisBrowser {
 
         // Listen for tab context menu actions from main process
         window.electronAPI.onTabContextMenuAction((action, data) => {
+            if (action === 'open-foreign-tab') {
+                const url = String(data?.url || '').trim();
+                const profileId = String(data?.profileId || '').trim();
+                if (url && profileId) {
+                    this.createNewTab(url, { profileId });
+                    void this.saveUnpinnedTabs?.();
+                }
+                return;
+            }
+            if (String(action || '').startsWith('split-') && this._handleSplitContextAction?.(action, data)) {
+                return;
+            }
             switch (action) {
                 case 'rename':
                     this.renameCurrentTab();
@@ -4300,6 +4826,15 @@ class AxisBrowser {
                         this.showTabAncestryPanel(this.contextMenuTabId);
                     }
                     break;
+                case 'show-audio-mixer': {
+                    const id = this._normalizeTabMapKey(this.contextMenuTabId);
+                    const anchor = id != null ? this._resolveTabAncestryAnchorEl(id) : null;
+                    if (id != null) {
+                        this.closeTabAncestryPanel();
+                        this._showAudioMixer(anchor, id, null);
+                    }
+                    break;
+                }
                 case 'site-style': {
                     const id = this._normalizeTabMapKey(this.contextMenuTabId);
                     const tab = id != null ? this.tabs.get(id) : null;
@@ -4307,7 +4842,8 @@ class AxisBrowser {
                     this.closeTabAncestryPanel();
                     this._getSiteStyle()?.open({
                         webview: tab.webview,
-                        tabEl: this._resolveTabAncestryAnchorEl(id)
+                        tabEl: this._resolveTabAncestryAnchorEl(id),
+                        point: this._lastContextMenuPoint || null
                     });
                     break;
                 }
@@ -4324,18 +4860,6 @@ class AxisBrowser {
                     this.duplicateCurrentTabGroup();
                     break;
                 case 'change-color':
-                    this.showTabGroupColorPicker((color) => {
-                        if (this.contextMenuTabGroupId) {
-                            const tabGroup = this.tabGroups.get(this.contextMenuTabGroupId);
-                            if (tabGroup) {
-                                tabGroup.color = color;
-                                this.tabGroups.set(this.contextMenuTabGroupId, tabGroup);
-                                this.saveTabGroups();
-                                this.renderTabGroups();
-                            }
-                        }
-                        this.hideTabGroupColorPicker();
-                    });
                     break;
                 case 'delete':
                     this.deleteCurrentTabGroup();
@@ -4390,22 +4914,11 @@ class AxisBrowser {
         }
 
         if (changeTabGroupColorOption) {
+            changeTabGroupColorOption.hidden = true;
             changeTabGroupColorOption.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-            this.showTabGroupColorPicker((color) => {
-                if (this.contextMenuTabGroupId) {
-                    const tabGroup = this.tabGroups.get(this.contextMenuTabGroupId);
-                    if (tabGroup) {
-                        tabGroup.color = color;
-                        this.tabGroups.set(this.contextMenuTabGroupId, tabGroup);
-                        this.saveTabGroups();
-                        this.renderTabGroups();
-                    }
-                }
-                this.hideTabGroupColorPicker();
                 this.hideTabGroupContextMenu();
-            });
         });
         }
 
@@ -5033,6 +5546,13 @@ class AxisBrowser {
         
         // Listen for settings updates from the settings tab / store (refresh theme)
         window.electronAPI.onSettingsUpdated?.((data) => {
+            if (data?.parkedOnly) {
+                try {
+                    this._patchParkedProfileSettingsFromUpdate?.(data.profileId, data);
+                } catch (_) {}
+                return;
+            }
+            if (this._profileSwipeLock || this._profileSwipeFinalizing) return;
             const updatedProfile =
                 data && typeof data.profileId === 'string' ? data.profileId : null;
             const myId = String(this.profileId || 'personal').toLowerCase();
@@ -5052,7 +5572,12 @@ class AxisBrowser {
             void this.applySettingsUpdateFromMain(data);
         });
 
+        window.addEventListener('focus', () => {
+            void this._pullSharedWindowState();
+        });
+
         window.electronAPI.onExtensionsReady?.((data) => {
+            if (this._profileSwipeLock || this._profileSwipeFinalizing) return;
             const updatedProfile =
                 data && typeof data.profileId === 'string' ? data.profileId : null;
             if (
@@ -5062,12 +5587,15 @@ class AxisBrowser {
             ) {
                 return;
             }
-            const wv = this.getActiveWebview();
-            if (!wv) return;
-            try {
-                const url = wv.getURL() || '';
-                this._touchExtensionStoreListingUiForWebview(wv, url);
-            } catch (_) {}
+            const ownerId = this._extensionInstallTabId;
+            const ownerWv = ownerId != null ? this.tabs.get(this._normalizeTabMapKey(ownerId))?.webview : null;
+            const wv = ownerWv || null;
+            if (wv && typeof wv.reload === 'function' && this._extensionInstallUiActive) {
+                try {
+                    wv.reload();
+                } catch (_) {}
+            }
+            this._syncExtensionStoreBarToCurrentTab?.();
         });
 
         document.addEventListener('visibilitychange', () => {
@@ -5469,11 +5997,30 @@ class AxisBrowser {
         const trigger = this.elements?.profileSwitcherTrigger;
         if (!menu || !trigger || !menu.classList.contains('profile-switcher-menu--ported')) return;
         const rect = trigger.getBoundingClientRect();
-        const sidebarRight = !!document.getElementById('main-area')?.classList.contains('sidebar-right');
+        const mainArea = document.getElementById('main-area');
+        const sidebarRight = !!mainArea?.classList.contains('sidebar-right');
+        const tabBarTop = !!mainArea?.classList.contains('tab-bar-top');
+        const tabBarBottom = !!mainArea?.classList.contains('tab-bar-bottom');
         menu.style.position = 'fixed';
+        menu.style.zIndex = '10050';
+        if (tabBarTop) {
+            menu.style.bottom = 'auto';
+            menu.style.top = `${Math.max(8, Math.round(rect.bottom + 6))}px`;
+            menu.style.left = 'auto';
+            menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+            menu.style.transformOrigin = 'top right';
+            return;
+        }
+        if (tabBarBottom) {
+            menu.style.top = 'auto';
+            menu.style.bottom = `${Math.max(8, Math.round(window.innerHeight - rect.top + 6))}px`;
+            menu.style.left = 'auto';
+            menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+            menu.style.transformOrigin = 'bottom right';
+            return;
+        }
         menu.style.top = 'auto';
         menu.style.bottom = `${Math.max(8, window.innerHeight - rect.top + 6)}px`;
-        menu.style.zIndex = '10050';
         if (sidebarRight) {
             menu.style.left = 'auto';
             menu.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
@@ -5836,6 +6383,28 @@ class AxisBrowser {
 
     async applySettingsUpdateFromMain(data) {
         try {
+            if (data?.parkedOnly) {
+                try {
+                    this._patchParkedProfileSettingsFromUpdate?.(data.profileId, data);
+                } catch (_) {}
+                return;
+            }
+            if (this._profileSwipeLock || this._profileSwipeFinalizing) return;
+            if (this._profileSwipeThemeActive || document.body?.classList.contains('profile-swipe-theme-active')) {
+                if (data?.profileId) {
+                    try {
+                        this._patchParkedProfileSettingsFromUpdate?.(data.profileId, data);
+                    } catch (_) {}
+                }
+                return;
+            }
+            const myProfile = String(this.profileId || 'personal').toLowerCase();
+            if (data?.profileId && String(data.profileId).toLowerCase() !== myProfile) {
+                try {
+                    this._patchParkedProfileSettingsFromUpdate?.(data.profileId, data);
+                } catch (_) {}
+                return;
+            }
             void this.refreshShortcutCache();
             const prevJs = this._lastJavascriptEnabled;
             const before = this._settingsApplySnapshot();
@@ -5861,7 +6430,49 @@ class AxisBrowser {
                     this._screenTimeLimitBaselines =
                         data.value && typeof data.value === 'object' ? { ...data.value } : {};
                 }
+                if (data.key === 'aiProviders') {
+                    this.settings.aiProviders = this._mergeAiProvidersPreservingKeys(
+                        this.settings.aiProviders,
+                        data.value
+                    );
+                    this.syncAiProviderFromSettings?.();
+                    return;
+                }
+                if (data.key === 'activeAiProviderId') {
+                    this.settings.activeAiProviderId = data.value || null;
+                    this.syncAiProviderFromSettings?.();
+                    return;
+                }
                 this.settings[data.key] = data.value;
+                if (data.key === 'urlBarStyle') {
+                    this.settings.urlBarStyle = data.value === 'float' ? 'float' : 'standard';
+                    document.body?.classList.toggle('url-bar-float', this.settings.urlBarStyle === 'float');
+                    if (this.settings.urlBarStyle !== 'float') {
+                        document.body?.classList.remove('url-bar-float-open');
+                    }
+                    try {
+                        this.applyUrlBarStyle?.();
+                    } catch (_) {}
+                }
+                if (data.key === 'pageFill') {
+                    this.settings.pageFill = data.value === true;
+                    try {
+                        this.applyPageFill?.();
+                    } catch (_) {}
+                }
+                if (data.key === 'showTabBarTidy' || data.key === 'showTabBarClear') {
+                    this.settings[data.key] = data.value === true;
+                    try {
+                        this.applyTabBarTools?.();
+                    } catch (_) {}
+                }
+                this._applySharedSetting?.(data.key, data.value);
+                if (data.key === 'tabBarLayout') {
+                    this.settings.tabBarLayout = this.normalizeTabBarLayout(data.value);
+                    try {
+                        this.applyTabBarLayout?.();
+                    } catch (_) {}
+                }
                 if (data.key === 'universalBrowserLanguage') {
                     this.settings.universalBrowserLanguage = !!data.value;
                     if (data.value) {
@@ -5954,6 +6565,7 @@ class AxisBrowser {
             }
 
             if (this._settingsApplySnapshotsEqual(before, after)) {
+                try { this._syncSharedChrome(data && data.key); } catch (_) {}
                 this._notifySettingsTabWebviewsStoreUpdated();
                 return;
             }
@@ -5967,6 +6579,7 @@ class AxisBrowser {
                 before.ui !== after.ui;
             const transparentChanged = before.transparent !== after.transparent;
             const sidebarChanged = before.sidebar !== after.sidebar;
+            const tabBarLayoutChanged = before.tabBarLayout !== after.tabBarLayout;
             const jsChanged = before.js !== after.js;
             const adBlockChanged = before.adBlock !== after.adBlock;
             const ambientChanged =
@@ -6007,7 +6620,8 @@ class AxisBrowser {
                     sidebarZoomChanged ||
                     unpinnedClearChanged ||
                     ntpChanged ||
-                    languageChanged) &&
+                    languageChanged ||
+                    tabBarLayoutChanged) &&
                 !themeChanged &&
                 !transparentChanged &&
                 !sidebarChanged &&
@@ -6019,6 +6633,10 @@ class AxisBrowser {
                 if (ambientChanged) void this.applyAmbientFromSettings();
                 if (linkPreviewChanged) this._applyLinkPreviewSetting();
                 if (navGestureChanged) this._syncNavGestureConfigToAllWebviews();
+                if (tabBarLayoutChanged) {
+                    this.applyTabBarLayout();
+                    this.applySidebarPosition();
+                }
                 if (sidebarZoomChanged) this.applySidebarZoom();
                 if (unpinnedClearChanged) this._setupUnpinnedClearTimer();
                 if (aiFeaturesChanged) this.applyAiFeaturesVisibility();
@@ -6050,6 +6668,9 @@ class AxisBrowser {
                 this.applyUiThemeSurfaces();
             } else if (windowChromeChanged) {
             this.applyCustomThemeFromSettings();
+            }
+            if (tabBarLayoutChanged) {
+                this.applyTabBarLayout();
             }
             if (sidebarChanged) {
             this.applySidebarPosition();
@@ -6143,6 +6764,7 @@ class AxisBrowser {
             gradientDirection: s.gradientDirection || '',
             siteThemeColor: !!s.siteThemeColor,
             sidebar: s.sidebarPosition || 'left',
+            tabBarLayout: this.normalizeTabBarLayout(s.tabBarLayout),
             adBlock: s.adBlockerEnabled !== false,
             ambientOn: s.ambientAudioEnabled === true,
             ambientMute: s.ambientMuteWhenTabAudio === true,
@@ -6481,27 +7103,11 @@ class AxisBrowser {
         const panel = document.getElementById('adblock-panel');
         const btn = this.elements?.urlBarAdblock;
         if (!panel || !btn) return;
-        const rect = btn.getBoundingClientRect();
-        const margin = 8;
-        const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
-        const viewportHeight = window.innerHeight || document.documentElement.clientHeight;
-        const popupWidth = Math.min(340, viewportWidth - margin * 2);
-        panel.style.width = `${popupWidth}px`;
-        let left = rect.right - popupWidth;
-        if (left < margin) left = rect.left;
-        if (left + popupWidth + margin > viewportWidth) {
-            left = viewportWidth - popupWidth - margin;
-        }
-        left = Math.max(margin, left);
-        let top = rect.bottom + margin;
-        const maxPanelHeight = Math.min(viewportHeight * 0.78, 620);
-        if (top + Math.min(280, maxPanelHeight) > viewportHeight - margin) {
-            top = Math.max(margin, viewportHeight - maxPanelHeight - margin);
-        }
-        panel.style.left = `${left}px`;
-        panel.style.top = `${top}px`;
-        panel.style.right = 'auto';
-        panel.style.maxHeight = `${Math.min(maxPanelHeight, viewportHeight - top - margin)}px`;
+        this.positionUrlBarAnchoredPopup(panel, btn, { width: 340 });
+        const frame = this._urlBarPopupFrame();
+        const top = parseFloat(panel.style.top) || frame.top;
+        const maxPanelHeight = Math.min(620, Math.max(160, frame.bottom - top));
+        panel.style.maxHeight = `${maxPanelHeight}px`;
     }
 
     closeAdblockPanel() {
@@ -6943,16 +7549,7 @@ class AxisBrowser {
         const panel = document.getElementById('url-bar-zoom-panel');
         const btn = document.getElementById('url-bar-zoom-badge');
         if (!panel || !btn) return;
-        const rect = btn.getBoundingClientRect();
-        const margin = 8;
-        const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
-        const popupWidth = Math.min(220, viewportWidth - margin * 2);
-        panel.style.width = `${popupWidth}px`;
-        let left = rect.left - popupWidth / 2 + rect.width / 2;
-        left = Math.max(margin, Math.min(left, viewportWidth - popupWidth - margin));
-        let top = rect.bottom + margin;
-        panel.style.left = `${left}px`;
-        panel.style.top = `${top}px`;
+        this.positionUrlBarAnchoredPopup(panel, btn, { width: 220 });
     }
 
     /** Close URL-bar anchored popovers when the user clicks into page content. */
@@ -7012,8 +7609,12 @@ class AxisBrowser {
         }
         document.body.classList.add('url-bar-zoom-panel-open');
         document.getElementById('url-bar-zoom-badge')?.setAttribute('aria-expanded', 'true');
+        if (document.body.classList.contains('url-bar-float')) {
+            document.body.classList.add('url-bar-float-open');
+        }
         panel.classList.remove('hidden', 'url-bar-zoom-panel--closing');
         this._syncUrlBarZoomBadge(this.currentTab);
+        this._syncUrlBarPopupPressedState?.();
         this.positionUrlBarZoomPanel();
         requestAnimationFrame(() => {
             requestAnimationFrame(() => panel.classList.add('is-open'));
@@ -7189,9 +7790,12 @@ class AxisBrowser {
 
     // Execute browser shortcut action (called from main process IPC)
     _handleCloseTabShortcut() {
-        const tid = this._normalizeTabMapKey(this.currentTab);
-        // Only close the actively focused tab. If nothing is open (empty chrome /
-        // currentTab null), close the window - never walk other tabs top-down.
+        const focusedPane = document.querySelector('#webviews-container .axis-split-pane--focused');
+        const paneId = focusedPane ? this._normalizeTabMapKey(focusedPane.dataset.tabId) : null;
+        const tid = paneId != null && this.tabs.has(paneId)
+            ? paneId
+            : this._normalizeTabMapKey(this.currentTab);
+        // Only close the pane you are in. If nothing is open, close the window.
         if (tid != null && this.tabs.has(tid)) {
             this.closeTab(tid);
             return;
@@ -7209,6 +7813,9 @@ class AxisBrowser {
         const action = payload.action;
         if (action && String(action).startsWith('custom:')) {
             void this._runCustomUserShortcut(String(action).slice(7));
+            return;
+        }
+        if (action && String(action).startsWith('split-view-') && this._splitHandleShortcut?.(action)) {
             return;
         }
         switch (action) {
@@ -7250,15 +7857,14 @@ class AxisBrowser {
                 } catch (_) {}
                 break;
             }
-            case 'focus-url':
-                {
-                    const urlBarInput = document.getElementById('url-bar-input');
-                    const urlBarDisplay = document.getElementById('url-bar-display');
-                    if (urlBarDisplay && urlBarInput) {
-                        urlBarDisplay.click();
-                    }
+            case 'focus-url': {
+                const urlBarInput = document.getElementById('url-bar-input');
+                const urlBarDisplay = document.getElementById('url-bar-display');
+                if (urlBarDisplay && urlBarInput) {
+                    urlBarDisplay.click();
                 }
                 break;
+            }
             case 'pin-tab':
                 if (this.isIncognitoWindow) break;
                 if (this.currentTab) {
@@ -7289,6 +7895,129 @@ class AxisBrowser {
                 if (this.isIncognitoWindow) break;
                 if (this.currentTab) this.addTabToFavorites(this.currentTab);
                 break;
+            case 'tidy-loose-tabs':
+                this.tidyLooseTabs?.();
+                break;
+            case 'jump-last-tab': {
+                const back = this._findRecentTabToActivate?.(this.currentTab);
+                if (back != null) this.switchToTab(back);
+                break;
+            }
+            case 'jump-playing-tab': {
+                for (const [id, tab] of this.tabs) {
+                    if (tab?.isPlayingAudio && !tab.isMuted) {
+                        this.switchToTab(id);
+                        break;
+                    }
+                }
+                break;
+            }
+            case 'close-same-site': {
+                const currentId = this._normalizeTabMapKey(this.currentTab);
+                const current = currentId != null ? this.tabs.get(currentId) : null;
+                let host = '';
+                try {
+                    host = new URL(current?.url || current?.pendingUrl || '').hostname.replace(/^www\./i, '');
+                } catch (_) {}
+                if (!host) break;
+                const drop = [];
+                for (const [id, tab] of this.tabs) {
+                    if (this._normalizeTabMapKey(id) === currentId || tab?.pinned) continue;
+                    try {
+                        const next = new URL(tab?.url || tab?.pendingUrl || '').hostname.replace(/^www\./i, '');
+                        if (next && next === host) drop.push(id);
+                    } catch (_) {}
+                }
+                drop.forEach((id) => this.closeTab(id));
+                break;
+            }
+            case 'copy-open-tab-urls': {
+                const lines = [];
+                for (const tab of this.tabs.values()) {
+                    const url = String(tab?.url || tab?.pendingUrl || '');
+                    if (!url || url === 'about:blank' || url.startsWith('axis:')) continue;
+                    lines.push(url);
+                }
+                if (lines.length) void navigator.clipboard?.writeText?.(lines.join('\n'));
+                break;
+            }
+            case 'mute-other-tabs': {
+                const keep = this._normalizeTabMapKey(this.currentTab);
+                for (const [id, tab] of this.tabs) {
+                    if (this._normalizeTabMapKey(id) === keep || !tab || tab.isMuted) continue;
+                    this.toggleTabMute(id);
+                }
+                break;
+            }
+            case 'wake-sleeping-tabs':
+                void this._wakeAllSleepingTabs?.();
+                break;
+            case 'sleep-background-tabs': {
+                const current = this._normalizeTabMapKey(this.currentTab);
+                const currentTab = current != null ? this.tabs.get(current) : null;
+                const currentWv = currentTab?.webview || null;
+                for (const [id, tab] of this.tabs) {
+                    if (!tab?.webview || tab._axisFrozen) continue;
+                    if (id === current || tab.webview === currentWv || this._tabIsOnScreen?.(id)) continue;
+                    if (this._shouldKeepBackgroundMediaAlive?.(id)) continue;
+                    const url = String(tab.url || tab.pendingUrl || '');
+                    if (!url || url.startsWith('axis:') || url.startsWith('about:')) continue;
+                    tab._axisFrozen = true;
+                    this._setTabAsleepChrome?.(id, true);
+                    void this._freezeSleepingTab?.(tab, id);
+                }
+                break;
+            }
+            case 'cycle-tab-bar-layout': {
+                const order = ['side', 'top', 'bottom'];
+                const cur = this.normalizeTabBarLayout?.(this.settings?.tabBarLayout) || 'side';
+                const i = Math.max(0, order.indexOf(cur));
+                this.setTabBarLayoutFromChrome?.(order[(i + 1) % order.length]);
+                break;
+            }
+            case 'toggle-float-address': {
+                const next = this.settings?.urlBarStyle === 'float' ? 'standard' : 'float';
+                if (!this.settings || typeof this.settings !== 'object') this.settings = {};
+                this.settings.urlBarStyle = next;
+                void this.saveSetting?.('urlBarStyle', next);
+                this.applyUrlBarStyle?.();
+                break;
+            }
+            case 'media-play-pause':
+                document.getElementById('sidebar-media-play-btn')?.click();
+                break;
+            case 'media-picture-in-picture':
+                document.getElementById('sidebar-media-pip-btn')?.click();
+                break;
+            case 'close-tabs-after': {
+                const currentId = this._normalizeTabMapKey(this.currentTab);
+                const el = currentId != null ? document.querySelector(`[data-tab-id="${currentId}"]`) : null;
+                if (!el) break;
+                const drop = [];
+                const take = (node) => {
+                    if (!node?.classList?.contains('tab')) return;
+                    const id = this._normalizeTabMapKey(node.dataset?.tabId);
+                    const tab = id != null ? this.tabs.get(id) : null;
+                    if (tab && !tab.pinned) drop.push(id);
+                };
+                let node = el.nextElementSibling;
+                while (node) {
+                    if (node.classList?.contains('tab-group')) node.querySelectorAll('.tab').forEach(take);
+                    else take(node);
+                    node = node.nextElementSibling;
+                }
+                const group = el.closest?.('.tab-group');
+                if (group && group !== el) {
+                    let after = group.nextElementSibling;
+                    while (after) {
+                        if (after.classList?.contains('tab-group')) after.querySelectorAll('.tab').forEach(take);
+                        else take(after);
+                        after = after.nextElementSibling;
+                    }
+                }
+                drop.forEach((id) => this.closeTab(id));
+                break;
+            }
             case 'settings':
                 this.toggleSettings();
                 break;
@@ -7356,7 +8085,7 @@ class AxisBrowser {
                 break;
             }
             case 'open-settings-newtab':
-                void window.electronAPI?.openSettingsWindow?.('newtab');
+                void window.electronAPI?.openSettingsWindow?.();
                 break;
             case 'open-settings-vault':
                 void window.electronAPI?.openSettingsWindow?.('vault');
@@ -7436,7 +8165,7 @@ class AxisBrowser {
                 this.toggleSidebarPosition();
                 break;
             case 'open-home':
-                this.navigate(this.NEWTAB_URL || 'axis://newtab');
+                this.createNewTab();
                 break;
             case 'view-source': {
                 const wv = this.getActiveWebview();
@@ -7804,8 +8533,13 @@ class AxisBrowser {
             this._getSiteStyle()?.onDocumentReady(webview);
             try {
                 const wc = webview.getWebContents?.();
-                if (wc && typeof wc.setBackgroundThrottling === 'function' && !wc.isDestroyed?.()) {
-                    wc.setBackgroundThrottling(!isActiveTab());
+                if (
+                    wc &&
+                    typeof wc.setBackgroundThrottling === 'function' &&
+                    !wc.isDestroyed?.() &&
+                    (isActiveTab() || this._splitPaneShouldStayAwake?.(tabId))
+                ) {
+                    wc.setBackgroundThrottling(false);
                 }
             } catch (_) {}
             tryBindLoadProgressFromWebContents();
@@ -7900,6 +8634,7 @@ class AxisBrowser {
                 } catch (_) {}
             }
             if (isMainFrame && finishUrl) {
+                try { webview.dataset.axisHadDocument = '1'; } catch (_) {}
                 this._scheduleGuestVideoRecovery(webview, finishUrl);
             }
             if (isMainFrame && finishUrl && this.settings?.transparentSites && !this.isBenchmarking) {
@@ -8303,6 +9038,15 @@ class AxisBrowser {
         const ipcMessageHandler = (event) => {
             const channel = event.channel || event.message?.channel;
             const args = event.args || event.message?.args;
+            if (channel === 'axis-settings-section') {
+                const sectionId = axisSanitizeSettingsSectionId(args && args[0]);
+                const settingsTab = getTab();
+                if (settingsTab && sectionId && (settingsTab.isSettings || this._isSettingsTab?.(settingsTab))) {
+                    settingsTab.settingsSection = sectionId;
+                    this.tabs.set(tabId, settingsTab);
+                }
+                return;
+            }
             if (channel === 'axis-guest-html-fullscreen') {
                 const payload = (args && args[0]) || {};
                 let guestId = 0;
@@ -8561,6 +9305,19 @@ class AxisBrowser {
             webview.__axisAudioStateHandler = null;
             webview.__axisAudioStateWc = null;
             webview.__axisAudioStateBound = false;
+        }
+
+        if (webview.__axisAudiblePoll) {
+            clearInterval(webview.__axisAudiblePoll);
+            webview.__axisAudiblePoll = null;
+        }
+        if (webview.__axisTrimTimer) {
+            clearTimeout(webview.__axisTrimTimer);
+            webview.__axisTrimTimer = null;
+        }
+        if (webview.__axisAudioDomReadyHandler) {
+            webview.removeEventListener('dom-ready', webview.__axisAudioDomReadyHandler);
+            webview.__axisAudioDomReadyHandler = null;
         }
 
         webview.__eventHandlers = null;
@@ -8929,6 +9686,105 @@ class AxisBrowser {
         this.applyCustomTheme(colors);
     }
 
+    _normalizeThemeSchedule(raw) {
+        const list = Array.isArray(raw) ? raw : [];
+        const hex = (value, fallback) =>
+            /^#[0-9a-fA-F]{6}$/.test(String(value || '')) ? String(value) : fallback;
+        return list.slice(0, 10).map((row, index) => {
+            const themeColor = hex(row?.themeColor, '#1a1a1a');
+            const gradientColor = hex(row?.gradientColor, '#2a2a2a');
+            const ui = row?.uiTheme === 'light' || row?.uiTheme === 'dark' || row?.uiTheme === 'system'
+                ? row.uiTheme
+                : 'dark';
+            const clock = /^(\d{1,2})[:：](\d{2})(?::\d{2})?$/.exec(String(row?.start || '').trim());
+            if (!clock) return null;
+            const start = `${String(Math.min(23, Math.max(0, Number(clock[1])))).padStart(2, '0')}:${String(Math.min(59, Math.max(0, Number(clock[2])))).padStart(2, '0')}`;
+            const dirs = ['to right', 'to left', 'to bottom', 'to top', '135deg'];
+            const direction = dirs.includes(row?.gradientDirection) ? row.gradientDirection : '135deg';
+            return {
+                id: String(row?.id || `ts${index}`),
+                start,
+                themeColor,
+                gradientColor,
+                gradientEnabled: row?.gradientEnabled === true,
+                gradientDirection: direction,
+                uiTheme: ui
+            };
+        }).filter(Boolean);
+    }
+
+    _themeMinutes(hhmm) {
+        const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(hhmm || '').trim());
+        if (!m) return null;
+        return Math.max(0, Math.min(23, Number(m[1]))) * 60 + Math.max(0, Math.min(59, Number(m[2])));
+    }
+
+    /**
+     * The slot whose clock has arrived. A later time stays off.
+     * Before every time today, the last time from yesterday stays on only when
+     * there is more than one, so a single future time does not turn on early.
+     */
+    _themeScheduleActiveSlot() {
+        if (!this.settings?.themeScheduleEnabled) return null;
+        const list = this._normalizeThemeSchedule(this.settings.themeSchedule);
+        if (!list.length) return null;
+        const now = new Date();
+        const mins = now.getHours() * 60 + now.getMinutes();
+        let best = null;
+        let bestStart = -1;
+        let latest = null;
+        let latestStart = -1;
+        let earliest = Infinity;
+        let count = 0;
+        for (const slot of list) {
+            const start = this._themeMinutes(slot.start);
+            if (start == null) continue;
+            count += 1;
+            if (start <= mins && start >= bestStart) {
+                best = slot;
+                bestStart = start;
+            }
+            if (start >= latestStart) {
+                latest = slot;
+                latestStart = start;
+            }
+            if (start < earliest) earliest = start;
+        }
+        if (best) return best;
+        if (count >= 2 && mins < earliest) return latest;
+        return null;
+    }
+
+    _armThemeSchedule() {
+        if (this._themeScheduleTimer) {
+            clearTimeout(this._themeScheduleTimer);
+            this._themeScheduleTimer = null;
+        }
+        if (!this.settings?.themeScheduleEnabled) {
+            if (this._themeSchedulePaint) {
+                this._themeSchedulePaint = null;
+                this._themeScheduleSig = '';
+                try { this.applyCustomThemeFromSettings(); } catch (_) {}
+            }
+            return;
+        }
+        const slot = this._themeScheduleActiveSlot();
+        const sig = slot
+            ? `${slot.id}|${slot.start}|${slot.themeColor}|${slot.gradientColor}|${slot.gradientDirection || ''}|${slot.uiTheme}|${!!slot.gradientEnabled}`
+            : '';
+        if (sig !== this._themeScheduleSig) {
+            const animate = this._themeScheduleSig != null;
+            this._themeScheduleSig = sig;
+            this._themeScheduleAnimate = animate;
+            try { this.applyCustomThemeFromSettings(); } catch (_) {}
+            this._themeScheduleAnimate = false;
+            try { window.electronAPI?.refreshShellTint?.(); } catch (_) {}
+            try { this._notifySettingsTabWebviewsStoreUpdated?.(); } catch (_) {}
+        }
+        /* Re-read the local clock every second. A future minute cannot paint early. */
+        this._themeScheduleTimer = setTimeout(() => this._armThemeSchedule(), 1000);
+    }
+
     applyCustomThemeFromSettings() {
         if (this._profileSwipeThemeActive) return;
         this._siteThemeColorActiveHex = null;
@@ -8940,14 +9796,17 @@ class AxisBrowser {
         const pid = String(this.profileId || 'personal');
         this._lastSettingsShellKeyByProfile.set(pid, shellKey);
         
-        const themeColor = this.settings.themeColor || '#1a1a1a';
-        const gradientColor = this.settings.gradientColor || '#2a2a2a';
+        const paint = this._themeScheduleActiveSlot();
+        this._themeSchedulePaint = paint;
+        const themeColor = paint?.themeColor || this.settings.themeColor || '#1a1a1a';
+        const gradientColor = paint?.gradientColor || this.settings.gradientColor || '#2a2a2a';
+        const gradientOn = paint ? !!paint.gradientEnabled : !!this.settings.gradientEnabled;
         
         // Generate harmonious colors from theme color
         const colors = this.generateHarmoniousColors(themeColor);
         
         // Add gradient color if gradient is enabled
-        if (this.settings.gradientEnabled) {
+        if (gradientOn) {
             colors.gradientColor = gradientColor;
         }
         
@@ -8968,7 +9827,7 @@ class AxisBrowser {
     }
 
     _isSiteThemeColorEnabled() {
-        return !!this.settings?.siteThemeColor;
+        return false;
     }
 
     _rgbToHex(rgb) {
@@ -9000,7 +9859,11 @@ class AxisBrowser {
 
     _settingsShellKey() {
         const s = this.settings || {};
-        return `${s.themeColor || ''}|${s.gradientColor || ''}|${!!s.gradientEnabled}|${!!s.transparentSites}|${this.isLightUiTheme()}|${this._normalizeWindowChromeLight(s.windowChromeLight)}`;
+        const slot = this._themeScheduleActiveSlot?.();
+        const slotKey = slot
+            ? `${slot.id}|${slot.start}|${slot.themeColor}|${slot.gradientColor}|${slot.gradientDirection || ''}|${slot.uiTheme}|${!!slot.gradientEnabled}`
+            : '';
+        return `${s.themeColor || ''}|${s.gradientColor || ''}|${!!s.gradientEnabled}|${s.gradientDirection || ''}|${!!s.transparentSites}|${this.isLightUiTheme()}|${this._normalizeWindowChromeLight(s.windowChromeLight)}|${!!s.themeScheduleEnabled}|${slotKey}`;
     }
 
     _reapplySettingsShellIfNeeded(force = false) {
@@ -9063,6 +9926,7 @@ class AxisBrowser {
     _applySiteThemeColorFromRgb(rgb, source = 'site') {
         if (!this._isSiteThemeColorEnabled()) return false;
         if (source === 'default' || source === 'error') return false;
+        if (this.currentTab == null || !this.tabs.has(this.currentTab)) return false;
         const tab = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
         if (tab?.isSettings || this._isInternalSiteThemeUrl(tab?.url)) return false;
 
@@ -9717,6 +10581,7 @@ class AxisBrowser {
                 };
                 this.urlBarThemeCache.set(domain, normalized);
             }
+            this._trimUrlBarThemeCache?.();
             try {
                 localStorage.removeItem('axis-url-bar-theme-cache-v1');
             } catch (_) {}
@@ -9725,10 +10590,23 @@ class AxisBrowser {
         }
     }
 
+    _trimUrlBarThemeCache() {
+        const map = this.urlBarThemeCache;
+        const max = 40;
+        if (!map || map.size <= max) return;
+        const drop = map.size - max;
+        let n = 0;
+        for (const key of map.keys()) {
+            map.delete(key);
+            if (++n >= drop) break;
+        }
+    }
+
     _schedulePersistUrlBarThemeCache() {
         if (this._urlBarThemeCachePersistTimer) return;
         this._urlBarThemeCachePersistTimer = setTimeout(() => {
             this._urlBarThemeCachePersistTimer = null;
+            this._trimUrlBarThemeCache?.();
             try {
                 const payload = {};
                 for (const [domain, entry] of this.urlBarThemeCache.entries()) {
@@ -9810,13 +10688,14 @@ class AxisBrowser {
                 const domain = this.getDomainFromUrl(url);
                 if (domain) {
                     this.themeCache.set(domain, this.generateHarmoniousColors(canvasHex));
+                    if (this.themeCache.size > 40) {
+                        const oldest = this.themeCache.keys().next().value;
+                        if (oldest) this.themeCache.delete(oldest);
+                    }
                 }
             } catch (_) {}
         }
-        if (this.urlBarThemeCache.size > 384) {
-            const first = this.urlBarThemeCache.keys().next().value;
-            if (first) this.urlBarThemeCache.delete(first);
-        }
+        this._trimUrlBarThemeCache?.();
         this._schedulePersistUrlBarThemeCache();
     }
 
@@ -10546,6 +11425,14 @@ class AxisBrowser {
                 } else {
                     this.applyInternalShellUrlBarStyle();
                 }
+            } else if (tab.url === this.WHATS_NEW_URL || tab.isWhatsNew) {
+                this._setUrlBarInternalShellMode('settings');
+                if (hasUrlSnap && urlSnap.internalShell) {
+                    this._restoreUrlBarChromeSnapshot(urlSnap);
+                    restored = true;
+                } else {
+                    this.applyInternalShellUrlBarStyle();
+                }
             } else {
                 this._setUrlBarInternalShellMode(null);
                 if (this._applyTabSiteThemeFromMemory(tab)) {
@@ -10660,8 +11547,16 @@ class AxisBrowser {
             }
         }
         
-        // Disable transitions for instant theme switching
-        document.body.classList.add('theme-switching');
+        // A scheduled change eases. A manual change still applies at once.
+        if (this._themeScheduleAnimate) {
+            document.body.classList.add('axis-theme-settle');
+            clearTimeout(this._themeSettleTimer);
+            this._themeSettleTimer = setTimeout(() => {
+                document.body.classList.remove('axis-theme-settle');
+            }, 520);
+        } else {
+            document.body.classList.add('theme-switching');
+        }
 
         // `uiTheme` flips ONLY overlay/secondary surfaces (popups, menus, Cmd+F,
         // security panel, zoom indicator, context menus, notes/history/downloads panels)
@@ -10686,11 +11581,13 @@ class AxisBrowser {
         const buttonHoverBg = this.darkenColor(shellBase, 0.05);
         const secondaryColor = this.darkenColor(darkerPrimary, 0.02);
 
-        const gradientDirection = this.settings?.gradientDirection || '135deg';
+        const schedulePaint = this._themeSchedulePaint;
+        const gradientDirection = schedulePaint?.gradientDirection || this.settings?.gradientDirection || '135deg';
+        const gradientOn = schedulePaint ? !!schedulePaint.gradientEnabled : !!this.settings?.gradientEnabled;
         const gradientColorResolved =
-            this.settings?.gradientEnabled &&
-            (colors.gradientColor || this.settings.gradientColor)
-                ? colors.gradientColor || this.settings.gradientColor || '#2a2a2a'
+            gradientOn &&
+            (colors.gradientColor || schedulePaint?.gradientColor || this.settings.gradientColor)
+                ? colors.gradientColor || schedulePaint?.gradientColor || this.settings.gradientColor || '#2a2a2a'
                 : null;
         const gradientEnabled = !!gradientColorResolved;
         const shellGradientSecondary = gradientColorResolved;
@@ -10745,9 +11642,14 @@ class AxisBrowser {
         const borderColorLight =
             colors.borderLight || (isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.14)');
 
-        // Batch all CSS variable updates using setProperty for maximum performance
         const root = document.documentElement;
         const style = root.style;
+        root.classList.add('axis-theme-animating');
+        if (this._themeAnimTimer) clearTimeout(this._themeAnimTimer);
+        this._themeAnimTimer = setTimeout(() => {
+            root.classList.remove('axis-theme-animating');
+            this._themeAnimTimer = null;
+        }, 520);
         if (forceOpaqueBlack) {
             style.setProperty('--background-color', '#000000');
             style.setProperty('--sidebar-background', '#000000');
@@ -10768,6 +11670,11 @@ class AxisBrowser {
         style.setProperty('--text-color-secondary', textSecondary);
         style.setProperty('--text-color-muted', textMutedFinal);
         style.setProperty('--shell-ink-rgb', shellInkRgb);
+        let chipSolid = '#1c1c1e';
+        try {
+            chipSolid = this.approximateGlassSurfaceHex(shellBase || colors.primary || '#1a1a1a', 0.2) || chipSolid;
+        } catch (_) {}
+        style.setProperty('--axis-chip-solid', forceOpaqueBlack ? '#000000' : chipSolid);
         // Use a glassy, semi-transparent version of the shell base color for app surfaces (skip in incognito)
         let glassSidebarBg;
         let sidebarSlideOutBg;
@@ -10805,6 +11712,47 @@ class AxisBrowser {
         // Popups use subtle dominant color (shell base, even if gradient)
         const popupBgRgba = this.shellGlassRgba(shellBase, chrome.popupAlpha);
         style.setProperty('--popup-background-subtle', popupBgRgba);
+        const frostT = Number(chrome.t) || 0;
+        const frostAlpha = forceOpaqueBlack
+            ? 1
+            : frostT <= 0
+              ? 0.98
+              : Math.max(0.34, Math.min(0.78, 0.82 - frostT * 0.44));
+        const frostBg = forceOpaqueBlack
+            ? '#000000'
+            : this.shellGlassRgba(shellBase, frostAlpha) || 'rgba(28, 28, 30, 0.72)';
+        const frostBlur = forceOpaqueBlack || frostT <= 0 ? 0 : Math.round(28 + frostT * 14);
+        const lightUi = this.isLightUiTheme() && !forceOpaqueBlack;
+        const lightFrost = (lightUi || !this.isDarkColor(shellBase || '#1a1a1a')) && !forceOpaqueBlack;
+        let frostBgResolved = frostBg;
+        if (!forceOpaqueBlack && lightUi) {
+            let rgb = { r: 255, g: 255, b: 255 };
+            try { rgb = this.hexToRgb(shellBase || '#f4f4f6') || rgb; } catch (_) {}
+            const mix = 0.84;
+            const r = Math.round(rgb.r * (1 - mix) + 255 * mix);
+            const g = Math.round(rgb.g * (1 - mix) + 255 * mix);
+            const b = Math.round(rgb.b * (1 - mix) + 255 * mix);
+            frostBgResolved = `rgba(${r}, ${g}, ${b}, ${frostAlpha})`;
+        }
+        const chipAlpha = forceOpaqueBlack ? 1 : Math.min(0.92, Math.max(0.74, frostAlpha + 0.18));
+        const chipBg = forceOpaqueBlack
+            ? '#000000'
+            : this.shellGlassRgba(shellBase, chipAlpha) || frostBg;
+        style.setProperty('--axis-frost-bg', frostBgResolved);
+        style.setProperty(
+            '--axis-frost-filter',
+            frostBlur > 0 ? `blur(${frostBlur}px) saturate(125%)` : 'none'
+        );
+        style.setProperty(
+            '--axis-frost-border',
+            lightFrost ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.18)'
+        );
+        style.setProperty('--axis-frost-text', lightFrost ? 'rgba(20, 20, 22, 0.92)' : 'rgba(255, 255, 255, 0.94)');
+        style.setProperty('--axis-frost-muted', lightFrost ? 'rgba(20, 20, 22, 0.55)' : 'rgba(255, 255, 255, 0.62)');
+        style.setProperty('--axis-chip-bg', chipBg);
+        style.setProperty('--axis-chip-fill', chipBg);
+        style.setProperty('--axis-chip-border', lightFrost ? 'rgba(0, 0, 0, 0.16)' : 'rgba(255, 255, 255, 0.24)');
+        style.setProperty('--axis-chip-border-hover', lightFrost ? 'rgba(0, 0, 0, 0.28)' : 'rgba(255, 255, 255, 0.4)');
         style.setProperty('--popup-header', headerBg);
         style.setProperty('--button-background', 'transparent');
         style.setProperty('--button-hover', buttonHoverBg);
@@ -10984,8 +11932,7 @@ class AxisBrowser {
                 document.body.classList.remove('theme-switching');
             });
         });
-        this._syncInternalShellUrlBarIfNeeded();
-    }
+        this._syncInternalShellUrlBarIfNeeded();    }
 
     _isInternalShellUrlBar(urlBar = this.elements?.webviewUrlBar) {
         return !!urlBar?.classList.contains('url-bar-internal-shell');
@@ -11036,6 +11983,9 @@ class AxisBrowser {
             this._setUrlBarInternalShellMode('ntp');
             this.applyInternalShellUrlBarStyle();
         } else if (curTab?.url === 'axis://settings' || curTab?.isSettings) {
+            this._setUrlBarInternalShellMode('settings');
+            this.applyInternalShellUrlBarStyle();
+        } else if (curTab?.url === this.WHATS_NEW_URL || curTab?.isWhatsNew) {
             this._setUrlBarInternalShellMode('settings');
             this.applyInternalShellUrlBarStyle();
         } else if (this._isInternalShellUrlBar()) {
@@ -11507,10 +12457,7 @@ class AxisBrowser {
          * Opaque chrome + CSS gradients band badly when vibrancy light is weak.
          * Keep gradients for see-through glass; go solid when the tint is dense.
          */
-        const useGradient =
-            !!gradientEnabled &&
-            Number(glassPrim) < 0.82 &&
-            Number(glassGrad) < 0.82;
+        const useGradient = !!gradientEnabled;
         const appBg = useGradient
             ? this.smoothGradient(
                   gradientDirection,
@@ -11519,6 +12466,10 @@ class AxisBrowser {
               )
             : this.shellGlassRgba(shellBase, glassPrim);
         app.style.setProperty('background', appBg, 'important');
+        const chipFill = /^#([0-9a-fA-F]{6})$/.test(String(shellBase || '').trim())
+            ? String(shellBase).trim()
+            : '#1c1c1e';
+        document.documentElement.style.setProperty('--axis-chip-fill', chipFill);
         const backdropVal = backdrop || 'none';
         app.style.setProperty('backdrop-filter', backdropVal, 'important');
         app.style.setProperty('-webkit-backdrop-filter', backdropVal, 'important');
@@ -11644,6 +12595,12 @@ class AxisBrowser {
             chrome.slideOutAlpha = Math.max(0.55, slideOutAlpha * 0.88);
             chrome.popupAlpha = Math.max(0.22, popupAlpha * 0.75);
         }
+        if (window.electronAPI?.platform === 'darwin' && tSlider > 0) {
+            chrome.blurMain = 0;
+            chrome.blurStrong = 0;
+            chrome.backdropMain = 'none';
+            chrome.backdropStrong = 'none';
+        }
         return chrome;
     }
 
@@ -11766,7 +12723,7 @@ class AxisBrowser {
         // Guest tabs: isolate page JS from preload IPC and sandbox the guest process.
         // Autofill coordinates via DOM (shared) + IPC - not shared window globals.
         const base =
-            'contextIsolation=true,nodeIntegration=false,sandbox=true,webSecurity=true,accelerated2dCanvas=true,enableWebGL=true,enableWebGL2=true,enableGpuRasterization=true,enableZeroCopy=false,enableHardwareAcceleration=true,backgroundThrottling=true,offscreen=false,spellcheck=yes';
+            'contextIsolation=true,nodeIntegration=false,sandbox=false,webSecurity=true,accelerated2dCanvas=true,enableWebGL=true,enableWebGL2=true,enableGpuRasterization=true,enableZeroCopy=false,enableHardwareAcceleration=true,backgroundThrottling=true,offscreen=false,spellcheck=yes,disablehtmlfullscreenwindowresize=yes';
         return this.settings?.javascriptEnabled === false ? `${base},javascript=no` : base;
     }
 
@@ -11787,9 +12744,7 @@ class AxisBrowser {
         if (!legacy || legacy.dataset?.axisRetired === '1') return;
         try {
             legacy.dataset.axisRetired = '1';
-            this.cleanupWebviewListeners?.(legacy);
-            legacy.src = 'about:blank';
-            legacy.remove();
+            this._destroyGuestWebview(legacy);
         } catch (_) {}
         if (this.elements?.webview === legacy) {
             this.elements.webview = null;
@@ -11798,11 +12753,60 @@ class AxisBrowser {
 
     getSettingsTabWebpreferencesString() {
         // Internal Settings UI must always run JS (even when browsing tabs disable it).
-        return 'contextIsolation=true,nodeIntegration=false,sandbox=true,webSecurity=true,accelerated2dCanvas=true,enableWebGL=true,enableWebGL2=true,enableGpuRasterization=true,enableZeroCopy=false,enableHardwareAcceleration=true,backgroundThrottling=false,offscreen=false,spellcheck=yes';
+        return 'contextIsolation=true,nodeIntegration=false,sandbox=false,webSecurity=true,accelerated2dCanvas=true,enableWebGL=true,enableWebGL2=true,enableGpuRasterization=true,enableZeroCopy=false,enableHardwareAcceleration=true,backgroundThrottling=false,offscreen=false,spellcheck=yes,disablehtmlfullscreenwindowresize=yes';
+    }
+
+    _settingsUrlLooksLikeSettings(url) {
+        const u = String(url || '');
+        return u === 'axis://settings' || u.includes('settings.html');
     }
 
     _isSettingsTab(tab) {
-        return !!(tab && (tab.url === 'axis://settings' || tab.isSettings));
+        return !!(tab && (tab.isSettings || this._settingsUrlLooksLikeSettings(tab.url) || this._settingsUrlLooksLikeSettings(tab.savedLinkUrl)));
+    }
+
+    _tabBelongsToActiveProfile(tab) {
+        if (!tab?.profileId) return true;
+        return String(tab.profileId) === String(this.profileId || 'personal');
+    }
+
+    /** Keep Settings as axis://settings so a restart does not reopen it as a plain page. */
+    _applyRestoredSettingsIdentity(tab, saved = null) {
+        if (!tab) return;
+        const url = saved?.url || tab.url || tab.savedLinkUrl || '';
+        const looks = !!(
+            saved?.isSettings ||
+            tab.isSettings ||
+            this._settingsUrlLooksLikeSettings(url)
+        );
+        if (!looks) return;
+        tab.isSettings = true;
+        tab.url = 'axis://settings';
+        tab.history = ['axis://settings'];
+        tab.historyIndex = 0;
+        if (tab.savedLinkUrl && this._settingsUrlLooksLikeSettings(tab.savedLinkUrl)) {
+            tab.savedLinkUrl = 'axis://settings';
+        }
+        const section = axisSanitizeSettingsSectionId(saved?.settingsSection || tab.settingsSection);
+        if (section) tab.settingsSection = section;
+        if (!tab.customTitle) {
+            tab.title = this.t('chrome.settings');
+        }
+    }
+
+    _settingsTabDisplayTitle(tab) {
+        if (!tab || !this._isSettingsTab(tab)) return null;
+        return tab.customTitle || this.t('chrome.settings');
+    }
+
+    _settingsPersistFields(tab) {
+        if (!this._isSettingsTab(tab)) return null;
+        const section = axisSanitizeSettingsSectionId(tab.settingsSection);
+        return {
+            url: 'axis://settings',
+            isSettings: true,
+            ...(section ? { settingsSection: section } : {})
+        };
     }
 
     _settingsWebviewOptionsForTab(tab) {
@@ -11824,13 +12828,7 @@ class AxisBrowser {
             const tab = this.tabs.get(tabId);
             if (!tab?.webview) continue;
             try {
-                this.cleanupWebviewListeners(tab.webview);
-                try {
-                    tab.webview.src = 'about:blank';
-                } catch (_) {}
-                if (tab.webview.parentNode) {
-                    tab.webview.parentNode.removeChild(tab.webview);
-                }
+                this._destroyGuestWebview(tab.webview);
             } catch (e) {
                 console.error('rebuildAllTabWebviewsForWebPreferences', e);
             }
@@ -11849,6 +12847,7 @@ class AxisBrowser {
         const webview = document.createElement('webview');
         webview.dataset.tabId = String(tabId);
         webview.setAttribute('allowpopups', '');
+        webview.setAttribute('plugins', 'true');
         webview.setAttribute(
             'webpreferences',
             options.useSettingsPreload
@@ -11867,11 +12866,19 @@ class AxisBrowser {
                 /* ignore */
             }
         }
-        webview.setAttribute('partition', this.getSessionPartition());
+        const partitionTab = this.tabs.get(tabId);
+        const ownerProfile = options.profileId || partitionTab?.profileId || null;
+        webview.setAttribute(
+            'partition',
+            ownerProfile && this._sessionPartitionForTab
+                ? this._sessionPartitionForTab({ profileId: ownerProfile })
+                : this.getSessionPartition()
+        );
         try {
             webview.dataset.axisProfile = String(this.profileId || 'personal')
                 .toLowerCase()
                 .replace(/[^a-z0-9_-]/g, '-');
+            if (ownerProfile) webview.dataset.axisSplitProfile = String(ownerProfile);
         } catch (_) {}
         // Let Electron use its real Chromium version in the UA string;
         // hardcoding an old Chrome version can cause sites to refuse loading.
@@ -11882,10 +12889,11 @@ class AxisBrowser {
             min-height: 0;
             width: 100%;
             height: 100%;
-            opacity: 0;
-            visibility: hidden;
-            pointer-events: none;
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
             z-index: 0;
+            background: var(--axis-webview-canvas, rgb(24, 24, 26));
         `;
 
         const stage = document.createElement('div');
@@ -11895,6 +12903,28 @@ class AxisBrowser {
             'position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;z-index:0;';
         stage.appendChild(webview);
         container.appendChild(stage);
+        stage.style.background = 'var(--axis-webview-canvas, rgb(24, 24, 26))';
+        webview.dataset.axisFresh = '1';
+        const revealFreshGuest = (force) => {
+            if (webview.dataset.axisFresh !== '1') return;
+            if (!force) {
+                let src = '';
+                try {
+                    src = String(webview.getURL() || '');
+                } catch (_) {}
+                if (!src || src === 'about:blank') return;
+            }
+            webview.dataset.axisFresh = '0';
+            const tid = this._normalizeTabMapKey(webview.dataset.tabId);
+            if (this._normalizeTabMapKey(this.currentTab) !== tid) return;
+            webview.style.opacity = '1';
+            webview.style.visibility = 'visible';
+            webview.style.pointerEvents = 'auto';
+            webview.style.zIndex = '3';
+        };
+        webview.addEventListener('did-start-loading', () => revealFreshGuest(false));
+        webview.addEventListener('did-stop-loading', () => revealFreshGuest(false));
+        setTimeout(() => revealFreshGuest(true), 700);
         const tabRec = this.tabs.get(tabId);
         if (tabRec) {
             tabRec.zoomStage = stage;
@@ -11913,7 +12943,7 @@ class AxisBrowser {
             .replace(/[^a-z0-9_-]/g, '-');
     }
 
-    _webviewMatchesProfileSession(webview) {
+    _webviewMatchesProfileSession(webview, tab = null) {
         if (!webview) return false;
         const pid = this._profileDomKey();
         const wvPid = String(webview.dataset?.axisProfile || '')
@@ -11922,7 +12952,12 @@ class AxisBrowser {
         if (wvPid && wvPid !== pid) return false;
         try {
             const part = webview.getAttribute('partition') || '';
-            if (part && part !== this.getSessionPartition()) return false;
+            // Cross-profile split panes run in their owner profile's partition on purpose.
+            const want =
+                tab?.profileId && this._sessionPartitionForTab
+                    ? this._sessionPartitionForTab(tab)
+                    : this.getSessionPartition();
+            if (part && part !== want) return false;
         } catch (_) {
             return false;
         }
@@ -11938,7 +12973,6 @@ class AxisBrowser {
             webview.style.setProperty('visibility', 'hidden', 'important');
             webview.style.setProperty('pointer-events', 'none', 'important');
             webview.style.setProperty('opacity', '0', 'important');
-            webview.src = 'about:blank';
         } catch (_) {}
     }
 
@@ -11947,13 +12981,17 @@ class AxisBrowser {
         if (!container) return null;
         const want = String(tabId);
         const pid = this._profileDomKey();
+        const tid = this._normalizeTabMapKey(tabId);
+        const tab = tid != null ? this.tabs.get(tid) : null;
         for (const wv of container.querySelectorAll('webview')) {
             if (String(wv.dataset.tabId) !== want) continue;
             const wvPid = String(wv.dataset?.axisProfile || '')
                 .toLowerCase()
                 .replace(/[^a-z0-9_-]/g, '-');
-            if (wvPid && wvPid !== pid) continue;
-            if (!this._webviewMatchesProfileSession(wv)) continue;
+            const foreignPane =
+                tab?.profileId && String(tab.profileId) !== String(this.profileId || 'personal');
+            if (!foreignPane && wvPid && wvPid !== pid) continue;
+            if (!this._webviewMatchesProfileSession(wv, tab)) continue;
             return wv;
         }
         return null;
@@ -12265,6 +13303,7 @@ class AxisBrowser {
         if (document.body.classList.contains('axis-site-html-fullscreen')) {
             return;
         }
+        this._rememberGuestFrames?.();
         const container = document.getElementById('webviews-container');
         let containerRect = null;
         if (container) {
@@ -12274,14 +13313,29 @@ class AxisBrowser {
                 void containerRect;
             } catch (_) {}
         }
-        const active = this.getActiveWebview();
-        if (active) {
+        const nudgeWv = (wv) => {
+            if (!wv) return;
             try {
-                void active.offsetWidth;
-                void active.offsetHeight;
-                void active.getBoundingClientRect();
+                void wv.offsetWidth;
+                void wv.offsetHeight;
+                void wv.getBoundingClientRect();
+                const stage = wv.parentElement;
+                if (stage?.classList?.contains('axis-webview-zoom-stage')) {
+                    void stage.offsetWidth;
+                    void stage.offsetHeight;
+                    void stage.getBoundingClientRect();
+                }
             } catch (_) {}
+        };
+        if (this.splitView?.tabIds?.length) {
+            for (const rawId of this.splitView.tabIds) {
+                const tid = this._normalizeTabMapKey(rawId);
+                const t = tid != null ? this.tabs.get(tid) : null;
+                nudgeWv(t?.webview);
+            }
         }
+        const active = this.getActiveWebview();
+        nudgeWv(active);
         const legacy = document.getElementById('webview');
         if (legacy && legacy !== active) {
             try {
@@ -12312,15 +13366,22 @@ class AxisBrowser {
     }
 
     _settingsGuestNeedsLoad(currentSrc) {
-        return !currentSrc || currentSrc === 'about:blank' || !currentSrc.includes('settings.html');
+        if (!currentSrc || currentSrc === 'about:blank' || !currentSrc.includes('settings.html')) return true;
+        /* A restored file URL without the embedded flag paints the popup chrome inside the tab. */
+        return !String(currentSrc).includes('embedded=1');
     }
 
     _guestLayoutLooksStale(container, webview) {
         if (!container || !webview) return false;
         try {
-            const cr = container.getBoundingClientRect();
+            const tid = this._tabIdForWebview?.(webview);
+            const inSplit = tid != null && !!this._splitOf?.(tid);
+            const stage = webview.parentElement;
+            const ref = inSplit && stage?.classList?.contains('axis-split-pane') ? stage : container;
+            const rr = ref.getBoundingClientRect();
             const wr = webview.getBoundingClientRect();
-            return cr.width > 320 && wr.width > 0 && wr.width < cr.width * 0.55;
+            const threshold = inSplit ? 0.88 : 0.55;
+            return rr.width > 80 && wr.width > 0 && wr.width < rr.width * threshold;
         } catch (_) {
             return false;
         }
@@ -12439,6 +13500,14 @@ class AxisBrowser {
     }
 
     createNewTab(url = null, options = {}) {
+        if (
+            !url &&
+            !options.forceNew &&
+            this._emptyChromeUntil &&
+            Date.now() < this._emptyChromeUntil
+        ) {
+            return this.currentTab;
+        }
         let effectiveUrl = url;
         if (options && options.trustedContextImage && typeof url === 'string') {
             effectiveUrl = this._getTrustedContextImageNavigateUrl(url);
@@ -12467,6 +13536,11 @@ class AxisBrowser {
         if (effectiveUrl === 'axis://settings') {
             void this.openSettingsTab(options?.settingsSection || null);
             return this._findSettingsTabId();
+        }
+
+        if (effectiveUrl === this.WHATS_NEW_URL) {
+            void this.openWhatsNewTab();
+            return this._findWhatsNewTabId();
         }
 
         if (!effectiveUrl && this._usesSpotlightNewTab() && !options.skipSpotlightOverlay) {
@@ -12531,9 +13605,15 @@ class AxisBrowser {
         if (window.AxisTabAudio?.ensureTabState) window.AxisTabAudio.ensureTabState(tabData);
 
         tabData.ancestry = this._buildTabAncestryForNewTab(tabData, effectiveUrl, options);
-        
+        if (options?.profileId && !this.isIncognitoWindow) {
+            const pid = String(options.profileId).trim();
+            if (pid && pid !== String(this.profileId || 'personal')) tabData.profileId = pid;
+        }
+
         if (this._tabNeedsGuestWebview(tabData)) {
-            const webview = this.createTabWebview(tabId, this._settingsWebviewOptionsForTab(tabData));
+            const wvOpts = this._settingsWebviewOptionsForTab(tabData) || {};
+            if (tabData.profileId) wvOpts.profileId = tabData.profileId;
+            const webview = this.createTabWebview(tabId, wvOpts);
         if (webview) {
             tabData.webview = webview;
             }
@@ -12541,12 +13621,31 @@ class AxisBrowser {
         
         this.tabs.set(tabId, tabData);
         
-        // Insert tab below separator, after the "+ New Tab" button
-        if (separator && separator.parentNode === tabsContainer) {
-            const unpinnedRef = this.elements.sidebarNewTabBtn ? this.elements.sidebarNewTabBtn.nextSibling : separator.nextSibling;
-            tabsContainer.insertBefore(tabElement, unpinnedRef);
-        } else {
-            tabsContainer.appendChild(tabElement);
+        const undoIdx = options.undoSidebarIndex;
+        let placedUndo = false;
+        if (undoIdx && !undoIdx.inGroup && typeof this._placeNodeBesideUndoNeighbors === 'function') {
+            if (undoIdx.pinnedSection && separator && separator.parentNode === tabsContainer) {
+                tabsContainer.insertBefore(tabElement, separator);
+                placedUndo = true;
+            } else {
+                tabsContainer.appendChild(tabElement);
+                placedUndo = this._placeNodeBesideUndoNeighbors(tabElement, undoIdx);
+                if (!placedUndo && typeof this._insertTabElementAtUndoIndex === 'function') {
+                    this._insertTabElementAtUndoIndex(tabId, undoIdx);
+                    placedUndo = true;
+                }
+            }
+        }
+        if (!placedUndo) {
+            // Insert tab below separator, after the "+ New Tab" button
+            if (separator && separator.parentNode === tabsContainer) {
+                const unpinnedRef = this.elements.sidebarNewTabBtn
+                    ? this.elements.sidebarNewTabBtn.nextSibling
+                    : separator.nextSibling;
+                tabsContainer.insertBefore(tabElement, unpinnedRef);
+            } else {
+                tabsContainer.appendChild(tabElement);
+            }
         }
 
         this._tabElementById.set(tabId, tabElement);
@@ -12608,15 +13707,14 @@ class AxisBrowser {
         if (tabData.pinned) {
             this._scheduleSavePinnedTabs();
             this.renderTabGroups();
-        } else {
+        } else if (!options.undoSidebarIndex) {
             this._scheduleUnpinnedTabsRecoverySave();
             if (this._unpinnedSessionSaveTimer) clearTimeout(this._unpinnedSessionSaveTimer);
             this._unpinnedSessionSaveTimer = setTimeout(() => {
                 this._unpinnedSessionSaveTimer = null;
                 void this.saveUnpinnedTabs();
             }, 1500);
-        }
-        return tabId;
+        }        return tabId;
     }
 
     _navigateOpenedTab(tabId, url, options = {}) {
@@ -12721,8 +13819,23 @@ class AxisBrowser {
     }
 
     setupTabEventListeners(tabElement, tabId) {
+        if (!this._closeClickGuard) {
+            this._closeClickGuard = true;
+            const swallowTabClickThrough = (e) => {
+                if (!this._suppressTabActivateUntil || Date.now() >= this._suppressTabActivateUntil) return;
+                if (e.target?.closest?.('.tab-close')) return;
+                if (e.target?.closest?.('.tab, #tabs-container, .tabs-container')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            };
+            for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click']) {
+                document.addEventListener(type, swallowTabClickThrough, true);
+            }
+        }
         // Tab click
         tabElement.addEventListener('click', (e) => {
+            if (this._suppressTabActivateUntil && Date.now() < this._suppressTabActivateUntil) return;
             if (!e.target.closest('.tab-close') && !e.target.closest('.tab-audio-wrap')) {
                 const cur = this._normalizeTabMapKey(this.currentTab);
                 const next = this._normalizeTabMapKey(tabId);
@@ -12751,15 +13864,32 @@ class AxisBrowser {
             if (e.button !== 1) return;
             e.preventDefault();
             e.stopPropagation();
+            this._suppressTabActivateUntil = Date.now() + 500;
             this.closeTab(tabId);
         });
 
         // Tab close
         const closeBtn = tabElement.querySelector('.tab-close');
         if (closeBtn) {
-            closeBtn.addEventListener('click', (e) => {
+            closeBtn.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
                 e.stopPropagation();
-                this.closeTab(tabId);
+                this._suppressTabActivateUntil = Date.now() + 700;
+                const pointerId = e.pointerId;
+                const finish = (ev) => {
+                    if (ev.pointerId !== pointerId) return;
+                    window.removeEventListener('pointerup', finish, true);
+                    window.removeEventListener('pointercancel', finish, true);
+                    this._suppressTabActivateUntil = Date.now() + 700;
+                    this.closeTab(tabId);
+                };
+                window.addEventListener('pointerup', finish, true);
+                window.addEventListener('pointercancel', finish, true);
+            });
+            closeBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
             });
             
             // For pinned tabs, setup close button hover behavior
@@ -12788,36 +13918,39 @@ class AxisBrowser {
 
     switchToTab(rawTabId, opts = {}) {
         const fromProfileSwitch = !!opts.fromProfileSwitch;
+        const requested = this._normalizeTabMapKey(rawTabId);
+        if (
+            !opts.fromCloseFocus &&
+            this._closeFocusLockUntil &&
+            Date.now() < this._closeFocusLockUntil &&
+            requested !== this._closeFocusLockId
+        ) {
+            return;
+        }
         this.hideVaultAutofillPanel();
         this.closeSecurityPanel();
         this._hideLinkStatusNow();
         const tabId = this._normalizeTabMapKey(rawTabId);
         if (tabId == null || !this.tabs.has(tabId)) {
-            if (this.tabs.size === 0) {
-                this.currentTab = null;
-                this.resetToBlackTheme();
-                this.updateNewTabPageVisibility(false);
-                this.updateEmptyState();
-                this.updateUrlBar();
-                this.updateNavigationButtons();
-                this.syncAIChatPanelForCurrentTab({ animate: false });
-            } else {
+            if (fromProfileSwitch) {
                 const fallback = Array.from(this.tabs.keys()).find((id) => this._canFocusTabAsActive(id));
                 if (fallback != null) {
                     this.switchToTab(fallback);
-                } else {
-                    this.currentTab = null;
-                    this._purgeStaleWebviewsInContainer();
-                    this.resetToBlackTheme();
-                    this.updateNewTabPageVisibility(false);
-                    this.updateEmptyState();
-                    this.updateUrlBar();
-                    this.updateNavigationButtons();
-                    this.syncAIChatPanelForCurrentTab({ animate: false });
+                    return;
                 }
             }
+            this.currentTab = null;
+            this._purgeStaleWebviewsInContainer();
+            this.resetToBlackTheme();
+            this.updateNewTabPageVisibility(false);
+            this.updateEmptyState();
+            this.updateUrlBar();
+            this.updateNavigationButtons();
+            this.syncAIChatPanelForCurrentTab({ animate: false });
             return;
         }
+
+        this._applyRestoredSettingsIdentity(this.tabs.get(tabId));
 
         this._flushScreenTime();
         const prevCur = this._normalizeTabMapKey(this.currentTab);
@@ -12868,6 +14001,8 @@ class AxisBrowser {
         }
 
         const prevTabId = prevCur;
+        /* Publish the new active tab before demoting guests — leave-tab throttle keys off currentTab. */
+        this.currentTab = tabId;
         if (prevTabId != null && prevTabId !== tabId && this._isSpotlightOpen()) {
             this.closeSpotlightSearch();
         }
@@ -12875,11 +14010,11 @@ class AxisBrowser {
         try {
             void window.electronAPI?.setSettingsUiActive?.(!!this._isSettingsTab(tab));
         } catch (_) {}
-        let deferSuspendForPipTabId = null;
         if (prevTabId != null && prevTabId !== tabId) {
             const prevTab = this.tabs.get(prevTabId);
-            if (prevTab?.webview) {
-                deferSuspendForPipTabId = prevTabId;
+            // Sibling panes of one split stay live and visible: no PiP hand-off, no demotion.
+            if (prevTab?.webview && !this._isSplitSibling?.(prevTabId, tabId)) {
+                this._instantThrottleLeftTab(prevTab.webview, prevTab, prevTabId);
                 this._pipHandoffTabId = prevTabId;
                 const wv = prevTab.webview;
                 const finishPipHandoff = () => {
@@ -12888,10 +14023,7 @@ class AxisBrowser {
                     if (cur === prevTabId) return;
                     const t = this.tabs.get(prevTabId);
                     if (!t?.webview) return;
-                    if (!this._shouldKeepBackgroundMediaAlive(prevTabId)) {
-                        this._styleInactiveTabWebview(t.webview);
-                        this._suspendInactiveTabGuest(t.webview, t, prevTabId);
-                    }
+                    this._instantThrottleLeftTab(t.webview, t, prevTabId);
                 };
                 const runPipHandoff = () => {
                     this._voidGuestTask(
@@ -12909,7 +14041,8 @@ class AxisBrowser {
         this._purgeStaleWebviewsInContainer();
         if (switchingToNtp) this._hideAllWebviewsForNewTabPage();
         else this._prepareWebviewsForTabSwitch(tabId, prevTabId);
-        this._syncWebviewBackgroundThrottling(tabId, deferSuspendForPipTabId, prevTabId);
+        this._syncWebviewBackgroundThrottling(tabId, null, prevTabId);
+        this._reconcileAllBackgroundTabs(tabId);
         
         // Hide PIP if switching back to the tab that has PIP
         if (this.pipTabId === tabId) {
@@ -12917,8 +14050,31 @@ class AxisBrowser {
         }
         
         // CRITICAL: Update current tab immediately (must be before updateEmptyState so empty state hides)
-        this.currentTab = tabId;
+        if (prevTabId != null && prevTabId !== tabId) {
+            const left = this.tabs.get(prevTabId);
+            const stamp = Date.now();
+            const leftSplit = this._splitOf?.(prevTabId);
+            const ids = leftSplit?.tabIds?.length ? leftSplit.tabIds : [prevTabId];
+            for (const raw of ids) {
+                const id = this._splitKey?.(raw) ?? this._normalizeTabMapKey(raw);
+                const t = id != null ? this.tabs.get(id) : left;
+                if (t && !t._axisFrozen) t._axisLastActiveAt = stamp;
+            }
+        }
+        const entered = this._splitOf?.(tabId);
+        if (entered?.tabIds) {
+            for (const raw of entered.tabIds) {
+                const id = this._splitKey?.(raw) ?? raw;
+                const t = this.tabs.get(id);
+                if (t?._axisFrozen) void this._wakeSleepingTab(id);
+            }
+        }
         this._recordTabActivation(tabId);
+        this._scheduleNextSleepCheck?.();
+        this._armScreenTimeLimitTimer?.();
+        try {
+            this._splitSyncProfileChip?.();
+        } catch (_) {}
         if (switchingToNtp) this.updateNewTabPageVisibility(true);
         this._checkScreenTimeLimitForCurrentTab();
         this.updateEmptyState();
@@ -12943,7 +14099,7 @@ class AxisBrowser {
             let webviewCreatedThisSwitch = false;
             if (!tab.webview) {
                 let reclaimed = this._findTabWebviewInContainer(tabId);
-                if (reclaimed && !this._webviewMatchesProfileSession(reclaimed)) {
+                if (reclaimed && !this._webviewMatchesProfileSession(reclaimed, tab)) {
                     this._orphanMisassignedWebview(reclaimed);
                     reclaimed = null;
                 }
@@ -12983,9 +14139,10 @@ class AxisBrowser {
                     currentSrc = 'about:blank';
                 }
                 if (currentSrc === undefined || currentSrc === null) currentSrc = '';
+                if (webview.dataset?.axisFresh === '1') currentSrc = '';
 
                 const skipGuestSrcReload = !webviewCreatedThisSwitch
-                    && this._tabGuestSessionEstablished(tab, currentSrc)
+                    && (fromProfileSwitch || this._tabGuestSessionEstablished(tab, currentSrc))
                     && !this._isSettingsTab(tab);
                 // If tab says new-tab but webview has navigated to a real page (e.g. user searched from new tab), sync tab.url so we show the page, not the overlay
                 const isWebviewRealPage =
@@ -12998,7 +14155,7 @@ class AxisBrowser {
                     !fromProfileSwitch &&
                     tab.url === this.NEWTAB_URL &&
                     isWebviewRealPage &&
-                    this._webviewMatchesProfileSession(webview)
+                    this._webviewMatchesProfileSession(webview, tab)
                 ) {
                     tab.url = currentSrc;
                     this.tabs.set(tabId, tab);
@@ -13047,9 +14204,14 @@ class AxisBrowser {
                     const loadTarget = (tab.pinned && tab.savedLinkUrl) ? tab.savedLinkUrl : tab.url;
                     const sanitizedTabUrl = this.sanitizeUrl(loadTarget);
                     const webviewHasContent = currentSrc && currentSrc !== 'about:blank' && currentSrc.trim() !== '';
-                    if (!webviewHasContent) {
+                    const attrSrc = String(webview.getAttribute?.('src') || '').trim();
+                    const keepHiddenDocument =
+                        !webviewHasContent &&
+                        (webview.dataset?.axisHadDocument === '1' ||
+                            (attrSrc && attrSrc !== 'about:blank'));
+                    if (!webviewHasContent && !keepHiddenDocument) {
                         this._assignWebviewSrc(webview, sanitizedTabUrl || 'https://www.google.com');
-                    } else {
+                    } else if (webviewHasContent) {
                         // Guest already has a document - never reassign `src` here or SPAs (e.g. YouTube)
                         // full-reload when `tab.url` lags behind in-page URL changes (query/hash).
                         try {
@@ -13070,9 +14232,15 @@ class AxisBrowser {
                     this.tabs.set(tabId, tab);
                 }
                 
+                try {
+                    this._splitBeforeTabSwitch?.(tabId);
+                } catch (_) {}
                 // Now make webview visible so Chromium paints the content
                 webview.classList.remove('inactive');
                 webview.classList.remove('axis-profile-webview-suspended');
+                if (webview.__axisParkedOffscreen && !this.splitView) {
+                    this._splitPinGuestToPage?.(webview);
+                }
                 try {
                     webview.dataset.axisProfile = String(this.profileId || 'personal');
                 } catch (_) {}
@@ -13082,21 +14250,46 @@ class AxisBrowser {
                     webview.style.removeProperty('opacity');
                     webview.style.removeProperty('visibility');
                     webview.style.removeProperty('pointer-events');
+                    webview.style.removeProperty('width');
+                    webview.style.removeProperty('height');
+                    const stage = this._webviewZoomStageForGuest(webview);
+                    if (stage && !stage.classList.contains('axis-split-pane')) {
+                        stage.style.removeProperty('opacity');
+                        stage.style.removeProperty('visibility');
+                        stage.style.removeProperty('pointer-events');
+                        stage.style.removeProperty('width');
+                        stage.style.removeProperty('height');
+                        stage.style.removeProperty('left');
+                        stage.style.removeProperty('top');
+                        stage.style.removeProperty('right');
+                        stage.style.removeProperty('bottom');
+                    }
                 } catch (_) {}
                 this._syncWebviewCanvasColor(
                     this.settings?.themeColor ||
                         document.documentElement.style.getPropertyValue('--axis-webview-canvas') ||
                         'rgb(24, 24, 26)'
                 );
-                if (tab.url === this.NEWTAB_URL) {
+                if (tab.url === this.NEWTAB_URL && !this._splitOf?.(tabId)) {
                     this._styleInactiveTabWebview(webview);
                     webview.style.pointerEvents = 'none';
                     webview.style.zIndex = '1';
-                } else {
+                } else if (this._splitOf?.(tabId)) {
+                    this._applySplitLayout?.();
+                } else if (webview.dataset?.axisFresh === '1') {
                     webview.style.opacity = '1';
                     webview.style.visibility = 'visible';
                     webview.style.pointerEvents = 'auto';
                     webview.style.zIndex = '2';
+                    webview.style.background = 'var(--axis-webview-canvas, rgb(24, 24, 26))';
+                } else {
+                    webview.style.removeProperty('width');
+                    webview.style.removeProperty('height');
+                    webview.style.removeProperty('margin-top');
+                    webview.style.removeProperty('flex');
+                    webview.style.opacity = '1';
+                    webview.style.visibility = 'visible';
+                    webview.style.pointerEvents = 'auto';
                     webview.style.zIndex = '2';
                     requestAnimationFrame(() => {
                         try {
@@ -13129,6 +14322,18 @@ class AxisBrowser {
         }
 
         this._ensureActiveWebviewInteractable();
+        this._applySplitLayout?.();
+        try { this._syncExtensionStoreBarToCurrentTab?.(); } catch (_) {}
+        try {
+            if (this._splitOf?.(tabId)) {
+                this._syncSplitPaneWebviews?.();
+                this._forceGuestLayoutSync?.();
+                this._splitKickLayoutPainted?.();
+                this._splitSyncGuestFrames?.();
+            } else if (this.splitView) {
+                this._splitKickLayoutPainted?.();
+            }
+        } catch (_) {}
 
         const prevWasFavorite =
             prevCur != null && !!this.tabs.get(prevCur)?.isFavoriteTab;
@@ -13141,7 +14346,17 @@ class AxisBrowser {
         if (switchedDifferentTab && !fromProfileSwitch && tab) {
             this._applyTabChromeImmediate(tab);
         }
-        
+
+        const splitPaneSwitch =
+            switchedDifferentTab &&
+            tab &&
+            prevCur != null &&
+            this._splitOf?.(tabId) &&
+            this._splitOf?.(prevCur)?.id === this._splitOf(tabId)?.id;
+        if (splitPaneSwitch && tab.webview) {
+            this.updateUrlBar(tab.webview, { skipExtractTheme: true, keepInstantTheme: true });
+        }
+
         // DEFER non-critical updates to not block tab switching
         requestAnimationFrame(() => {
             if (switchedDifferentTab && !fromProfileSwitch && !this._tabUrlBarRestoredFromCache) {
@@ -13192,6 +14407,9 @@ class AxisBrowser {
             if (tabUrlBarRestored) {
                 this._tabUrlBarRestoredFromCache = false;
             }
+            try {
+                this._splitSyncProfileChip?.();
+            } catch (_) {}
             this.updateTabTitle();
             if (!skipUrlBarRefresh && tab && tab.webview) {
                 try {
@@ -13721,10 +14939,10 @@ class AxisBrowser {
         grid.appendChild(card);
         grid.style.gridTemplateRows = `repeat(${api.gridRows(this.getNtpWidgetLayout())}, ${api.ROW_H}px)`;
         this._ntpWidgetStructureKeyCached = this._ntpWidgetStructureKey(this.getNtpWidgetLayout());
-        if (api.isAsyncType(widget.type)) void this._hydrateNtpWidget(widget);
-        else card.classList.add('ntp-widget-ready');
         card.classList.add('ntp-widget-enter');
         requestAnimationFrame(() => card.classList.remove('ntp-widget-enter'));
+        if (api.isAsyncType(widget.type)) void this._hydrateNtpWidget(widget);
+        else card.classList.add('ntp-widget-ready');
         this._syncNtpClockTimer();
         this._clampNtpWidgetsToViewport();
     }
@@ -13873,6 +15091,23 @@ class AxisBrowser {
                 e.stopPropagation();
                 const id = calToday.getAttribute('data-widget-id');
                 this._resetNtpCalendar(id);
+                return;
+            }
+            const shopScan = e.target.closest('[data-ntp-shop-scan]');
+            if (shopScan) {
+                e.preventDefault();
+                e.stopPropagation();
+                const id = shopScan.getAttribute('data-widget-id');
+                const w = this.getNtpWidgetLayout().find((item) => item.id === id);
+                if (w) void this._hydrateNtpWidget(w, { force: true });
+                return;
+            }
+            const shopOpen = e.target.closest('[data-ntp-shop-open]');
+            if (shopOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                const url = String(shopOpen.getAttribute('data-url') || '').trim();
+                if (/^https?:\/\//i.test(url)) this.createNewTab(url);
             }
         });
 
@@ -14392,6 +15627,22 @@ class AxisBrowser {
             const syms = api.normalizeMarketSymbols?.(widget.config?.symbols) || [];
             if (!syms.length) return api.renderMarkets(widget, { needsSetup: true });
             return api.renderSkeleton(widget);
+        }
+        if (type === 'shopping' && api.renderShopping) {
+            if (!String(widget.config?.product || '').trim()) {
+                return api.renderShopping(widget, { needsSetup: true });
+            }
+            const saved = widget.config?.lastResult;
+            const sig = this._shoppingSig(widget);
+            if (saved && typeof saved === 'object' && saved.sig === sig) {
+                return api.renderShopping(widget, saved);
+            }
+            const cooled =
+                String(widget.config?.lastAttemptSig || '') === sig &&
+                Number(widget.config?.lastAttemptAt) &&
+                Date.now() - Number(widget.config.lastAttemptAt) < 10 * 60 * 1000;
+            if (!cooled) return api.renderShopping(widget, { loading: true, place: this._shoppingPlace(widget) });
+            return api.renderShopping(widget, { idle: true });
         }
         if (type === 'clock' && api.renderClock) return api.renderClock(widget);
         if (type === 'worldclock' && api.renderWorldClock) return api.renderWorldClock(widget);
@@ -14924,7 +16175,7 @@ class AxisBrowser {
                 ? this._restoreTabFromSnapshot(closedTab, { activate: closedTab.wasActive !== false })
                 : null;
         if (restoredId == null) {
-            const urlToLoad = this.sanitizeUrl(closedTab.url) || closedTab.url || 'https://www.google.com';
+            const urlToLoad = this.sanitizeUrl(closedTab.url) || 'https://www.google.com';
             const newTabId = this.createNewTab(urlToLoad, {
                 preserveNewTabState: !!closedTab.newTabPageState
             });
@@ -15010,6 +16261,256 @@ class AxisBrowser {
         return null;
     }
 
+    _shoppingPlace(widget) {
+        const own = String(widget?.config?.place || '').trim();
+        if (own) return own;
+        const layout = this.getNtpWidgetLayout?.() || [];
+        const weather = layout.find((w) => w && (w.type === 'weather' || w.type === 'airquality'));
+        return String(weather?.config?.placeLabel || weather?.config?.city || '').trim();
+    }
+
+    _shoppingStores(widget) {
+        const api = this._ntpWidgetsApi();
+        return api?.normalizeShopStores ? api.normalizeShopStores(widget?.config?.stores) : [];
+    }
+
+    _shoppingSig(widget) {
+        const product = String(widget?.config?.product || '').trim();
+        const notes = String(widget?.config?.notes || '').trim();
+        const place = this._shoppingPlace(widget);
+        return [product, this._shoppingStores(widget).join('|'), place, notes].join('\u001f');
+    }
+
+    _shoppingReady(widget) {
+        return !!String(widget?.config?.product || '').trim();
+    }
+
+    _shoppingIsDue(widget, { startup = false } = {}) {
+        const freq = String(widget?.config?.frequency || 'startup');
+        const last = Number(widget?.config?.lastScanAt) || 0;
+        if (!last) return true;
+        if (freq === 'startup') return !!startup;
+        const days = { '1d': 1, '3d': 3, '7d': 7, '14d': 14 }[freq] || 1;
+        return Date.now() - last >= days * 24 * 60 * 60 * 1000;
+    }
+
+    _queueShoppingStartup(layout) {
+        if (this._shoppingStartupRan || this.isIncognitoWindow) return;
+        if (this.settings?.ntpWidgetsEnabled !== true) return;
+        const rows = Array.isArray(layout) ? layout : [];
+        if (!rows.some((w) => (w?.type || '') === 'shopping')) return;
+        this._shoppingStartupRan = true;
+        for (const w of rows) {
+            if (!w || w.type !== 'shopping') continue;
+            if (!this._shoppingIsDue(w, { startup: true })) continue;
+            void this._hydrateNtpWidget(w, { startup: true });
+        }
+    }
+
+    async _patchShoppingConfig(widgetId, patch) {
+        const layout = this.getNtpWidgetLayout().map((w) => {
+            if (!w || w.id !== widgetId) return w;
+            const config = { ...(w.config || {}), ...patch };
+            for (const k of Object.keys(config)) {
+                if (config[k] === undefined) delete config[k];
+            }
+            return { ...w, config };
+        });
+        this._ntpWidgetLayout = layout;
+        if (this.settings) this.settings.ntpWidgetLayout = layout;
+        try {
+            await this.saveNtpWidgetLayout(layout);
+        } catch (_) {}
+    }
+
+    _shoppingReadModelDeals(text, sourceDeals) {
+        const raw = String(text || '').trim();
+        const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        const body = fenced ? fenced[1] : raw;
+        const start = body.indexOf('{');
+        const end = body.lastIndexOf('}');
+        if (start < 0 || end <= start) return null;
+        let parsed = null;
+        try {
+            parsed = JSON.parse(body.slice(start, end + 1));
+        } catch (_) {
+            return null;
+        }
+        const rows = Array.isArray(parsed?.deals) ? parsed.deals : [];
+        const out = [];
+        for (const row of rows) {
+            if (!row || typeof row !== 'object') continue;
+            const url = String(row.url || '').trim();
+            const store = String(row.store || '').trim().toLowerCase();
+            const source =
+                sourceDeals.find((deal) => deal.url && deal.url === url) ||
+                sourceDeals.find((deal) => store && String(deal.store || '').trim().toLowerCase() === store);
+            if (!source) continue;
+            out.push({
+                store: String(source.store || row.store || 'Store').slice(0, 60),
+                price: String(source.price || row.price || '').slice(0, 40),
+                note: String(row.note || source.note || '').slice(0, 140),
+                url: source.url || ''
+            });
+            if (out.length >= 8) break;
+        }
+        return out.length ? out : null;
+    }
+
+    async _shoppingRefineDeals(widget, { product, place, notes, stores, deals }) {
+        const entry = widget?.config?.aiKey;
+        if (!entry?.apiKey || !window.AxisAiProviders?.chatCompletion || !deals?.length) return null;
+        try {
+            const text = await window.AxisAiProviders.chatCompletion(
+                entry,
+                [
+                    {
+                        role: 'system',
+                        content:
+                            'You arrange shopping listings the browser already found. Reply with JSON only: {"deals":[{"store":"","price":"","note":"","url":""}]}. Keep a deal only if its url or store is in the listings. Do not invent stores, prices, or links. If the shopper said to skip a store, drop it. If they mentioned a discount, put that in note and leave the listed price unchanged.'
+                    },
+                    {
+                        role: 'user',
+                        content: JSON.stringify({
+                            product,
+                            place,
+                            notes,
+                            stores,
+                            listings: deals
+                        })
+                    }
+                ],
+                { temperature: 0.1, maxTokens: 800 }
+            );
+            return this._shoppingReadModelDeals(text, deals);
+        } catch (_) {
+            return null;
+        }
+    }
+
+    async _hydrateShoppingWidget(widget, opts, token, genMap, card, grid, api) {
+        const paint = (data) => {
+            if (genMap.get(widget.id) !== token) return;
+            const html = api.renderShopping?.(widget, data || {});
+            if (!html) return;
+            const live = grid.querySelector(`[data-widget-id="${widget.id}"]`);
+            if (!live) return;
+            const wrap = document.createElement('div');
+            wrap.innerHTML = html;
+            const next = wrap.firstElementChild;
+            if (!next) return;
+            next.classList.add('ntp-widget-ready');
+            if (live.classList.contains('ntp-widget-enter')) next.classList.add('ntp-widget-enter');
+            live.replaceWith(next);
+            if (next.classList.contains('ntp-widget-enter')) {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => next.classList.remove('ntp-widget-enter'));
+                });
+            }
+        };
+
+        const product = String(widget.config?.product || '').trim();
+        const sig = this._shoppingSig(widget);
+        const saved = widget.config?.lastResult;
+        const current = !!(
+            saved &&
+            saved.sig === sig &&
+            Array.isArray(saved.deals) &&
+            !saved.error &&
+            !saved.errorCode
+        );
+        const cooled =
+            String(widget.config?.lastAttemptSig || '') === sig &&
+            Number(widget.config?.lastAttemptAt) &&
+            Date.now() - Number(widget.config.lastAttemptAt) < 10 * 60 * 1000;
+        const should =
+            !!opts.force ||
+            (!cooled && !current && this._shoppingReady(widget)) ||
+            (!cooled &&
+                !!opts.startup &&
+                this._shoppingReady(widget) &&
+                this._shoppingIsDue(widget, { startup: true }));
+        if (!should || !product) {
+            card.classList.add('ntp-widget-ready');
+            return;
+        }
+        const runs = this._shoppingRuns || (this._shoppingRuns = new Map());
+        const existing = runs.get(widget.id);
+        if (existing && existing.sig === sig && !opts.force) return;
+        const runId = (existing?.id || 0) + 1;
+        runs.set(widget.id, { id: runId, sig });
+        const place = this._shoppingPlace(widget);
+        paint({ loading: true, place });
+        const notes = String(widget.config?.notes || '').trim();
+        const stores = this._shoppingStores(widget);
+        let result = null;
+        try {
+            const asked = await window.electronAPI?.searchShoppingDeals?.({
+                product,
+                place,
+                notes,
+                stores
+            });
+            if (genMap.get(widget.id) !== token || runs.get(widget.id)?.id !== runId) return;
+            const fresh = this.getNtpWidgetLayout().find((w) => w.id === widget.id);
+            if (!fresh || this._shoppingSig(fresh) !== sig) return;
+            if (!asked || asked.ok === false) {
+                const code = asked?.error === 'empty' ? 'empty' : 'offline';
+                result = { errorCode: code, product, place, sig };
+                await this._patchShoppingConfig(widget.id, {
+                    lastAttemptAt: Date.now(),
+                    lastAttemptSig: sig,
+                    lastResult: result,
+                    lastScanAt: undefined
+                });
+            } else {
+                let deals = (Array.isArray(asked.deals) ? asked.deals : []).slice(0, 8).map((row) => {
+                    const url = String(row?.url || '');
+                    return {
+                        store: String(row?.store || 'Store').slice(0, 60),
+                        price: String(row?.price || '').slice(0, 40),
+                        note: String(row?.note || '').slice(0, 140),
+                        url: /^https?:\/\//i.test(url) ? url : ''
+                    };
+                });
+                const refined = await this._shoppingRefineDeals(fresh, { product, place, notes, stores, deals });
+                if (genMap.get(widget.id) !== token || runs.get(widget.id)?.id !== runId) return;
+                const still = this.getNtpWidgetLayout().find((w) => w.id === widget.id);
+                if (!still || this._shoppingSig(still) !== sig) return;
+                if (refined?.length) deals = refined;
+                const lowest =
+                    asked.lowest && asked.lowest.price
+                        ? {
+                              price: String(asked.lowest.price).slice(0, 40),
+                              store: String(asked.lowest.store || '').slice(0, 60)
+                          }
+                        : null;
+                result = {
+                    product,
+                    place: String(asked.place || place),
+                    deals,
+                    lowest,
+                    scannedAt: Date.now(),
+                    sig
+                };
+                await this._patchShoppingConfig(widget.id, {
+                    lastScanAt: result.scannedAt,
+                    lastResult: result,
+                    lastAttemptAt: undefined,
+                    lastAttemptSig: undefined
+                });
+            }
+        } catch (_) {
+            result = { errorCode: 'offline', product, place, sig };
+        } finally {
+            if (runs.get(widget.id)?.id === runId) runs.delete(widget.id);
+        }
+        if (!result || genMap.get(widget.id) !== token) return;
+        const fresh = this.getNtpWidgetLayout().find((w) => w.id === widget.id);
+        if (fresh && this._shoppingSig(fresh) !== sig) return;
+        paint(result);
+    }
+
     _shiftNtpCalendar(widgetId, delta) {
         if (!widgetId || !delta) return;
         const map = this._ntpCalView || (this._ntpCalView = new Map());
@@ -15085,6 +16586,7 @@ class AxisBrowser {
             this._syncNtpLiveTimer();
             this._syncNtpHeroAnchor();
             this._clampNtpWidgetsToViewport();
+            this._queueShoppingStartup(layout);
             return;
         }
 
@@ -15100,6 +16602,7 @@ class AxisBrowser {
         this._syncNtpLiveTimer();
         this._syncNtpHeroAnchor();
         this._clampNtpWidgetsToViewport();
+        this._queueShoppingStartup(layout);
     }
 
     /** Live timers: 1s clock/world clock, ~15s markets quotes while New Tab is visible. */
@@ -15268,10 +16771,22 @@ class AxisBrowser {
         if (!card) return;
 
         const genMap = this._ntpHydrateGen || (this._ntpHydrateGen = new Map());
+        const type = api.resolveType(widget.type) || widget.type;
+        if (type === 'shopping') {
+            const sig = this._shoppingSig(widget);
+            const existing = this._shoppingRuns?.get(widget.id);
+            if (existing && existing.sig === sig && !opts.force) {
+                card.classList.add('ntp-widget-ready');
+                return;
+            }
+        }
         const token = (genMap.get(widget.id) || 0) + 1;
         genMap.set(widget.id, token);
 
-        const type = api.resolveType(widget.type) || widget.type;
+        if (type === 'shopping') {
+            void this._hydrateShoppingWidget(widget, opts, token, genMap, card, grid, api);
+            return;
+        }
         if (type !== 'weather' && type !== 'airquality' && type !== 'markets') {
             card.classList.add('ntp-widget-ready');
             return;
@@ -15781,7 +17296,7 @@ class AxisBrowser {
                 this.closeSpotlightSearch();
                 this.createNewTab(url, { ...opts, skipSpotlightOverlay: true });
             } else if (navigateInPlace) {
-                this.navigate(url);
+                this.navigate(url, { userInitiated: true });
                 if (isSpotlight) this.closeSpotlightSearch();
             } else {
                 this.createNewTab(url, opts);
@@ -15991,24 +17506,92 @@ class AxisBrowser {
     }
 
     escapeHtmlAttribute(value) {
-        return String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        return String(value ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+  _tabProfileBadgeMarkup(tab) {
+        const pid = this._foreignProfileIdForSave(tab);
+        if (!pid) return '';
+        const list = Array.isArray(this.profiles) ? this.profiles : [];
+        const row = list.find((p) => String(p?.id || '') === pid);
+        const name = String(row?.name || pid);
+        const icon = row?.icon || 'user';
+        return `<span class="tab-foreign-profile-mark" title="${this.escapeHtmlAttribute(
+            this.t('chrome.switchProfileNamed', { name })
+        )}" aria-hidden="true">${this.profileAvatarMarkup(pid, name, icon)}</span>`;
+    }
+
+    _ensureTabForeignProfileMark(tabElement, tab) {
+        if (!tabElement || !tab || tabElement.classList?.contains('axis-split-tab')) return;
+        const icon = tabElement.querySelector('.tab-favicon, .tab-favicon-builtin, .tab-favicon-custom');
+        if (!icon) return;
+        let stack = icon.closest('.tab-favicon-stack');
+        if (!stack) {
+            stack = document.createElement('span');
+            stack.className = 'tab-favicon-stack';
+            icon.parentNode.insertBefore(stack, icon);
+            stack.appendChild(icon);
+        }
+        const pid = this._foreignProfileIdForSave(tab);
+        let mark = stack.querySelector(':scope > .tab-foreign-profile-mark');
+        if (!pid) {
+            mark?.remove();
+            if (stack.childElementCount === 1) {
+                const only = stack.firstElementChild;
+                stack.replaceWith(only);
+            }
+            return;
+        }
+        const list = Array.isArray(this.profiles) ? this.profiles : [];
+        const row = list.find((p) => String(p?.id || '') === pid);
+        const name = String(row?.name || pid);
+        const iconId = row?.icon || 'user';
+        if (!mark) {
+            mark = document.createElement('span');
+            mark.className = 'tab-foreign-profile-mark';
+            mark.setAttribute('aria-hidden', 'true');
+            stack.appendChild(mark);
+        }
+        mark.title = name;
+        mark.innerHTML = this.profileAvatarMarkup(pid, name, iconId);
+    }
+
+    _wrapTabFaviconIconHtml(inner, tab) {
+        const mark = tab ? this._tabProfileBadgeMarkup(tab) : '';
+        if (!mark) return inner;
+        return `<span class="tab-favicon-stack">${inner}${mark}</span>`;
     }
 
     /** Sidebar tab icon markup - previews, pinned restore, and live tabs share one path. */
     tabFaviconIconHtml(data, tabId = null) {
+        const tab =
+            data && (data.id != null || data.profileId != null)
+                ? data
+                : tabId != null
+                  ? this.tabs.get(this._normalizeTabMapKey(tabId))
+                  : null;
+        let inner;
         if (!data) {
-            return '<img class="tab-favicon" src="" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'">';
+            inner =
+                '<img class="tab-favicon" src="" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'">';
+        } else if (data.customIcon) {
+            inner = this.customTabIconHtml(data.customIcon, data.customIconType);
+        } else {
+            const builtIn = this.builtInTabFaviconIconHtml(data, tabId);
+            if (builtIn) inner = builtIn;
+            else {
+            const favicon = this.resolveTabFaviconForData(data, tabId);
+            inner = favicon
+                ? `<img class="tab-favicon" src="${this.escapeHtmlAttribute(favicon)}" alt="" draggable="false" style="visibility:visible">`
+                : '<img class="tab-favicon" src="" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'">';
+            }
         }
-        if (data.customIcon) {
-            return this.customTabIconHtml(data.customIcon, data.customIconType);
-        }
-        const builtIn = this.builtInTabFaviconIconHtml(data, tabId);
-        if (builtIn) return builtIn;
-        const favicon = this.resolveTabFaviconForData(data, tabId);
-        if (favicon) {
-            return `<img class="tab-favicon" src="${this.escapeHtmlAttribute(favicon)}" alt="" draggable="false" style="visibility:visible">`;
-        }
-        return '<img class="tab-favicon" src="" alt="" draggable="false" onerror="this.style.visibility=\'hidden\'">';
+        return this._wrapTabFaviconIconHtml(inner, tab || data);
     }
 
     _applyBuiltInTabFaviconElement(tabElement, tab, tabId) {
@@ -16287,6 +17870,17 @@ class AxisBrowser {
     updateNewTabPageVisibility(show) {
         const newTabPage = document.getElementById('new-tab-page');
         const urlBar = this.elements.webviewUrlBar;
+        // The full start page is gone. A blank new-tab tab opens Spotlight instead.
+        if (show && this._splitOf?.(this.currentTab)) show = false;
+        if (show) {
+            show = false;
+            const ntpTab = this.currentTab != null && this.tabs.has(this.currentTab)
+                ? this.tabs.get(this.currentTab)
+                : null;
+            if (ntpTab?.url === this.NEWTAB_URL && !this._isSpotlightOpen()) {
+                this._openSpotlightOverlay({ fromNewTabShortcut: false });
+            }
+        }
 
         const activeTab = this.currentTab && this.tabs.has(this.currentTab) ? this.tabs.get(this.currentTab) : null;
         const activeWv = activeTab?.webview;
@@ -16405,6 +17999,8 @@ class AxisBrowser {
         if (trulyNoTabs) {
             document.body.classList.add('chrome-no-tabs');
             this._resetSiteThemeColorToSettings();
+            this._syncWebPanelVisualState();
+            this._clearWebviewCanvasColor();
 
             this.updateNewTabPageVisibility(false);
             emptyState.classList.remove('hidden');
@@ -16415,6 +18011,7 @@ class AxisBrowser {
             if (urlBar) {
                 urlBar.classList.add('hidden');
             }
+            document.body?.classList.remove('url-bar-float-open');
 
             // When there are no tabs, set a neutral native title (Dock / window list)
             if (window.electronAPI?.setWindowTitle) {
@@ -16453,8 +18050,35 @@ class AxisBrowser {
                 wv.style.setProperty('background', 'transparent', 'important');
                 wv.classList.add('inactive');
             });
+            try {
+                this._destroyOrphanTabWebviews?.();
+            } catch (_) {}
             
             this._lastEmptyStateHadOpenTabs = false;
+        } else if (this.currentTab == null) {
+            /* Same page as a fresh launch: no guest, no grey well, tabs stay in the bar. */
+            document.body.classList.add('chrome-no-tabs');
+            this._resetSiteThemeColorToSettings();
+            this._syncWebPanelVisualState();
+            this._clearWebviewCanvasColor();
+            emptyState.classList.add('hidden');
+            if (emptyContent) emptyContent.classList.add('hidden');
+            const urlBar = this.elements?.webviewUrlBar;
+            if (urlBar) urlBar.classList.add('hidden');
+            document.body?.classList.remove('url-bar-float-open');
+            const webviewsContainer = document.getElementById('webviews-container');
+            if (webviewsContainer) {
+                webviewsContainer.style.setProperty('background', 'transparent', 'important');
+                webviewsContainer.style.setProperty('backdrop-filter', 'none', 'important');
+            }
+            document.querySelectorAll('#webviews-container webview, #webviews-container .axis-webview-zoom-stage').forEach((el) => {
+                el.style.setProperty('opacity', '0', 'important');
+                el.style.setProperty('visibility', 'hidden', 'important');
+                el.style.setProperty('pointer-events', 'none', 'important');
+                el.style.setProperty('background', 'transparent', 'important');
+                el.classList.add('inactive');
+            });
+            this._lastEmptyStateHadOpenTabs = true;
         } else {
             document.body.classList.remove('chrome-no-tabs');
             // Hide empty state
@@ -16470,6 +18094,8 @@ class AxisBrowser {
             const webviewsContainer = document.getElementById('webviews-container');
             if (webviewsContainer) {
                 webviewsContainer.style.removeProperty('background');
+                webviewsContainer.style.removeProperty('backdrop-filter');
+                webviewsContainer.style.removeProperty('-webkit-backdrop-filter');
             }
 
             // Reapply full shell theme only when leaving the empty (no-tab) state - not on every tab switch
@@ -16574,21 +18200,51 @@ class AxisBrowser {
         this._activateKeyboardSwitchableEntry(entries[nextIdx]);
     }
 
+    /** The tab list on screen, not a profile-swipe preview or a parked profile pool. */
+    _liveTabListRoot() {
+        return this.elements?.tabsContainer || document.getElementById('tabs-container');
+    }
+
+    _tabRowIsLive(rawTabId) {
+        const tabId = this._normalizeTabMapKey(rawTabId);
+        const root = this._liveTabListRoot();
+        if (tabId == null || !root) return false;
+        const safe = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(tabId)) : String(tabId);
+        const el = root.querySelector(`.tab[data-tab-id="${safe}"]`);
+        if (!el || el.classList.contains('tab-favorite-host')) return false;
+        if (el.closest('#axis-profile-dom-pool, .sidebar-profile-pane--preview')) return false;
+        return true;
+    }
+
     /** Pinned empty slots are not a valid focus target; unpinned rows always are. */
-    _canFocusTabAsActive(rawTabId) {
+    _canFocusTabAsActive(rawTabId, opts = {}) {
         const tabId = this._normalizeTabMapKey(rawTabId);
         if (tabId == null) return false;
         const t = this.tabs.get(tabId);
         if (!t) return false;
+        if (!this._tabRowIsLive(tabId)) return false;
+        if (opts.unpinnedOnly && t.pinned) return false;
         if (!t.pinned) return true;
         // Closed pinned slots have no webview - don't query the DOM for every candidate.
         if (t.closed || !t.webview) return false;
         return true;
     }
 
+    _hasAnotherUnpinnedTab(closedTabId) {
+        const closed = this._normalizeTabMapKey(closedTabId);
+        for (const [id, tab] of this.tabs) {
+            if (id === closed || !tab || tab.pinned || tab.isFavoriteTab) continue;
+            if (this._tabRowIsLive(id)) return true;
+        }
+        return false;
+    }
+
     _recordTabActivation(rawTabId) {
         const tabId = this._normalizeTabMapKey(rawTabId);
         if (tabId == null || !this.tabs.has(tabId)) return;
+        const tab = this.tabs.get(tabId);
+        if (tab) tab._axisLastActiveAt = Date.now();
+        if (tab?._axisFrozen) void this._wakeSleepingTab(tabId);
         this._recentTabStack = this._recentTabStack.filter((id) => id !== tabId);
         this._recentTabStack.push(tabId);
         if (this._recentTabStack.length > 64) {
@@ -16620,88 +18276,46 @@ class AxisBrowser {
     _findNeighborTabToActivate(closedTabId) {
         const closed = this._normalizeTabMapKey(closedTabId);
         if (closed == null) return null;
-        const ids = Array.from(document.querySelectorAll('.tab:not(.tab-favorite-host)'))
+        const root = this._liveTabListRoot();
+        if (!root) return null;
+        const ids = Array.from(root.querySelectorAll('.tab:not(.tab-favorite-host)'))
+            .filter((el) => !el.closest('#axis-profile-dom-pool, .sidebar-profile-pane--preview'))
             .map((el) => this._normalizeTabMapKey(el.dataset.tabId))
             .filter((n) => n != null);
         const i = ids.indexOf(closed);
         if (i < 0) return null;
-        for (let k = i + 1; k < ids.length; k++) {
-            if (ids[k] !== closed && this._canFocusTabAsActive(ids[k])) return ids[k];
-        }
         for (let k = i - 1; k >= 0; k--) {
-            if (ids[k] !== closed && this._canFocusTabAsActive(ids[k])) return ids[k];
+            if (ids[k] !== closed && this._canFocusTabAsActive(ids[k], { unpinnedOnly: true })) return ids[k];
         }
         return null;
     }
 
     /**
-     * After a tab is removed or demoted, pick the next active tab: MRU, then neighbor,
-     * then last unpinned, then first remaining pinned with an open webview, else empty state.
+     * After a tab is removed, open the previous tab you were actually on.
+     * Walk that history. If none of those tabs are still open, leave the page empty.
+     * A split passes `keepId` so the remaining pane stays.
      */
-    _applyFocusAfterTabClose(closedTabId, neighborPref) {
-        const tryFocus = (raw) => {
-            const id = this._normalizeTabMapKey(raw);
-            if (id == null || !this.tabs.has(id) || !this._canFocusTabAsActive(id)) return false;
-            this.switchToTab(id);
-            return true;
-        };
-
-        const closed = this._normalizeTabMapKey(closedTabId);
-        const recentPref = closed != null ? this._findRecentTabToActivate(closed) : null;
-        if (tryFocus(recentPref)) {
+    _applyFocusAfterTabClose(closedTabId, _neighborPref, opts = {}) {
+        this._suppressTabActivateUntil = Date.now() + 700;
+        this._closeFocusLockUntil = Date.now() + 700;
+        const keep = this._normalizeTabMapKey(opts.keepId);
+        const recent = keep == null ? this._findRecentTabToActivate(closedTabId) : null;
+        const next = keep != null && this.tabs.has(keep) && this._canFocusTabAsActive(keep)
+            ? keep
+            : recent;
+        if (next != null) {
+            this._closeFocusLockId = next;
+            if (this._normalizeTabMapKey(this.currentTab) === next) {
+                try { this._applySplitLayout?.(); } catch (_) {}
+            }
+            this.switchToTab(next, { fromCloseFocus: true });
             this._purgeStaleWebviewsInContainer();
             return;
         }
-
-        if (tryFocus(neighborPref)) {
-            this._purgeStaleWebviewsInContainer();
-            return;
-        }
-
-        const remainingUnpinned = Array.from(this.tabs.keys()).filter((id) => {
-            const t = this.tabs.get(id);
-            return t && !t.pinned && !t.isFavoriteTab;
-        });
-        for (let i = remainingUnpinned.length - 1; i >= 0; i--) {
-            if (tryFocus(remainingUnpinned[i])) {
-                this._purgeStaleWebviewsInContainer();
-                return;
-            }
-        }
-
-        for (let i = this.favorites.length - 1; i >= 0; i--) {
-            const favId = this._normalizeTabMapKey(this.favorites[i].runtimeTabId);
-            if (favId != null) {
-                this._ensureFavoriteTabHostElement(favId);
-                if (tryFocus(favId)) {
-                    this._purgeStaleWebviewsInContainer();
-                    return;
-                }
-            }
-        }
-        const remainingPinnedActive = Array.from(this.tabs.keys()).filter((id) => {
-            const t = this.tabs.get(id);
-            return t && t.pinned && t.webview;
-        });
-        if (remainingPinnedActive.length > 0 && tryFocus(remainingPinnedActive[0])) {
-            this._purgeStaleWebviewsInContainer();
-            return;
-        }
-
-        const domIds = Array.from(document.querySelectorAll('.tab:not(.tab-favorite-host)'))
-            .map((el) => this._normalizeTabMapKey(el.dataset.tabId))
-            .filter((id) => id != null);
-        for (let i = domIds.length - 1; i >= 0; i--) {
-            if (tryFocus(domIds[i])) {
-                this._purgeStaleWebviewsInContainer();
-                return;
-            }
-        }
-
+        this._closeFocusLockId = null;
         this.currentTab = null;
+        this._emptyChromeUntil = Date.now() + 700;
         this._purgeStaleWebviewsInContainer();
-        const webview = document.getElementById('webview');
-        if (webview) webview.src = 'about:blank';
         this._pruneAllTabGroupsTabIds();
         this._removeEmptyTabGroupsWithHadTabs();
         void this.saveTabGroups();
@@ -16712,6 +18326,7 @@ class AxisBrowser {
         this.updateUrlBar();
         this.updateNavigationButtons();
         this.syncAIChatPanelForCurrentTab({ animate: false });
+        try { this._applySplitLayout?.(); } catch (_) {}
     }
 
     /** Canonical numeric id for `this.tabs` Map keys (avoids string/number shadow entries). */
@@ -16790,7 +18405,7 @@ class AxisBrowser {
 
     /** Run guest purge / suspend after sidebar tab motion so website tabs don’t hitch the animation.
      * Each call schedules independently - rapid open/close must not cancel earlier focus/cleanup. */
-    _deferTabSidebarGuestChores(fn, delayMs = 160) {
+    _deferTabSidebarGuestChores(fn, delayMs = 88) {
         const ms = Math.max(0, Number(delayMs) || 0);
         setTimeout(() => {
             try {
@@ -16819,13 +18434,46 @@ class AxisBrowser {
         return !window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     }
 
+    _isHorizontalTabList() {
+        return this.isTabBarHorizontal?.() === true;
+    }
+
+    _measureTopBarTabNaturalWidth(tabElement) {
+        if (!tabElement?.isConnected) return 120;
+        const prev = {
+            width: tabElement.style.width,
+            minWidth: tabElement.style.minWidth,
+            maxWidth: tabElement.style.maxWidth,
+            flex: tabElement.style.flex,
+            overflow: tabElement.style.overflow,
+            marginRight: tabElement.style.marginRight
+        };
+        tabElement.style.width = 'auto';
+        tabElement.style.minWidth = '0';
+        tabElement.style.maxWidth = 'none';
+        tabElement.style.flex = '0 0 auto';
+        tabElement.style.overflow = 'visible';
+        tabElement.style.marginRight = '0';
+        const w = Math.max(72, Math.round(tabElement.getBoundingClientRect().width) || 120);
+        tabElement.style.width = prev.width;
+        tabElement.style.minWidth = prev.minWidth;
+        tabElement.style.maxWidth = prev.maxWidth;
+        tabElement.style.flex = prev.flex;
+        tabElement.style.overflow = prev.overflow;
+        tabElement.style.marginRight = prev.marginRight;
+        return w;
+    }
+
     /** Flex `gap` between tab rows - must collapse during close or neighbors jump on remove. */
     _tabListGapPx(tabElement) {
         const parent = tabElement?.parentElement;
         if (!parent) return 4;
         try {
             const cs = getComputedStyle(parent);
-            const g = parseFloat(cs.rowGap || cs.gap);
+            const horizontal = this._isHorizontalTabList() || cs.flexDirection === 'row' || cs.flexDirection === 'row-reverse';
+            const g = horizontal
+                ? parseFloat(cs.columnGap || cs.gap)
+                : parseFloat(cs.rowGap || cs.gap);
             if (Number.isFinite(g) && g >= 0) return g;
         } catch (_) {}
         return 4;
@@ -16856,7 +18504,7 @@ class AxisBrowser {
                     this._tabRowMotionTiming(ms, delay, easing)
                 );
                 anim.finished.then(settle).catch(settle);
-                setTimeout(settle, ms + (delay || 0) + 80);
+                setTimeout(settle, ms + (delay || 0) + 16);
                 return anim;
             } catch (_) {}
         }
@@ -16864,21 +18512,36 @@ class AxisBrowser {
         return null;
     }
 
-    _prepareTabMotionClip(tabElement, heightPx) {
-        const h = Math.max(0, Math.round(heightPx) || 0);
+    _prepareTabMotionClip(tabElement, sizePx) {
         const inner = tabElement.querySelector('.tab-content');
+        const horizontal = this._isHorizontalTabList();
+        const size = Math.max(0, Math.round(sizePx) || 0);
         tabElement.style.overflow = 'hidden';
         tabElement.style.boxSizing = 'border-box';
-        tabElement.style.height = `${h}px`;
-        tabElement.style.minHeight = '0px';
-        tabElement.style.maxHeight = 'none';
         tabElement.style.opacity = '1';
-        tabElement.style.willChange = 'height, margin-bottom';
+        if (horizontal) {
+            tabElement.style.flex = '0 0 auto';
+            tabElement.style.width = `${size}px`;
+            tabElement.style.minWidth = '0px';
+            tabElement.style.maxWidth = 'none';
+            tabElement.style.height = '';
+            tabElement.style.minHeight = '';
+            tabElement.style.maxHeight = '';
+            tabElement.style.willChange = 'width, margin-right';
+        } else {
+            tabElement.style.height = `${size}px`;
+            tabElement.style.minHeight = '0px';
+            tabElement.style.maxHeight = 'none';
+            tabElement.style.width = '';
+            tabElement.style.minWidth = '';
+            tabElement.style.maxWidth = '';
+            tabElement.style.willChange = 'height, margin-bottom';
+        }
         // Content is position:absolute in CSS - keep it pinned; don't fight with flex align.
         if (inner) {
             inner.style.willChange = 'opacity';
         }
-        return { h, inner };
+        return { h: size, inner, horizontal };
     }
 
     _clearTabMotionInlineStyles(tabElement) {
@@ -16897,13 +18560,28 @@ class AxisBrowser {
         tabElement.style.opacity = '';
         tabElement.style.marginTop = '';
         tabElement.style.marginBottom = '';
+        tabElement.style.marginRight = '';
         tabElement.style.paddingTop = '';
         tabElement.style.paddingBottom = '';
+        tabElement.style.paddingLeft = '';
+        tabElement.style.paddingRight = '';
         tabElement.style.overflow = '';
         tabElement.style.willChange = '';
         tabElement.style.transform = '';
         tabElement.style.transformOrigin = '';
         tabElement.style.alignItems = '';
+        tabElement.style.width = '';
+        tabElement.style.minWidth = '';
+        tabElement.style.maxWidth = '';
+        tabElement.style.flex = '';
+        tabElement.style.position = '';
+        tabElement.style.left = '';
+        tabElement.style.top = '';
+        tabElement.style.right = '';
+        tabElement.style.bottom = '';
+        tabElement.style.margin = '';
+        tabElement.style.zIndex = '';
+        tabElement.style.pointerEvents = '';
         tabElement.style.removeProperty('transition');
         const inner = tabElement.querySelector('.tab-content');
         if (inner) {
@@ -16924,7 +18602,102 @@ class AxisBrowser {
         }
     }
 
-    /** Close: clip the row + collapse list gap so neighbors don’t jump; face fades only. */
+    _tabMotionFollowers(tabElement) {
+        const out = [];
+        let el = tabElement?.nextElementSibling || null;
+        while (el) {
+            out.push(el);
+            el = el.nextElementSibling;
+        }
+        return out;
+    }
+
+    _tabMotionShift(horizontal, px) {
+        const n = Math.round(px) || 0;
+        return horizontal ? `translate3d(${n}px,0,0)` : `translate3d(0,${n}px,0)`;
+    }
+
+    /** Slide later rows on the compositor. The closing row stays full size and only fades. */
+    _slideTabFollowers(followers, horizontal, fromPx, toPx, ms, ease) {
+        const from = this._tabMotionShift(horizontal, fromPx);
+        const to = this._tabMotionShift(horizontal, toPx);
+        for (const el of followers) {
+            try {
+                el.animate(
+                    [{ transform: from }, { transform: to }],
+                    { duration: ms, easing: ease, fill: 'forwards' }
+                );
+            } catch (_) {}
+        }
+    }
+
+    _clearTabFollowerMotion(followers) {
+        for (const el of followers || []) {
+            try {
+                el.getAnimations?.().forEach((anim) => {
+                    try { anim.cancel(); } catch (_) {}
+                });
+            } catch (_) {}
+            try { el.style.transform = ''; } catch (_) {}
+        }
+    }
+
+    /**
+     * One layout, then a compositor slide. Pulling the row out of flow closes the gap
+     * where it actually was; neighbors ease into that gap instead of overlapping a ghost.
+     */
+    _flipTabFollowers(tabElement, beforeRects, ms, ease) {
+        const followers = this._tabMotionFollowers(tabElement);
+        followers.forEach((el, i) => {
+            const prev = beforeRects[i];
+            if (!prev || !el?.isConnected) return;
+            const now = el.getBoundingClientRect();
+            const dx = prev.left - now.left;
+            const dy = prev.top - now.top;
+            if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+            try {
+                el.animate(
+                    [
+                        { transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)` },
+                        { transform: 'translate3d(0, 0, 0)' }
+                    ],
+                    { duration: ms, easing: ease, fill: 'both' }
+                );
+            } catch (_) {}
+        });
+        return followers;
+    }
+
+    _parkTabForMotion(tabElement, rect) {
+        const host = tabElement.offsetParent || tabElement.parentElement;
+        const hostRect = host?.getBoundingClientRect?.() || { top: 0, left: 0 };
+        const top = rect.top - hostRect.top + (host?.scrollTop || 0);
+        const left = rect.left - hostRect.left + (host?.scrollLeft || 0);
+        tabElement.style.position = 'absolute';
+        tabElement.style.left = `${left}px`;
+        tabElement.style.top = `${top}px`;
+        tabElement.style.width = `${rect.width}px`;
+        tabElement.style.height = `${rect.height}px`;
+        tabElement.style.margin = '0';
+        tabElement.style.zIndex = '0';
+        tabElement.style.pointerEvents = 'none';
+    }
+
+    /** Open and close use the CSS row animation. Inline width and height were fighting that and looked broken. */
+    _runTabRowSize(tabElement, _fromPx, _toPx, ms) {
+        if (!tabElement) return;
+        tabElement.style.height = '';
+        tabElement.style.width = '';
+        tabElement.style.minHeight = '';
+        tabElement.style.maxHeight = '';
+        tabElement.style.minWidth = '';
+        tabElement.style.opacity = '';
+        tabElement.style.flex = '';
+        tabElement.style.overflow = '';
+        tabElement.style.animationDuration = `${Math.max(160, ms || 220)}ms`;
+    }
+
+    /** Close: the row shrinks away and the ones after it ease into the gap. */
     _removeTabElementAnimated(tabElement, tabId) {
         const id = this._normalizeTabMapKey(tabId);
         if (!tabElement?.isConnected) {
@@ -16941,68 +18714,72 @@ class AxisBrowser {
             return;
         }
 
-        this._beginTabSidebarMotion();
-
-        // Measure before cancelling anything so we don’t flash a wrong height.
-        const measured = Math.max(1, Math.round(tabElement.getBoundingClientRect().height) || 32);
-        const gap = this._tabListGapPx(tabElement);
-
-        try {
-            tabElement.getAnimations?.()?.forEach((a) => {
-                try {
-                    a.cancel();
-                } catch (_) {}
-            });
-        } catch (_) {}
-
+        const horizontal = this.isTabBarHorizontal?.() === true;
+        const ms = 260;
+        const frames = this._tabRowSizeFrames(tabElement, horizontal);
         tabElement.classList.remove('entering', 'enter-ready', 'close-ready');
         tabElement.classList.add('closing');
-        tabElement.style.setProperty('transition', 'none', 'important');
-
-        const { h, inner } = this._prepareTabMotionClip(tabElement, measured);
-        tabElement.style.marginBottom = '0px';
-        if (inner) {
-            inner.style.opacity = '1';
-        }
-        void tabElement.offsetHeight;
-        tabElement.style.removeProperty('transition');
+        tabElement.getAnimations?.().forEach((a) => { try { a.cancel(); } catch (_) {} });
+        tabElement.style.setProperty('overflow', 'hidden', 'important');
 
         const finish = () => {
             if (tabElement.dataset.axisClosing !== '1') return;
-            tabElement.dataset.axisClosing = '0';
             delete tabElement.dataset.axisClosing;
-            this._endTabSidebarMotion();
             if (tabElement.isConnected) tabElement.remove();
             this._forgetTabElement(id);
         };
-
-        // Ease-in-out close; negative margin eats the flex gap so removal doesn’t snap.
-        const closeEase = 'cubic-bezier(0.4, 0.0, 0.2, 1)';
-        this._runTabRowMotion(
-            tabElement,
-            [
-                { height: `${h}px`, marginBottom: '0px' },
-                { height: '0px', marginBottom: `${-gap}px` }
-            ],
-            finish,
-            120,
-            0,
-            closeEase
-        );
-        if (inner) {
-            // Opacity-only - no translate (translate + clip looks rough on close).
-            this._runTabRowMotion(
-                inner,
-                [{ opacity: 1 }, { opacity: 0 }],
-                () => {},
-                90,
-                0,
-                'cubic-bezier(0.4, 0.0, 1, 1)'
+        try {
+            if (!frames) throw new Error('no size');
+            const anim = tabElement.animate(
+                [frames.open, frames.shut],
+                { duration: ms, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }
             );
-        }
+            anim.finished.then(finish).catch(finish);
+        } catch (_) {}
+        setTimeout(finish, ms + 40);
     }
 
-    /** Open: expand clip + restore gap; face fades in softly. */
+    /** Open/shut keyframes: the row's size, padding and gap collapse so neighbours glide into place. */
+    _tabRowSizeFrames(el, horizontal) {
+        if (!el?.isConnected) return null;
+        const rect = el.getBoundingClientRect();
+        const size = horizontal ? rect.width : rect.height;
+        if (!(size > 2)) return null;
+        const gap = this._tabListGapPx(el);
+        let padA = 0;
+        let padB = 0;
+        try {
+            const cs = getComputedStyle(el);
+            padA = parseFloat(horizontal ? cs.paddingLeft : cs.paddingTop) || 0;
+            padB = parseFloat(horizontal ? cs.paddingRight : cs.paddingBottom) || 0;
+        } catch (_) {}
+        const sizeProp = horizontal ? 'width' : 'height';
+        const minProp = horizontal ? 'minWidth' : 'minHeight';
+        const marginProp = horizontal ? 'marginRight' : 'marginBottom';
+        const padAProp = horizontal ? 'paddingLeft' : 'paddingTop';
+        const padBProp = horizontal ? 'paddingRight' : 'paddingBottom';
+        const open = {
+            opacity: 1,
+            transform: 'none',
+            [sizeProp]: `${size}px`,
+            [minProp]: `${size}px`,
+            [marginProp]: '0px',
+            [padAProp]: `${padA}px`,
+            [padBProp]: `${padB}px`
+        };
+        const shut = {
+            opacity: 0,
+            transform: horizontal ? 'translate3d(-8px, 0, 0) scale(0.96)' : 'translate3d(0, -6px, 0) scale(0.96)',
+            [sizeProp]: '0px',
+            [minProp]: '0px',
+            [marginProp]: `-${gap}px`,
+            [padAProp]: '0px',
+            [padBProp]: '0px'
+        };
+        return { open, shut };
+    }
+
+    /** Open: the row grows into its spot. */
     _animateTabEnter(tabElement, options = {}) {
         if (!tabElement?.isConnected) return;
         if (!this._shouldAnimateTabEnter(options)) {
@@ -17010,64 +18787,29 @@ class AxisBrowser {
             return;
         }
 
-        this._beginTabSidebarMotion();
-        try {
-            tabElement.getAnimations?.()?.forEach((a) => {
-                try {
-                    a.cancel();
-                } catch (_) {}
-            });
-        } catch (_) {}
-
-        const targetH = Math.max(32, Math.round(tabElement.getBoundingClientRect().height) || 32);
-        const gap = this._tabListGapPx(tabElement);
+        const horizontal = this.isTabBarHorizontal?.() === true;
+        const ms = 300;
+        const frames = this._tabRowSizeFrames(tabElement, horizontal);
         tabElement.classList.remove('closing', 'close-ready', 'enter-ready');
         tabElement.classList.add('entering');
-        tabElement.style.setProperty('transition', 'none', 'important');
-        const { inner } = this._prepareTabMotionClip(tabElement, 0);
-        tabElement.style.height = '0px';
-        tabElement.style.marginBottom = `${-gap}px`;
-        if (inner) {
-            inner.style.opacity = '0';
-        }
-        void tabElement.offsetHeight;
-        tabElement.style.removeProperty('transition');
-
-        const clear = () => {
-            this._clearTabMotionInlineStyles(tabElement);
-            this._endTabSidebarMotion();
-        };
-
-        const openEase = 'cubic-bezier(0.22, 1, 0.36, 1)';
-        const start = () => {
-            if (!tabElement.isConnected || tabElement.dataset.axisClosing === '1') {
-                clear();
-                return;
-            }
-            this._runTabRowMotion(
-                tabElement,
-                [
-                    { height: '0px', marginBottom: `${-gap}px` },
-                    { height: `${targetH}px`, marginBottom: '0px' }
-                ],
-                clear,
-                125,
-                0,
-                openEase
-            );
-            if (inner) {
-                this._runTabRowMotion(
-                    inner,
-                    [{ opacity: 0 }, { opacity: 1 }],
-                    () => {},
-                    130,
-                    20,
-                    openEase
+        tabElement.getAnimations?.().forEach((a) => { try { a.cancel(); } catch (_) {} });
+        if (frames) {
+            tabElement.style.setProperty('overflow', 'hidden', 'important');
+            const from = { ...frames.shut };
+            from.transform = horizontal
+                ? 'translate3d(10px, 0, 0) scale(0.96)'
+                : 'translate3d(0, 8px, 0) scale(0.96)';
+            try {
+                tabElement.animate(
+                    [from, frames.open],
+                    { duration: ms, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
                 );
-            }
-        };
-
-        requestAnimationFrame(start);
+            } catch (_) {}
+        }
+        setTimeout(() => {
+            this._clearTabMotionInlineStyles(tabElement);
+            tabElement.classList.remove('entering');
+        }, ms + 24);
     }
 
     /** Centered SVG × / minus - visible stroke under tab compositing. */
@@ -17087,6 +18829,15 @@ class AxisBrowser {
     _softHideClosedTabWebview(webview) {
         if (!webview) return;
         try {
+            webview.setAudioMuted?.(true);
+        } catch (_) {}
+        try {
+            webview.executeJavaScript(
+                `(function(){try{document.querySelectorAll('video,audio').forEach(function(el){el.pause();el.muted=true;});}catch(e){}})();`,
+                true
+            ).catch(() => {});
+        } catch (_) {}
+        try {
             webview.dataset.axisDeferredDestroy = '1';
             webview.classList.add('inactive');
             webview.style.opacity = '0';
@@ -17094,6 +18845,35 @@ class AxisBrowser {
             webview.style.pointerEvents = 'none';
             webview.style.zIndex = '0';
         } catch (_) {}
+    }
+
+    /** Kill a closed tab's guest process and drop every reference that would keep it alive. */
+    _destroyGuestWebview(webview) {
+        if (!webview || webview.__axisGuestDestroyed) return;
+        webview.__axisGuestDestroyed = true;
+        let wcId = 0;
+        try {
+            wcId = typeof webview.getWebContentsId === 'function' ? webview.getWebContentsId() : 0;
+        } catch (_) {}
+        this._cancelHiddenGuestTrim?.(webview);
+        try { this.stopAudioDetection?.(webview); } catch (_) {}
+        try { this.cleanupWebviewListeners(webview); } catch (_) {}
+        if (this._profileRuntime) {
+            for (const state of this._profileRuntime.values()) {
+                if (!state?.tabs) continue;
+                for (const parked of state.tabs.values()) {
+                    if (parked && parked.webview === webview) parked.webview = null;
+                }
+            }
+        }
+        const stage = webview.closest?.('.axis-webview-zoom-stage');
+        try { webview.remove(); } catch (_) {}
+        try {
+            if (stage && !stage.querySelector('webview')) stage.remove();
+        } catch (_) {}
+        if (wcId && window.electronAPI?.discardGuest) {
+            void window.electronAPI.discardGuest({ webContentsId: wcId });
+        }
     }
 
     /** Tear down a guest after the sidebar close animation has had time to run. */
@@ -17106,12 +18886,7 @@ class AxisBrowser {
                         delete webview.dataset.axisDeferredDestroy;
                     } catch (_) {}
                     this.cleanupWebviewListeners(webview);
-                    try {
-                        webview.src = 'about:blank';
-                    } catch (_) {}
-                    if (webview.parentNode) {
-                        webview.parentNode.removeChild(webview);
-                    }
+                    this._destroyGuestWebview(webview);
                 } catch (e) {
                     console.error('Error removing webview:', e);
                 }
@@ -17352,6 +19127,35 @@ class AxisBrowser {
         const tid = this._normalizeTabMapKey(rawCloseId);
         if (tid == null) return;
 
+        const tabForClose = this.tabs.get(tid);
+        const isPinnedForClose = tabForClose && tabForClose.pinned;
+        // Snapshot before split teardown removes splitViewId / reorders siblings (Cmd+Z must restore splits).
+        let preCloseUndoSnapshot = null;
+        const tabGroupIdBeforeClose = tabForClose?.tabGroupId;
+        if (
+            tabForClose &&
+            !tabForClose.isFavoriteTab &&
+            (!isPinnedForClose || tabGroupIdBeforeClose != null) &&
+            typeof this._snapshotTabForUndo === 'function'
+        ) {
+            preCloseUndoSnapshot = this._snapshotTabForUndo(tid);
+            if (preCloseUndoSnapshot && tabGroupIdBeforeClose != null && preCloseUndoSnapshot.tabGroupId == null) {
+                preCloseUndoSnapshot.tabGroupId = tabGroupIdBeforeClose;
+            }
+            if (
+                preCloseUndoSnapshot &&
+                tabGroupIdBeforeClose != null &&
+                typeof this._snapshotTabGroupForUndo === 'function'
+            ) {
+                preCloseUndoSnapshot.groupSnapshot = this._snapshotTabGroupForUndo(tabGroupIdBeforeClose);
+            }
+        }
+
+        let splitKeepId = null;
+        try {
+            splitKeepId = this._splitOnTabClosing?.(tid) ?? null;
+        } catch (_) {}
+
         const closingFavorite = this.tabs.get(tid);
         if (closingFavorite?.isFavoriteTab && closingFavorite.favoriteId) {
             const fav = this.favorites.find((item) => item.id === closingFavorite.favoriteId);
@@ -17396,9 +19200,12 @@ class AxisBrowser {
                 if (elToRemove) this._removeTabElementAnimated(elToRemove, tid);
                 else this._forgetTabElement(tid);
                 this.tabs.delete(tid);
+                if (preCloseUndoSnapshot?.url) {
+                    this._pushUndo?.({ type: 'close_tab', oldTabId: tid, data: preCloseUndoSnapshot });
+                }
                 
-                if (closingCurrent) {
-                    this._applyFocusAfterTabClose(tid, neighborPref);
+                if (closingCurrent || splitKeepId != null) {
+                    this._applyFocusAfterTabClose(tid, null, { keepId: splitKeepId });
                 }
                 
                 // Save pinned tabs after removal and update separator immediately
@@ -17417,11 +19224,7 @@ class AxisBrowser {
             if (tab && tab.webview) {
                 try {
                     tab.isPlayingAudio = false;
-                    this.cleanupWebviewListeners(tab.webview);
-                    try { tab.webview.src = 'about:blank'; } catch (_) {}
-                    if (tab.webview.parentNode) {
-                        tab.webview.parentNode.removeChild(tab.webview);
-                    }
+                    this._destroyGuestWebview(tab.webview);
                     tab.webview = null;
                     tab.closed = true;
                     this.tabs.set(tid, tab);
@@ -17436,8 +19239,8 @@ class AxisBrowser {
             
             this.updatePinnedTabClosedState(tid);
             
-            if (closingPinnedActive) {
-                this._applyFocusAfterTabClose(tid, neighborPinnedPref);
+            if (closingPinnedActive || splitKeepId != null) {
+                this._applyFocusAfterTabClose(tid, null, { keepId: splitKeepId });
             }
             this._scheduleSavePinnedTabs();
             this.updatePinnedSeparatorVisibility();
@@ -17451,17 +19254,7 @@ class AxisBrowser {
         const closingUnpinnedCurrent = cur === tid;
         const neighborUnpinnedPref = closingUnpinnedCurrent ? this._findNeighborTabToActivate(tid) : null;
 
-        // Snapshot BEFORE group removal so undo keeps group membership / sidebar index.
-        let undoSnapshot = null;
-        if (tab && typeof this._snapshotTabForUndo === 'function') {
-            undoSnapshot = this._snapshotTabForUndo(tid);
-            if (undoSnapshot && tabGroupIdForUndo != null && undoSnapshot.tabGroupId == null) {
-                undoSnapshot.tabGroupId = tabGroupIdForUndo;
-            }
-            if (undoSnapshot && tabGroupIdForUndo != null && typeof this._snapshotTabGroupForUndo === 'function') {
-                undoSnapshot.groupSnapshot = this._snapshotTabGroupForUndo(tabGroupIdForUndo);
-            }
-        }
+        let undoSnapshot = preCloseUndoSnapshot;
 
         // Remove from every group that still lists this tab (delete-group clears tabGroupId but not tabIds)
         this._removeTabIdFromAllTabGroups(tid, true, true);
@@ -17528,8 +19321,8 @@ class AxisBrowser {
 
         // Switch focus immediately so rapid Cmd+W / close clicks target the next tab
         // (deferred focus left currentTab on a deleted id and blocked fast closing).
-        if (closingUnpinnedCurrent) {
-            this._applyFocusAfterTabClose(tid, neighborUnpinnedPref);
+        if (closingUnpinnedCurrent || splitKeepId != null) {
+            this._applyFocusAfterTabClose(tid, null, { keepId: splitKeepId });
         } else if (cur != null && this.tabs.has(cur)) {
             this._prepareWebviewsForTabSwitch(cur);
         }
@@ -17545,7 +19338,7 @@ class AxisBrowser {
             }
         };
 
-        this._deferTabSidebarGuestChores(finishCloseHeavy, 160);
+        this._deferTabSidebarGuestChores(finishCloseHeavy, 88);
         this._deferClosedTabWebviewTeardown(closingWebview, { favoriteTabId, delayMs: 180 });
     }
 
@@ -17714,9 +19507,8 @@ class AxisBrowser {
         if (tab.webview) {
             try {
                 tab.isPlayingAudio = false;
-                this.cleanupWebviewListeners(tab.webview);
-                try { tab.webview.src = 'about:blank'; } catch (_) {}
-                if (tab.webview.parentNode) tab.webview.parentNode.removeChild(tab.webview);
+                this._destroyGuestWebview(tab.webview);
+                tab.webview = null;
             } catch (e) {
                 console.error('Error removing webview:', e);
             }
@@ -17852,6 +19644,401 @@ class AxisBrowser {
         this.clearAllUnpinnedItems({ manual: true });
     }
 
+    _tidyHostFromTab(tab) {
+        let url = String(tab?.url || tab?.pendingUrl || '').trim();
+        if (!url || url.startsWith('axis:') || url.startsWith('about:')) {
+            try {
+                const live = tab?.webview?.getURL?.();
+                if (live) url = String(live).trim();
+            } catch (_) {}
+        }
+        if (!url || url.startsWith('axis:') || url.startsWith('about:')) return null;
+        try {
+            const parsed = new URL(url);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+            const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+            return host || null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    _tidySiteLabel(host, sampleTab = null) {
+        const known = {
+            'youtube.com': 'YouTube',
+            'github.com': 'GitHub',
+            'google.com': 'Google',
+            'mail.google.com': 'Gmail',
+            'docs.google.com': 'Google Docs',
+            'drive.google.com': 'Google Drive',
+            'chromewebstore.google.com': 'Chrome Web Store',
+            'twitter.com': 'Twitter',
+            'x.com': 'X',
+            'reddit.com': 'Reddit',
+            'wikipedia.org': 'Wikipedia',
+            'amazon.com': 'Amazon',
+            'netflix.com': 'Netflix',
+            'openai.com': 'OpenAI',
+            'chatgpt.com': 'ChatGPT',
+            'quillbot.com': 'Quillbot'
+        };
+        if (known[host]) return known[host];
+        const title = String(sampleTab?.customTitle || sampleTab?.title || '').trim();
+        if (title) {
+            const cut = title.split(/\s[·|•\-–—]\s/)[0].trim();
+            const short = (cut || title).slice(0, 36);
+            if (short.length >= 3 && !/^https?:\/\//i.test(short)) return short;
+        }
+        const parts = String(host || '').replace(/^www\./, '').split('.').filter(Boolean);
+        const multi = new Set(['co.uk', 'com.au', 'co.jp', 'com.br', 'co.in', 'com.tr']);
+        const tail2 = parts.slice(-2).join('.');
+        const stem = multi.has(tail2) ? parts[parts.length - 3] || parts[0] : (parts.length >= 2 ? parts[parts.length - 2] : parts[0]);
+        if (!stem) return host;
+        const words = stem.replace(/[-_]+/g, ' ').trim();
+        return words.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    }
+
+    tidyLooseTabs() {
+        return;
+    }
+
+    _tidyLooseTabsRemoved() {
+        const rank = new Map();
+        const container = this.elements?.tabsContainer;
+        if (container) {
+            let index = 0;
+            for (const el of container.querySelectorAll('.tab')) {
+                const raw = el.dataset.tabId || el.getAttribute('data-tab-id');
+                const id = this._normalizeTabMapKey?.(raw) ?? raw;
+                if (id == null || rank.has(String(id))) continue;
+                rank.set(String(id), index);
+                index += 1;
+            }
+        }
+        const buckets = new Map();
+        const loose = [];
+        for (const [rawId, tab] of this.tabs) {
+            if (!tab || tab.pinned || tab.isFavoriteTab || tab.tabGroupId != null) continue;
+            const host = this._tidyHostFromTab(tab);
+            if (!host) continue;
+            loose.push({ id: rawId, host });
+        }
+        loose.sort((a, b) => (rank.get(String(a.id)) ?? 0) - (rank.get(String(b.id)) ?? 0));
+        for (const item of loose) {
+            if (!buckets.has(item.host)) buckets.set(item.host, []);
+            buckets.get(item.host).push(item.id);
+        }
+        const clusters = [...buckets.entries()].filter(([, ids]) => ids.length >= 2);
+        const leftovers = [];
+        for (const [, ids] of buckets) {
+            if (ids.length === 1) leftovers.push(ids[0]);
+        }
+        if (leftovers.length >= 2) clusters.push(['__other__', leftovers]);
+        if (!clusters.length) return;
+        clusters.sort((a, b) => b[1].length - a[1].length);
+        const tidyMoves = [];
+        this._tidyDeferSidebar = true;
+        try {
+            for (const [host, ids] of clusters) {
+                const firstTab = this.tabs.get(this._normalizeTabMapKey(ids[0]));
+                const label =
+                    host === '__other__'
+                        ? (this.t?.('chrome.tidyOther') || 'Other')
+                        : this._tidySiteLabel(host, firstTab);
+                const sectionKey = `tidy:${host}`;
+                for (const tabId of ids) {
+                    const tab = this.tabs.get(this._normalizeTabMapKey(tabId));
+                    if (!tab) continue;
+                    tidyMoves.push({
+                        tabId,
+                        prevSection: tab.tidySectionKey || null,
+                        sectionKey,
+                        sidebarIndex: this._getUndoTabSidebarIndex?.(tabId) || null
+                    });
+                    tab.tidySectionKey = sectionKey;
+                    tab.tidySectionLabel = label;
+                    this.tabs.set(this._normalizeTabMapKey(tabId), tab);
+                }
+            }
+            if (tidyMoves.length) {
+                this._pushUndo?.({ type: 'tidy_sections', moves: tidyMoves });
+            }
+        } finally {
+            this._tidyDeferSidebar = false;
+            this._syncTidySectionDom?.();
+            this._reorderLooseTabsByTidySections?.();
+        }
+    }
+
+    _reorderLooseTabsByTidySections() {
+        if (this.isTabBarHorizontal?.()) return;
+        const container = this.elements?.tabsContainer;
+        const sep = this.elements?.tabsSeparator;
+        if (!container || !sep) return;
+        const sections = new Map();
+        for (const [id, tab] of this.tabs) {
+            if (!tab || tab.pinned || tab.tabGroupId != null || tab.isFavoriteTab) continue;
+            const key = tab.tidySectionKey;
+            if (!key) continue;
+            if (!sections.has(key)) sections.set(key, []);
+            sections.get(key).push({ id, label: tab.tidySectionLabel || key });
+        }
+        const order = [...sections.keys()];
+        const rank = new Map();
+        let n = 0;
+        for (const child of container.children) {
+            if (child.classList?.contains('axis-tidy-section') && child.dataset.tidyKey) {
+                rank.set(`h:${child.dataset.tidyKey}`, n++);
+            } else if (child.dataset?.tabId) {
+                rank.set(`t:${child.dataset.tabId}`, n++);
+            }
+        }
+        const sectionRank = (key) => {
+            const header = rank.get(`h:${key}`);
+            if (header != null) return header;
+            const first = sections.get(key)?.[0]?.id;
+            return first != null ? rank.get(`t:${first}`) ?? 100000 : 100000;
+        };
+        order.sort((a, b) => sectionRank(a) - sectionRank(b));
+        const newTabBtn = this.elements?.sidebarNewTabBtn;
+        let insertAfter = newTabBtn && newTabBtn.parentNode === container ? newTabBtn : sep;
+        for (const key of order) {
+            const members = sections.get(key) || [];
+            if (members.length < 2) continue;
+            const header = container.querySelector(`.axis-tidy-section[data-tidy-key="${CSS.escape(key)}"]`);
+            if (header && header !== newTabBtn && header !== insertAfter.nextSibling) {
+                container.insertBefore(header, insertAfter.nextSibling);
+            }
+            if (header) insertAfter = header;
+            for (const { id } of members) {
+                const el = this._getTabElement?.(id);
+                if (!el || !insertAfter || el === insertAfter || el === newTabBtn) continue;
+                const next = insertAfter.nextSibling;
+                if (el !== next) container.insertBefore(el, next);
+                insertAfter = el;
+            }
+        }
+    }
+
+    _dissolveThinTidySections() {
+        const counts = new Map();
+        for (const tab of this.tabs.values()) {
+            if (!tab?.tidySectionKey || tab.pinned || tab.tabGroupId) continue;
+            counts.set(tab.tidySectionKey, (counts.get(tab.tidySectionKey) || 0) + 1);
+        }
+        for (const tab of this.tabs.values()) {
+            if (!tab?.tidySectionKey) continue;
+            if ((counts.get(tab.tidySectionKey) || 0) < 2) {
+                tab.tidySectionKey = null;
+                tab.tidySectionLabel = null;
+            }
+        }
+        this._syncTidySectionDom?.();
+    }
+
+    _syncTidySectionDom() {
+        const container = this.elements?.tabsContainer;
+        container?.querySelectorAll('.axis-tidy-section').forEach((header) => header.remove());
+        for (const tab of this.tabs.values()) {
+            if (!tab?.tidySectionKey) continue;
+            tab.tidySectionKey = null;
+            tab.tidySectionLabel = null;
+        }
+        return;
+        if (this.isTabBarHorizontal?.()) return;
+        const containerGone = this.elements?.tabsContainer;
+        const sep = this.elements?.tabsSeparator;
+        if (!container || !sep) return;
+        const seen = new Set();
+        for (const tab of this.tabs.values()) {
+            if (!tab?.tidySectionKey || tab.pinned || tab.tabGroupId) continue;
+            seen.add(tab.tidySectionKey);
+        }
+        for (const key of seen) {
+            let header = [...container.querySelectorAll('.axis-tidy-section')].find(
+                (h) => h.dataset.tidyKey === key
+            );
+            if (!header) {
+                const sample = [...this.tabs.values()].find((t) => t.tidySectionKey === key);
+                const label = sample?.tidySectionLabel || key;
+                header = document.createElement('div');
+                header.className = 'axis-tidy-section';
+                header.dataset.tidyKey = key;
+                header.setAttribute('role', 'separator');
+                header.draggable = true;
+                header.innerHTML = `<span class="axis-tidy-section-label">${this.escapeHtml?.(label) || label}</span><button type="button" class="axis-tidy-section-remove" aria-label="Remove section">×</button>`;
+                this._bindTidyHeader?.(header);
+                const anchorNew = this._firstLooseTabElForSection?.(key) || sep.nextElementSibling;
+                if (anchorNew) container.insertBefore(header, anchorNew);
+                else container.appendChild(header);
+            }
+            header.classList.remove('axis-tidy-section--closing');
+            header.draggable = false;
+        }
+        container.querySelectorAll('.axis-tidy-section').forEach((header) => {
+            if (!seen.has(header.dataset.tidyKey) && header.dataset.tidyManual !== '1') {
+                header.remove();
+                return;
+            }
+            if (!header.querySelector('.axis-tidy-section-remove')) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'axis-tidy-section-remove';
+                btn.setAttribute('aria-label', 'Remove section');
+                btn.textContent = '×';
+                header.appendChild(btn);
+            }
+            this._bindTidyHeader?.(header);
+            this._setupTidyHeaderDrag?.(header);
+        });
+    }
+
+    _reorderTidyHeaders(seen = null) {
+        const container = this.elements?.tabsContainer;
+        if (!container) return;
+        const keys = seen || new Set([...this.tabs.values()].map((t) => t?.tidySectionKey).filter(Boolean));
+        for (const key of keys) {
+            const header = container.querySelector(
+                `.axis-tidy-section[data-tidy-key="${CSS.escape(key)}"]`
+            );
+            if (!header) continue;
+            let firstTab = null;
+            for (const el of container.children) {
+                if (!el.classList?.contains('tab') || el.classList.contains('tab-group')) continue;
+                const id = this._normalizeTabMapKey(el.dataset?.tabId);
+                const tab = id != null ? this.tabs.get(id) : null;
+                if (tab?.tidySectionKey === key) {
+                    firstTab = el;
+                    break;
+                }
+            }
+            if (!firstTab) continue;
+            if (header.nextElementSibling !== firstTab) {
+                container.insertBefore(header, firstTab);
+            }
+        }
+    }
+
+    _createTidySectionFromContext(label = 'Section') {
+        if (this.isTabBarHorizontal?.()) return;
+        const container = this.elements?.tabsContainer;
+        const sep = this.elements?.tabsSeparator;
+        if (!container || !sep) return;
+        const key = `manual:${Date.now().toString(36)}`;
+        const name = String(label || 'Section').trim() || 'Section';
+        const header = document.createElement('div');
+        header.className = 'axis-tidy-section';
+        header.dataset.tidyKey = key;
+        header.dataset.tidyManual = '1';
+        header.setAttribute('role', 'separator');
+        header.draggable = false;
+        header.innerHTML = `<span class="axis-tidy-section-label">${this.escapeHtml?.(name) || name}</span><button type="button" class="axis-tidy-section-remove" aria-label="Remove section">×</button>`;
+        this._bindTidyHeader?.(header);
+        this._setupTidyHeaderDrag?.(header);
+        const newTabBtn = this.elements?.sidebarNewTabBtn;
+        const floor = newTabBtn && newTabBtn.parentNode === container ? newTabBtn : sep;
+        const anchor = floor.nextElementSibling;
+        if (anchor) container.insertBefore(header, anchor);
+        else container.appendChild(header);
+        const members = [];
+        for (const el of container.querySelectorAll('.tab:not(.tab-group)')) {
+            const id = this._normalizeTabMapKey(el.dataset?.tabId);
+            const tab = id != null ? this.tabs.get(id) : null;
+            if (!tab || tab.pinned || tab.tabGroupId != null || tab.isFavoriteTab || tab.tidySectionKey) continue;
+            members.push({ id, el });
+        }
+        for (const { id, el } of members.slice(0, 2)) {
+            const tab = this.tabs.get(id);
+            if (!tab) continue;
+            tab.tidySectionKey = key;
+            tab.tidySectionLabel = name;
+            this.tabs.set(id, tab);
+            header.insertAdjacentElement('afterend', el);
+        }
+        this._syncTidySectionDom?.();
+        void this.saveUnpinnedTabs?.();
+    }
+
+    _bindTidyHeader(header) {
+        if (!header || header.dataset.tidyBound === '1') return;
+        header.dataset.tidyBound = '1';
+        header.addEventListener('dblclick', (e) => {
+            const label = e.target?.closest?.('.axis-tidy-section-label');
+            if (!label || !header.contains(label)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const key = header.dataset.tidyKey;
+            if (!key || header.querySelector('input')) return;
+            const previous = label.textContent || '';
+            const input = document.createElement('input');
+            input.className = 'axis-tidy-section-rename';
+            input.value = previous;
+            label.replaceWith(input);
+            input.focus();
+            input.select();
+            let done = false;
+            const commit = (save) => {
+                if (done) return;
+                done = true;
+                const next = String(input.value || '').trim();
+                const span = document.createElement('span');
+                span.className = 'axis-tidy-section-label';
+                span.textContent = save && next ? next : previous;
+                if (save && next) {
+                    for (const tab of this.tabs.values()) {
+                        if (tab?.tidySectionKey === key) tab.tidySectionLabel = next;
+                    }
+                }
+                if (input.isConnected) input.replaceWith(span);
+            };
+            input.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') commit(true);
+                else if (ev.key === 'Escape') commit(false);
+            });
+            input.addEventListener('blur', () => commit(true));
+        });
+        header.querySelector('.axis-tidy-section-remove')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const key = header.dataset.tidyKey;
+            for (const tab of this.tabs.values()) {
+                if (tab?.tidySectionKey === key) {
+                    tab.tidySectionKey = null;
+                    tab.tidySectionLabel = null;
+                }
+            }
+            header.remove();
+        });
+    }
+
+    _firstLooseTabElForSection(sectionKey) {
+        const container = this.elements?.tabsContainer;
+        if (!container) return null;
+        for (const el of container.children) {
+            if (!el.classList?.contains('tab') || el.classList.contains('tab-group')) continue;
+            const id = this._normalizeTabMapKey(el.dataset?.tabId);
+            const tab = id != null ? this.tabs.get(id) : null;
+            if (tab?.tidySectionKey === sectionKey) return el;
+        }
+        return null;
+    }
+
+    _pruneEmptyTidyHeaders() {
+        const container = this.elements?.tabsContainer;
+        if (!container) return;
+        container.querySelectorAll('.axis-tidy-section').forEach((header) => {
+            const key = header.dataset.tidyKey;
+            if (!key) {
+                header.remove();
+                return;
+            }
+            const has = [...this.tabs.values()].some(
+                (t) => t?.tidySectionKey === key && !t.pinned && !t.tabGroupId
+            );
+            if (!has && header.dataset.tidyManual !== '1') header.remove();
+        });
+    }
+
     /** Remove unpinned tabs/groups from a cached profile runtime snapshot. */
     stripUnpinnedFromProfileRuntimeState(state) {
         if (!state?.tabs || !state?.tabGroups) return state;
@@ -17912,7 +20099,7 @@ class AxisBrowser {
                 ? this._restoreTabFromSnapshot(closedTab, { activate: closedTab.wasActive !== false })
                 : null;
         if (restoredId == null) {
-            const urlToLoad = this.sanitizeUrl(closedTab.url) || closedTab.url || 'https://www.google.com';
+            const urlToLoad = this.sanitizeUrl(closedTab.url) || 'https://www.google.com';
             const newTabId = this.createNewTab(urlToLoad, {
                 preserveNewTabState: !!closedTab.newTabPageState
             });
@@ -17929,9 +20116,13 @@ class AxisBrowser {
     navigate(url, options = {}) {
         if (!url) return;
 
-        // Create a tab if there are no tabs
-        if (this.tabs.size === 0 || this.currentTab === null) {
-            this.createNewTab(url, { skipEnterAnimation: true });
+        // A typed address with nothing open should open a tab. A close that just
+        // emptied the window must not — leftover navigation used to open one anyway.
+        const noOpenTab = this.tabs.size === 0 || this.currentTab == null || !this.tabs.has(this._normalizeTabMapKey(this.currentTab));
+        if (noOpenTab) {
+            const justEmptied = this._emptyChromeUntil && Date.now() < this._emptyChromeUntil;
+            if (justEmptied && !options.userInitiated) return;
+            this.createNewTab(url, { skipEnterAnimation: true, forceNew: true });
             return;
         }
 
@@ -17958,6 +20149,11 @@ class AxisBrowser {
 
         if (sanitizedUrl === 'axis://settings') {
             this.openSettingsTab();
+            return;
+        }
+
+        if (sanitizedUrl === this.WHATS_NEW_URL) {
+            void this.openWhatsNewTab();
             return;
         }
 
@@ -18656,7 +20852,8 @@ class AxisBrowser {
         const tab = this.tabs.get(tabId);
         const tabElement = document.querySelector(`[data-tab-id="${tabId}"]`);
         if (!tab || !tabElement) return;
-        const title = tab.customTitle || tab.title || 'New Tab';
+        const title =
+            this._settingsTabDisplayTitle(tab) || tab.customTitle || tab.title || 'New Tab';
         const titleElement = tabElement.querySelector('.tab-title');
         if (titleElement && titleElement.textContent !== title) {
             titleElement.textContent = title;
@@ -18678,6 +20875,23 @@ class AxisBrowser {
         const tab = this.tabs.get(this.currentTab);
         if (tab && tab.url === this.NEWTAB_URL) {
             this.applyNewTabTabChrome(this.currentTab);
+            return;
+        }
+
+        const settingsTitle = tab ? this._settingsTabDisplayTitle(tab) : null;
+        if (settingsTitle) {
+            const tabElement = document.querySelector(`[data-tab-id="${this.currentTab}"]`);
+            if (tabElement) {
+                const titleElement = tabElement.querySelector('.tab-title');
+                if (titleElement && titleElement.textContent !== settingsTitle) {
+                    titleElement.textContent = settingsTitle;
+                }
+                this.updateTabTooltip(this.currentTab);
+            }
+            tab.title = settingsTitle;
+            if (window.electronAPI?.setWindowTitle) {
+                window.electronAPI.setWindowTitle(settingsTitle);
+            }
             return;
         }
 
@@ -18766,9 +20980,8 @@ class AxisBrowser {
 
     _findSettingsTabId() {
         for (const [id, tab] of this.tabs) {
-            if (tab && (tab.url === 'axis://settings' || tab.isSettings)) {
-                return this._normalizeTabMapKey(id);
-            }
+            if (!this._isSettingsTab(tab) || !this._tabBelongsToActiveProfile(tab)) continue;
+            return this._normalizeTabMapKey(id);
         }
         return null;
     }
@@ -18861,15 +21074,217 @@ class AxisBrowser {
     }
 
     async openSettingsTab(section = null) {
+        if (section === 'newtab') section = 'customization';
+        const allowedIncog = new Set(['customization', 'tabbar', 'ai', 'shortcuts']);
+        let requested = axisSanitizeSettingsSectionId(section);
+        if (this.isIncognitoWindow && requested && !allowedIncog.has(requested)) {
+            requested = 'customization';
+        }
+        const existing = this._findSettingsTabId();
         try {
-            const allowedIncog = new Set(['customization', 'newtab', 'ai', 'shortcuts']);
-            let tab = section;
-            if (this.isIncognitoWindow) {
-                tab = allowedIncog.has(section) ? section : 'customization';
+            if (existing != null) {
+                const existingTab = this.tabs.get(existing);
+                if (!existingTab?.webview) await this.rebuildSettingsTabWebview(existing, requested);
+                if (this._normalizeTabMapKey(this.currentTab) !== existing) this.switchToTab(existing);
+                await this.loadSettingsInWebview(requested, existing);
+                this._setUrlBarInternalShellMode('settings');
+                this.applyInternalShellUrlBarStyle();
+                return existing;
             }
-            await window.electronAPI.openSettingsWindow(tab);
-        } catch (_) {}
+            const created = await this.createSettingsTab(requested);
+            if (created == null) return null;
+            this._setUrlBarInternalShellMode('settings');
+            this.applyInternalShellUrlBarStyle();
+            return created;
+        } catch (err) {
+            console.error('openSettingsTab', err);
+            const again = this._findSettingsTabId();
+            if (again != null) {
+                this.switchToTab(again);
+                return again;
+            }
+            return null;
+        }
+    }
+
+    _findWhatsNewTabId() {
+        for (const [id, tab] of this.tabs) {
+            if (tab?.isWhatsNew || tab?.url === this.WHATS_NEW_URL) return id;
+        }
         return null;
+    }
+
+    _syncWhatsNewTabChrome(tabId) {
+        const tid = this._normalizeTabMapKey(tabId);
+        if (tid == null) return;
+        const tab = this.tabs.get(tid);
+        if (!tab) return;
+        const title = this.t('chrome.whatsNew');
+        tab.isWhatsNew = true;
+        tab.url = this.WHATS_NEW_URL;
+        if (!tab.customTitle) tab.title = title;
+        this.tabs.set(tid, tab);
+        const tabElement = document.querySelector(`[data-tab-id="${tid}"]`);
+        if (tabElement) {
+            const titleEl = tabElement.querySelector('.tab-title');
+            if (titleEl && !tab.customTitle) titleEl.textContent = title;
+            this.updateTabTooltip(tid);
+        }
+        if (this._normalizeTabMapKey(this.currentTab) === tid) {
+            this._setUrlBarInternalShellMode('settings');
+            if (this.elements?.urlBarInput) this.elements.urlBarInput.value = this.WHATS_NEW_URL;
+            if (this.elements?.urlBarDisplay) this.elements.urlBarDisplay.textContent = title;
+            this.applyInternalShellUrlBarStyle();
+        }
+    }
+
+    async loadWhatsNewInWebview(rawTabId = null) {
+        const tabId = this._normalizeTabMapKey(rawTabId ?? this.currentTab);
+        const tab = tabId != null ? this.tabs.get(tabId) : null;
+        let webview = tab?.webview || (tabId == null ? this.getActiveWebview() : null);
+        if (!webview && tabId != null) {
+            const built = this.createTabWebview(tabId, { useSettingsPreload: true });
+            if (built && tab) {
+                tab.webview = built;
+                webview = built;
+                this.tabs.set(tabId, tab);
+            }
+        }
+        if (!webview) return;
+
+        if (!this._settingsWebviewPreloadPath) {
+            try {
+                this._settingsWebviewPreloadPath =
+                    (await window.electronAPI.getSettingsWebviewPreloadPath?.()) || null;
+            } catch (_) {
+                this._settingsWebviewPreloadPath = null;
+            }
+        }
+
+        this._syncWhatsNewTabChrome(tabId);
+
+        let loadUrl = null;
+        try {
+            loadUrl = await window.electronAPI.getWhatsNewTabLoadUrl?.();
+        } catch (err) {
+            console.error('Failed to resolve What’s new tab URL:', err);
+            return;
+        }
+        if (!loadUrl) return;
+
+        try {
+            webview.style.removeProperty('background');
+        } catch (_) {}
+
+        const currentSrc = (() => {
+            try {
+                return webview.getURL() || webview.src || '';
+            } catch (_) {
+                return webview.src || '';
+            }
+        })();
+        if (currentSrc !== loadUrl) {
+            try {
+                webview.setAttribute('src', loadUrl);
+            } catch (_) {
+                webview.src = loadUrl;
+            }
+        }
+    }
+
+    async createWhatsNewTab() {
+        if (!this._settingsWebviewPreloadPath) {
+            try {
+                this._settingsWebviewPreloadPath =
+                    (await window.electronAPI.getSettingsWebviewPreloadPath?.()) || null;
+            } catch (_) {
+                this._settingsWebviewPreloadPath = null;
+            }
+        }
+        const tabId = this._createUniqueTabId(Date.now());
+        const tabElement = document.createElement('div');
+        tabElement.className = 'tab';
+        tabElement.dataset.tabId = String(tabId);
+        const whatsNewTitle = this.t('chrome.whatsNew');
+
+        tabElement.innerHTML = `
+            <div class="tab-content">
+                <div class="tab-left">
+                    ${this.customTabIconHtml('fa-sparkles', 'fa')}
+                    ${this._tabAudioWrapHtml(tabId)}
+                    <span class="tab-title">${whatsNewTitle}</span>
+                </div>
+                <div class="tab-right">
+                    ${this._tabCloseButtonHtml()}
+                </div>
+            </div>
+        `;
+
+        const tabData = {
+            id: tabId,
+            url: this.WHATS_NEW_URL,
+            title: whatsNewTitle,
+            favicon: null,
+            customIcon: 'fa-sparkles',
+            customIconType: 'fa',
+            canGoBack: false,
+            canGoForward: false,
+            history: [this.WHATS_NEW_URL],
+            historyIndex: 0,
+            pinned: false,
+            webview: null,
+            isMuted: false,
+            isPlayingAudio: false,
+            isWhatsNew: true
+        };
+
+        const webview = this.createTabWebview(tabId, { useSettingsPreload: true });
+        if (webview) tabData.webview = webview;
+        this.tabs.set(tabId, tabData);
+
+        const tabsContainer = this.elements.tabsContainer;
+        const separator = this.elements.tabsSeparator;
+        if (separator && separator.parentNode === tabsContainer) {
+            const unpinnedRef = this.elements.sidebarNewTabBtn
+                ? this.elements.sidebarNewTabBtn.nextSibling
+                : separator.nextSibling;
+            tabsContainer.insertBefore(tabElement, unpinnedRef);
+        } else if (tabsContainer) {
+            tabsContainer.appendChild(tabElement);
+        }
+
+        this.setupTabEventListeners(tabElement, tabId);
+        this.switchToTab(tabId);
+        this.updateEmptyState();
+        this.updateTabTooltip(tabId);
+        await this.loadWhatsNewInWebview(tabId);
+        return tabId;
+    }
+
+    async openWhatsNewTab() {
+        const existing = this._findWhatsNewTabId();
+        try {
+            if (existing != null) {
+                if (this._normalizeTabMapKey(this.currentTab) !== existing) this.switchToTab(existing);
+                await this.loadWhatsNewInWebview(existing);
+                this._setUrlBarInternalShellMode('settings');
+                this.applyInternalShellUrlBarStyle();
+                return existing;
+            }
+            const created = await this.createWhatsNewTab();
+            if (created == null) return null;
+            this._setUrlBarInternalShellMode('settings');
+            this.applyInternalShellUrlBarStyle();
+            return created;
+        } catch (err) {
+            console.error('openWhatsNewTab', err);
+            const again = this._findWhatsNewTabId();
+            if (again != null) {
+                this.switchToTab(again);
+                return again;
+            }
+            return null;
+        }
     }
 
     async rebuildSettingsTabWebview(tabId, section = null) {
@@ -18889,24 +21304,17 @@ class AxisBrowser {
 
         if (tab.webview) {
             try {
-                this.cleanupWebviewListeners(tab.webview);
-                try {
-                    tab.webview.src = 'about:blank';
-                } catch (_) {}
-                if (tab.webview.parentNode) {
-                    tab.webview.parentNode.removeChild(tab.webview);
-                }
+                this._destroyGuestWebview(tab.webview);
             } catch (_) {}
             tab.webview = null;
         }
 
         const webview = this.createTabWebview(tid, { useSettingsPreload: true });
-        if (webview) {
-            tab.webview = webview;
-            this.tabs.set(tid, tab);
-            if (this._normalizeTabMapKey(this.currentTab) === tid) {
-                this.elements.webview = webview;
-            }
+        if (!webview) return;
+        tab.webview = webview;
+        this.tabs.set(tid, tab);
+        if (this._normalizeTabMapKey(this.currentTab) === tid) {
+            this.elements.webview = webview;
         }
 
         await this.loadSettingsInWebview(section || tab.settingsSection || null, tid);
@@ -18915,7 +21323,11 @@ class AxisBrowser {
     async loadSettingsInWebview(section = null, rawTabId = null) {
         const tabId = this._normalizeTabMapKey(rawTabId ?? this.currentTab);
         const tab = tabId != null ? this.tabs.get(tabId) : null;
-        const webview = tab?.webview || (tabId == null ? this.getActiveWebview() : null);
+        let webview = tab?.webview || (tabId == null ? this.getActiveWebview() : null);
+        if (!webview && tabId != null && this._isSettingsTab(tab)) {
+            await this.rebuildSettingsTabWebview(tabId, section || tab?.settingsSection || null);
+            return;
+        }
         if (!webview) return;
 
         if (!this._settingsWebviewPreloadPath) {
@@ -18946,7 +21358,13 @@ class AxisBrowser {
             webview.style.removeProperty('background');
         } catch (_) {}
 
-        const targetSection = axisSanitizeSettingsSectionId(section || tab?.settingsSection);
+        const explicitSection = axisSanitizeSettingsSectionId(section);
+        const storedSection = axisSanitizeSettingsSectionId(tab?.settingsSection);
+        let targetSection = explicitSection || storedSection;
+        if (this.isIncognitoWindow) {
+            const allowedIncog = new Set(['customization', 'tabbar', 'ai', 'shortcuts']);
+            if (targetSection && !allowedIncog.has(targetSection)) targetSection = 'customization';
+        }
 
         const settingsPreload = this._settingsWebviewPreloadPath || '';
         let webviewPreload = '';
@@ -18980,8 +21398,9 @@ class AxisBrowser {
             currentSrc = '';
         }
 
-        const sectionToFocus = targetSection || 'customization';
+        const sectionToFocus = targetSection || null;
         const focusLoadedSection = (attempt = 0) => {
+            if (!sectionToFocus) return;
             const checkReady =
                 '(function(){if(typeof window.electronAPI==="undefined")return"no-api";if(typeof window.__axisSwitchSettingsSection!=="function")return"no-switch";return"ok";})();';
             try {
@@ -19028,13 +21447,36 @@ class AxisBrowser {
                 await this.rebuildSettingsTabWebview(tabId, targetSection);
                 return;
             }
+            if (!sectionToFocus) {
+                try {
+                    const live = await webview.executeJavaScript(
+                        '(function(){var el=document.querySelector(".sidebar-item.active[data-section]");return el?el.getAttribute("data-section"):"";})()',
+                        true
+                    );
+                    const liveId = axisSanitizeSettingsSectionId(live);
+                    if (liveId && tab && tabId != null) {
+                        tab.settingsSection = liveId;
+                        this.tabs.set(tabId, tab);
+                    }
+                } catch (_) {}
+                return;
+            }
             focusLoadedSection();
-            if (targetSection) this.focusSettingsSection(tabId, targetSection);
+            this.focusSettingsSection(tabId, sectionToFocus);
             return;
         }
 
+        const revealSettingsGuest = () => {
+            try {
+                webview.style.opacity = '1';
+                webview.style.removeProperty('background');
+            } catch (_) {}
+        };
         const onSettingsGuestReady = () => {
             focusLoadedSection();
+            revealSettingsGuest();
+            this._setUrlBarInternalShellMode('settings');
+            this.applyInternalShellUrlBarStyle();
         };
         try {
             webview.removeEventListener('dom-ready', webview.__axisSettingsDomReady);
@@ -19044,6 +21486,12 @@ class AxisBrowser {
         webview.__axisSettingsDidFinishLoad = onSettingsGuestReady;
         webview.addEventListener('dom-ready', onSettingsGuestReady, { once: true });
         webview.addEventListener('did-finish-load', onSettingsGuestReady, { once: true });
+
+        try {
+            const shellBg = this.isLightUiTheme() ? '#f4f4f6' : '#101012';
+            webview.style.opacity = '0';
+            webview.style.background = shellBg;
+        } catch (_) {}
 
         try {
             webview.src = loadUrl;
@@ -19190,13 +21638,18 @@ class AxisBrowser {
                 // Apply setting changes immediately
                 if (key === 'sidebarPosition') {
                     this.applySidebarPosition();
+                } else if (key === 'tabBarLayout') {
+                    this.settings.tabBarLayout = this.normalizeTabBarLayout(value);
+                    this.applyTabBarLayout();
                 } else if (
                     key === 'themeColor' ||
                     key === 'gradientColor' ||
                     key === 'gradientEnabled' ||
                     key === 'gradientDirection' ||
                     key === 'uiTheme' ||
-                    key === 'siteThemeColor'
+                    key === 'siteThemeColor' ||
+                    key === 'themeScheduleEnabled' ||
+                    key === 'themeSchedule'
                 ) {
                     // Apply theme / light-dark shell immediately
                     if (key === 'siteThemeColor' && value) {
@@ -20415,6 +22868,67 @@ class AxisBrowser {
         return;
     }
 
+    _hideExtensionStoreHostBar() {
+        const el = this.elements;
+        const bar = el?.axisStoreInstallHostBar;
+        if (bar) {
+            bar.classList.add('hidden');
+            bar.classList.remove('axis-store-install-host-bar--shown');
+            bar.style.left = '';
+            bar.style.width = '';
+            bar.style.top = '';
+            bar.style.right = '';
+        }
+        document.body.classList.remove('axis-store-install-showing');
+    }
+
+    _positionExtensionStoreBar(webview) {
+        const bar = this.elements?.axisStoreInstallHostBar;
+        const host = document.querySelector('#single-view .webview-container');
+        if (!bar) return;
+        /* Standard/float layout uses CSS (`axis-store-install-showing`); inline coords fight the URL bar. */
+        if (!host?.classList.contains('axis-split-active')) {
+            bar.style.left = '';
+            bar.style.width = '';
+            bar.style.top = '';
+            bar.style.right = '';
+            return;
+        }
+        const container = document.getElementById('webviews-container');
+        const stage = webview && this._webviewZoomStageForGuest?.(webview);
+        if (!container || !stage) return;
+        const pane = stage.getBoundingClientRect();
+        const hostBox = container.getBoundingClientRect();
+        if (pane.width < 40 || pane.height < 40) return;
+        bar.style.left = `${Math.max(8, Math.round(pane.left - hostBox.left + 8))}px`;
+        bar.style.top = `${Math.max(8, Math.round(pane.top - hostBox.top + 8))}px`;
+        bar.style.width = `${Math.max(160, Math.round(pane.width - 16))}px`;
+        bar.style.right = 'auto';
+    }
+
+    _currentTabIsStoreListing() {
+        const tab = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
+        const wv = tab?.webview || this.getActiveWebview?.();
+        let url = '';
+        try { url = wv?.getURL?.() || ''; } catch (_) { url = ''; }
+        if (!url) url = tab?.url || '';
+        return {
+            listing: !!axisParseStoreListingContext(url),
+            url,
+            webview: wv || null
+        };
+    }
+
+    _syncExtensionStoreBarToCurrentTab() {
+        const cur = this._currentTabIsStoreListing();
+        if (!cur.listing) {
+            this._cancelExtensionStoreListingUiRetries();
+            this._hideExtensionStoreHostBar();
+            return;
+        }
+        void this.refreshExtensionStoreListingUi(cur.url, cur.webview);
+    }
+
     _cancelExtensionStoreListingUiRetries() {
         if (this._extensionStoreListingRetryTimers) {
             this._extensionStoreListingRetryTimers.forEach((id) => clearTimeout(id));
@@ -20427,10 +22941,14 @@ class AxisBrowser {
         this._cancelExtensionStoreListingUiRetries();
         if (!axisParseStoreListingContext(currentUrl)) return;
         const gen = this._extensionStoreListingRetryGen;
-        const delays = [400, 1100, 2800];
+        const delays = [500];
         this._extensionStoreListingRetryTimers = delays.map((ms) =>
             setTimeout(() => {
                 if (gen !== this._extensionStoreListingRetryGen) return;
+                const active = this.getActiveWebview?.();
+                if (webview && active && webview !== active) return;
+                const cur = this._currentTabIsStoreListing?.();
+                if (cur && !cur.listing) return;
                 void this.refreshExtensionStoreListingUi(currentUrl, webview);
             }, ms)
         );
@@ -20511,28 +23029,26 @@ class AxisBrowser {
             el.urlBarCwsInstall.setAttribute('aria-hidden', 'true');
             el.urlBarCwsInstall.classList.remove('url-bar-cws-install--installed');
         }
-        if (!ctx) {
+        const onThisTab = this._currentTabIsStoreListing();
+        if (!ctx || !onThisTab.listing || (webview && onThisTab.webview && webview !== onThisTab.webview)) {
             this._cancelExtensionStoreListingUiRetries();
-            if (el?.axisStoreInstallHostBar) {
-                el.axisStoreInstallHostBar.classList.add('hidden');
-                el.axisStoreInstallHostBar.classList.remove('axis-store-install-host-bar--shown');
-            }
+            this._hideExtensionStoreHostBar();
             return null;
         }
+        document.body.classList.add('axis-store-install-showing');
+        this._extensionInstallTabId = this.currentTab;
+        this._positionExtensionStoreBar(onThisTab.webview || webview);
 
-        if (el?.axisStoreInstallHostBar && !this._extensionInstallUiActive) {
-            const wasHidden = el.axisStoreInstallHostBar.classList.contains('hidden');
+        if (el?.axisStoreInstallHostBar) {
             el.axisStoreInstallHostBar.classList.remove('hidden');
-            if (wasHidden) {
-                el.axisStoreInstallHostBar.classList.remove('axis-store-install-host-bar--shown');
-                void el.axisStoreInstallHostBar.offsetWidth;
-                el.axisStoreInstallHostBar.classList.add('axis-store-install-host-bar--shown');
+            el.axisStoreInstallHostBar.classList.add('axis-store-install-host-bar--shown');
+            if (!this._extensionInstallUiActive) {
+                el.axisStoreInstallHostBar.classList.remove(
+                    'axis-store-install-host-bar--busy',
+                    'axis-store-install-host-bar--success',
+                    'axis-store-install-host-bar--error'
+                );
             }
-            el.axisStoreInstallHostBar.classList.remove(
-                'axis-store-install-host-bar--busy',
-                'axis-store-install-host-bar--success',
-                'axis-store-install-host-bar--error'
-            );
         }
 
         let status = { installed: false, token: ctx.token, name: '', version: '', extensionRecordId: '' };
@@ -20543,6 +23059,12 @@ class AxisBrowser {
         } catch (_) {
             /* ignore */
         }
+        const still = this._currentTabIsStoreListing();
+        if (!still.listing) {
+            this._hideExtensionStoreHostBar();
+            return null;
+        }
+        this._positionExtensionStoreBar(still.webview || webview);
         const installedExt = status.installed
             ? {
                   name: status.name || '',
@@ -20642,6 +23164,8 @@ class AxisBrowser {
         const btnState =
             state === 'idle' && this._storeListingInstalledExt ? 'installed' : state;
         this.setExtensionInstallControlState(btn, btnState === 'idle' ? 'idle' : btnState);
+        const listing = this._currentTabIsStoreListing();
+        if (listing.listing) this._positionExtensionStoreBar(listing.webview);
     }
 
     _resetExtensionInstallUiAfterDelay(ms = 2400) {
@@ -20773,6 +23297,7 @@ class AxisBrowser {
         // If tab has custom icon, don't update favicon
         if (tab.customIcon) {
             this.updateTabIcon(tabElement, tabId);
+            this._ensureTabForeignProfileMark(tabElement, tab);
             return;
         }
         
@@ -20789,11 +23314,15 @@ class AxisBrowser {
         }
 
         if (tab.url === this.NEWTAB_URL) {
-            if (this._applyBuiltInTabFaviconElement(tabElement, tab, tabId)) return;
+            if (this._applyBuiltInTabFaviconElement(tabElement, tab, tabId)) {
+                this._ensureTabForeignProfileMark(tabElement, tab);
+                return;
+            }
             const favicon = this.resolveTabFaviconForData(tab, tabId) || this.NTP_DEFAULT_FAVICON;
             tab.favicon = favicon;
             img.style.visibility = 'visible';
             img.src = favicon;
+            this._ensureTabForeignProfileMark(tabElement, tab);
             return;
         }
         
@@ -20801,6 +23330,7 @@ class AxisBrowser {
         if (tab.favicon) {
             img.style.visibility = 'visible';
             img.src = tab.favicon;
+            this._ensureTabForeignProfileMark(tabElement, tab);
             return;
         }
         
@@ -20820,6 +23350,7 @@ class AxisBrowser {
         } catch (e) {
             // ignore invalid URL
         }
+        this._ensureTabForeignProfileMark(tabElement, tab);
     }
     
     _applyTabAudioIndicatorToElement(tabElement, tab, isPlaying) {
@@ -20834,7 +23365,7 @@ class AxisBrowser {
         if (mixerOpenHere) {
             this._syncAudioMixerPanel(tabKey);
         }
-        const showIndicator = !!isPlaying || mixerOpenHere;
+        const showIndicator = !!isPlaying;
         if (!showIndicator) {
             wrap.classList.remove('is-active');
             audioIndicator.classList.remove('muted');
@@ -20895,22 +23426,35 @@ class AxisBrowser {
                             isAudible = !!webview.isCurrentlyAudible();
                         }
                     } catch (_) {}
+                    /* isCurrentlyAudible flickers for a frame at a time. Hold the icon briefly
+                       so it does not blink while sound is actually playing. */
                     if (isAudible) {
-                        try {
-                            const playing = await webview.executeJavaScript(
-                                `(function(){var list=document.querySelectorAll('video,audio');for(var i=0;i<list.length;i++){var el=list[i];if(!el.paused&&!el.muted&&el.volume>0)return true;}return false;})()`,
-                                true
-                            );
-                            isAudible = !!playing;
-                        } catch (_) {
-                            isAudible = false;
-                        }
+                        webview.__axisAudibleQuietSince = 0;
+                    } else if (tab.isPlayingAudio) {
+                        const now = Date.now();
+                        if (!webview.__axisAudibleQuietSince) webview.__axisAudibleQuietSince = now;
+                        if (now - webview.__axisAudibleQuietSince < 900) isAudible = true;
                     }
                     const changed = tab.isPlayingAudio !== isAudible;
                     if (changed) tab.isPlayingAudio = isAudible;
                     if (changed) this.updateTabAudioIndicator(key, isAudible);
                     if (changed && this._normalizeTabMapKey(this.currentTab) === key) {
                         this.applyAmbientFromSettings();
+                    }
+                    if (changed) {
+                        const activeId = this._normalizeTabMapKey(this.currentTab);
+                        const inActiveSplit =
+                            key != null &&
+                            (activeId === key ||
+                                this._isSplitSibling?.(activeId, key) ||
+                                this._tabInActiveSplit?.(key));
+                        if (!inActiveSplit) {
+                            if (isAudible) {
+                                this._styleBackgroundAudibleTabWebview(webview, tab);
+                            } else if (!this._shouldKeepBackgroundMediaAlive(key)) {
+                                this._instantThrottleLeftTab(webview, tab, key);
+                            }
+                        }
                     }
                 } finally {
                     webview.__axisAudibleSyncPending = false;
@@ -20934,14 +23478,20 @@ class AxisBrowser {
             }
         };
         bindWc();
-        webview.addEventListener('dom-ready', () => {
-            bindWc();
-            void this.syncTabAudioToWebview(tabKey);
-        });
+        if (!webview.__axisAudioDomReadyHandler) {
+            webview.__axisAudioDomReadyHandler = () => {
+                bindWc();
+                void this.syncTabAudioToWebview(tabKey);
+            };
+            webview.addEventListener('dom-ready', webview.__axisAudioDomReadyHandler);
+        }
         if (!webview.__axisAudiblePoll) {
             webview.__axisAudiblePoll = setInterval(syncAudible, 200);
         }
-        webview.addEventListener('destroyed', () => this.stopAudioDetection(webview), { once: true });
+        if (!webview.__axisAudioDestroyedBound) {
+            webview.__axisAudioDestroyedBound = true;
+            webview.addEventListener('destroyed', () => this.stopAudioDetection(webview), { once: true });
+        }
     }
 
     // Legacy name kept for call sites that stop polling on teardown.
@@ -21150,6 +23700,13 @@ class AxisBrowser {
         const tabsContainer = this.elements.tabsContainer;
         const separator = this.elements.tabsSeparator;
         const floatingClear = this.elements.clearUnpinnedFloatingBtn;
+        const tidyFloating = document.getElementById('tidy-tabs-floating');
+        const tidySep = document.querySelector('.sidebar-tabs-topbar .sidebar-tabs-topbar-sep');
+        const setFloatingChrome = (hidden) => {
+            floatingClear?.classList.toggle('hidden', hidden);
+            tidyFloating?.classList.toggle('hidden', hidden);
+            tidySep?.classList.toggle('hidden', hidden);
+        };
         if (!tabsContainer || !separator) return;
 
         const hideFloatingClear = this._isSidebarFullscreen();
@@ -21162,7 +23719,7 @@ class AxisBrowser {
                 .slice(Math.max(0, sepIndex + 1))
                 .some((el) => this._isPinnedUnpinnedSidebarTabNode(el));
             if (floatingClear) {
-                floatingClear.classList.toggle('hidden', hideFloatingClear || !hasUnpinnedDom);
+                setFloatingChrome(hideFloatingClear || !hasUnpinnedDom);
             }
             return;
         }
@@ -21173,10 +23730,11 @@ class AxisBrowser {
         const hasUnpinnedDom = children
             .slice(sepIndex + 1)
             .some((el) => this._isPinnedUnpinnedSidebarTabNode(el));
+        const isHorizontalBar = this.isTabBarHorizontal?.() === true;
         
-        separator.style.display = hasPinnedDom ? 'block' : 'none';
+        separator.style.display = hasPinnedDom ? 'flex' : 'none';
         if (floatingClear) {
-            floatingClear.classList.toggle('hidden', hideFloatingClear || hasPinnedDom || !hasUnpinnedDom);
+            setFloatingChrome(hideFloatingClear || (!isHorizontalBar && hasPinnedDom) || !hasUnpinnedDom);
         }
     }
 
@@ -22012,13 +24570,15 @@ class AxisBrowser {
                 const payload = {
                     id: tabId,
                     url: tab.savedLinkUrl || tab.url,
-                    title: tab.title,
+                    title: this._settingsTabDisplayTitle(tab) || tab.title,
                     favicon: tab.favicon || null,
                     customIcon: tab.customIcon || null,
                     customIconType: tab.customIconType || null,
                     customTitle: tab.customTitle || null,
                     order: pinnedOrder++
                 };
+                const ownerProfile = this._foreignProfileIdForSave(tab);
+                if (ownerProfile) payload.profileId = ownerProfile;
                 const newTabPageState = this._serializeNewTabPageStateForSave(tab);
                 if (newTabPageState) payload.newTabPageState = newTabPageState;
                 pinnedTabs.push(payload);
@@ -22029,16 +24589,23 @@ class AxisBrowser {
             const tabId = this._normalizeTabMapKey(rawId);
             if (tabId == null || seen.has(tabId)) continue;
             if (!tab || !tab.pinned || tab.isFavoriteTab || tab.tabGroupId) continue;
+            const settingsPersist = this._settingsPersistFields(tab);
             const payload = {
                 id: tabId,
-                url: tab.savedLinkUrl || tab.url,
-                title: tab.title,
+                url: settingsPersist?.url || tab.savedLinkUrl || tab.url,
+                title: this._settingsTabDisplayTitle(tab) || tab.title,
                 favicon: tab.favicon || null,
                 customIcon: tab.customIcon || null,
                 customIconType: tab.customIconType || null,
                 customTitle: tab.customTitle || null,
                 order: pinnedOrder++
             };
+            const ownerProfile = this._foreignProfileIdForSave(tab);
+            if (ownerProfile) payload.profileId = ownerProfile;
+            if (settingsPersist) {
+                payload.isSettings = true;
+                if (settingsPersist.settingsSection) payload.settingsSection = settingsPersist.settingsSection;
+            }
             const newTabPageState = this._serializeNewTabPageStateForSave(tab);
             if (newTabPageState) payload.newTabPageState = newTabPageState;
             pinnedTabs.push(payload);
@@ -22046,17 +24613,31 @@ class AxisBrowser {
         return pinnedTabs;
     }
 
+    _foreignProfileIdForSave(tab) {
+        if (this.isIncognitoWindow || !tab?.profileId) return null;
+        const pid = String(tab.profileId).trim();
+        if (!pid || pid === String(this.profileId || 'personal')) return null;
+        return pid;
+    }
+
     _serializeUnpinnedTabPayload(tabId, tab, order) {
+        const settingsPersist = this._settingsPersistFields(tab);
         const payload = {
             id: tabId,
-            url: tab.url,
-            title: tab.title,
+            url: settingsPersist?.url || tab.url,
+            title: this._settingsTabDisplayTitle(tab) || tab.title,
             favicon: tab.favicon || null,
             customIcon: tab.customIcon || null,
             customIconType: tab.customIconType || null,
             customTitle: tab.customTitle || null,
             order
         };
+        const ownerProfile = this._foreignProfileIdForSave(tab);
+        if (ownerProfile) payload.profileId = ownerProfile;
+        if (settingsPersist) {
+            payload.isSettings = true;
+            if (settingsPersist.settingsSection) payload.settingsSection = settingsPersist.settingsSection;
+        }
         const newTabPageState = this._serializeNewTabPageStateForSave(tab);
         if (newTabPageState) payload.newTabPageState = newTabPageState;
         return payload;
@@ -22148,10 +24729,20 @@ class AxisBrowser {
                     : this.resolveTabFaviconForData(tabData) ||
                       (inAiChat ? this.NTP_AI_CHAT_FAVICON : null);
 
+                const isSettingsRow =
+                    tabData.isSettings ||
+                    tabData.url === 'axis://settings' ||
+                    this._settingsUrlLooksLikeSettings(tabData.url);
                 this.tabs.set(tabId, {
                     id: tabId,
                     url: tabData.url || null,
-                    title: inAiChat ? 'AI Chat' : (tabData.customTitle || tabData.title || 'New Tab'),
+                    title: tabData.customTitle
+                        ? tabData.customTitle
+                        : isSettingsRow
+                          ? this.t('chrome.settings')
+                          : inAiChat
+                            ? 'AI Chat'
+                            : tabData.title || 'New Tab',
                     customTitle: tabData.customTitle || null,
                     favicon: resolvedFavicon || (inAiChat ? this.NTP_AI_CHAT_FAVICON : tabData.favicon || null),
                     customIcon: tabData.customIcon || null,
@@ -22163,6 +24754,9 @@ class AxisBrowser {
                     pinned: false,
                     tabGroupId: null,
                     webview: null,
+                    ...(tabData.profileId && String(tabData.profileId) !== String(this.profileId || 'personal')
+                        ? { profileId: String(tabData.profileId) }
+                        : {}),
                     ...(tabData.newTabPageState ? { newTabPageState: tabData.newTabPageState } : {}),
                     ...(Array.isArray(tabData.newTabPageState?.askMessageHistory)
                         ? { newTabAskHistory: tabData.newTabPageState.askMessageHistory.map((m) => ({
@@ -22171,9 +24765,12 @@ class AxisBrowser {
                           })) }
                         : {})
                 });
+                this._applyRestoredSettingsIdentity(this.tabs.get(tabId), tabData);
             }
 
-            this.syncSidebarFromTabGroups();
+            if (!this._suppressTabGroupsAutosave) {
+                this.syncSidebarFromTabGroups();
+            }
         } catch (error) {
             console.error('Failed to load unpinned tabs:', error);
         }
@@ -22238,8 +24835,18 @@ class AxisBrowser {
                 tabElement.dataset.tabId = tabId;
                 
                 const inAiChat = this._savedNewTabInAiChatFromPayload(pinnedData);
+                const isSettingsPin =
+                    pinnedData.isSettings ||
+                    pinnedData.url === 'axis://settings' ||
+                    this._settingsUrlLooksLikeSettings(pinnedData.url);
                 // Use custom title if available, otherwise use saved title
-                const displayTitle = pinnedData.customTitle || (inAiChat ? 'AI Chat' : (pinnedData.title || 'New Tab'));
+                const displayTitle = pinnedData.customTitle
+                    ? pinnedData.customTitle
+                    : isSettingsPin
+                      ? this.t('chrome.settings')
+                      : inAiChat
+                        ? 'AI Chat'
+                        : pinnedData.title || 'New Tab';
                 const iconHTML = this.tabFaviconIconHtml(pinnedData);
                 const resolvedFavicon = pinnedData.customIcon
                     ? null
@@ -22278,6 +24885,9 @@ class AxisBrowser {
                     closed: true,
                     savedLinkUrl: pinnedData.url || null,
                     webview: null, // No webview initially - tab is closed
+                    ...(pinnedData.profileId && String(pinnedData.profileId) !== String(this.profileId || 'personal')
+                        ? { profileId: String(pinnedData.profileId) }
+                        : {}),
                     ...(pinnedData.newTabPageState ? { newTabPageState: pinnedData.newTabPageState } : {}),
                     ...(Array.isArray(pinnedData.newTabPageState?.askMessageHistory)
                         ? {
@@ -22288,7 +24898,13 @@ class AxisBrowser {
                           }
                         : {})
                 });
-                
+                this._applyRestoredSettingsIdentity(this.tabs.get(tabId), pinnedData);
+                const restoredPin = this.tabs.get(tabId);
+                if (restoredPin?.isSettings && !restoredPin.customTitle) {
+                    const pinTitleEl = tabElement.querySelector('.tab-title');
+                    if (pinTitleEl) pinTitleEl.textContent = this.t('chrome.settings');
+                }
+
                 pinnedFrag.appendChild(tabElement);
                 
                 // Set up event listeners
@@ -22335,10 +24951,139 @@ class AxisBrowser {
         this._cancelSidebarPeekHide?.();
         this._clearSidebarSlideOutState(sidebar);
         sidebar.classList.remove('hidden');
-        if (window.electronAPI?.setWindowButtonVisibility) {
-            window.electronAPI.setWindowButtonVisibility(true);
-        }
+        this._syncTopTabBarHiddenChrome?.();
+        this._syncMacWindowButtonVisibility?.(false);
         this.syncMacOSTrafficLayout();
+    }
+
+    normalizeTabBarLayout(raw) {
+        const v = String(raw || '').trim();
+        if (v === 'top' || v === 'bottom' || v === 'side') return v;
+        return 'side';
+    }
+
+    isTabBarHorizontal() {
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        if (layout === 'top' || layout === 'bottom') return true;
+        const mainArea = document.getElementById('main-area');
+        return !!(
+            mainArea?.classList.contains('tab-bar-top') || mainArea?.classList.contains('tab-bar-bottom')
+        );
+    }
+
+    isTabBarBottom() {
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        if (layout === 'bottom') return true;
+        if (layout === 'top' || layout === 'side') return false;
+        return !!document.getElementById('main-area')?.classList.contains('tab-bar-bottom');
+    }
+
+    _ensureNewTabBtnAfterSeparator() {
+        if (!this.isTabBarHorizontal()) return;
+        const container = this.elements?.tabsContainer;
+        const sep = this.elements?.tabsSeparator;
+        const btn = this.elements?.sidebarNewTabBtn;
+        if (!container || !sep || !btn) return;
+        if (sep.parentNode !== container || btn.parentNode !== container) return;
+        if (sep.nextElementSibling !== btn) {
+            sep.insertAdjacentElement('afterend', btn);
+        }
+    }
+
+    _setBottomTrafficReveal(active) {
+        const mainArea = document.getElementById('main-area');
+        if (!mainArea) return;
+        mainArea.classList.toggle('axis-bottom-traffic-reveal', !!active);
+        this._syncMacWindowButtonVisibility?.(
+            !!document.getElementById('sidebar')?.classList.contains('hidden')
+        );
+        if (active) this.syncMacOSTrafficLayout?.();
+        this._scheduleWebviewHostBoundsLiveSync?.();
+    }
+
+    _ensureBottomTrafficHoverStrip(enabled) {
+        const mainArea = document.getElementById('main-area');
+        let strip = document.getElementById('axis-bottom-traffic-hover');
+        if (!enabled) {
+            strip?.remove();
+            document.getElementById('axis-bottom-traffic-spacer')?.remove();
+            if (this._bottomTrafficMoveBound) {
+                document.removeEventListener('mousemove', this._bottomTrafficMoveBound);
+                this._bottomTrafficMoveBound = null;
+            }
+            if (this._bottomTrafficHideTimer) {
+                clearTimeout(this._bottomTrafficHideTimer);
+                this._bottomTrafficHideTimer = null;
+            }
+            this._setBottomTrafficReveal(false);
+            return;
+        }
+        if (!mainArea) return;
+
+        const reveal = () => {
+            if (this._bottomTrafficHideTimer) {
+                clearTimeout(this._bottomTrafficHideTimer);
+                this._bottomTrafficHideTimer = null;
+            }
+            this._setBottomTrafficReveal(true);
+        };
+        const scheduleHide = () => {
+            if (this._bottomTrafficHideTimer) clearTimeout(this._bottomTrafficHideTimer);
+            this._bottomTrafficHideTimer = setTimeout(() => {
+                this._bottomTrafficHideTimer = null;
+                this._setBottomTrafficReveal(false);
+            }, 160);
+        };
+
+        if (!this._bottomTrafficMoveBound) {
+            this._bottomTrafficMoveBound = (e) => {
+                if (!this.isTabBarBottom?.()) return;
+                const y = e.clientY;
+                const revealed = mainArea.classList.contains('axis-bottom-traffic-reveal');
+                const clearance = revealed ? 52 : 16;
+                if (y <= 16) {
+                    reveal();
+                } else if (y > clearance) {
+                    scheduleHide();
+                }
+            };
+        }
+        document.addEventListener('mousemove', this._bottomTrafficMoveBound, { passive: true });
+
+        if (!strip) {
+            strip = document.createElement('div');
+            strip.id = 'axis-bottom-traffic-hover';
+            strip.setAttribute('aria-hidden', 'true');
+            this._bottomTrafficHoverStrip = strip;
+        }
+        if (strip.parentElement !== mainArea) {
+            mainArea.prepend(strip);
+        }
+
+        let spacer = document.getElementById('axis-bottom-traffic-spacer');
+        if (!spacer) {
+            spacer = document.createElement('div');
+            spacer.id = 'axis-bottom-traffic-spacer';
+            spacer.setAttribute('aria-hidden', 'true');
+        }
+        const content = document.getElementById('content-area');
+        if (content && spacer.parentElement !== mainArea) {
+            mainArea.insertBefore(spacer, content);
+        } else if (!content && spacer.parentElement !== mainArea) {
+            mainArea.insertBefore(spacer, mainArea.firstChild);
+        }
+
+        this._setBottomTrafficReveal(false);
+    }
+
+    _syncTopTabBarHiddenChrome() {
+        const mainArea = document.getElementById('main-area');
+        const sidebar = document.getElementById('sidebar');
+        if (!mainArea || !this.isTabBarHorizontal?.()) {
+            mainArea?.classList.remove('tab-bar-hidden');
+            return;
+        }
+        mainArea.classList.toggle('tab-bar-hidden', !!sidebar?.classList.contains('hidden'));
     }
 
     toggleSidebar() {
@@ -22362,16 +25107,55 @@ class AxisBrowser {
         this._clearSidebarSlideOutState(sidebar);
         sidebar.style.animation = '';
 
-        sidebar.classList.toggle('hidden');
+        const horizontal = this.isTabBarHorizontal?.();
+        if (horizontal && closing) {
+            sidebar.classList.add('hidden');
+        } else if (horizontal && !closing) {
+            sidebar.classList.remove('hidden');
+            void sidebar.offsetHeight;
+        } else {
+            sidebar.classList.toggle('hidden');
+        }
 
         const isHidden = sidebar.classList.contains('hidden');
-        if (window.electronAPI && window.electronAPI.setWindowButtonVisibility) {
-            window.electronAPI.setWindowButtonVisibility(!isHidden);
-        }
+        this._syncTopTabBarHiddenChrome?.();
+        this._syncMacWindowButtonVisibility(isHidden);
         // Showing traffic lights again can reset custom inset; re-apply left/right mirror (main resize also does this).
-        if (!isHidden) {
+        if (!this.isTabBarBottom?.() && !isHidden) {
+            this.syncMacOSTrafficLayout();
+        } else if (this.isTabBarBottom?.()) {
             this.syncMacOSTrafficLayout();
         }
+        this.syncTabBarChromeMenuLabels?.();        if (typeof this._syncSidebarResizeHandleLayout === 'function') {
+            this._syncSidebarResizeHandleLayout();
+        }
+        try {
+            this._scheduleWebviewHostBoundsLiveSync?.();
+        } catch (_) {}
+        const collapseMs = 320;
+        requestAnimationFrame(() => {
+            try {
+                this._nudgeWebviewGuestLayout?.();
+            } catch (_) {}
+        });
+        setTimeout(() => {
+            try {
+                this._nudgeWebviewGuestLayout?.();
+                this._splitKickLayoutPainted?.();
+                this._splitSyncGuestFrames?.();
+            } catch (_) {}
+        }, collapseMs);
+        const onEnd = (ev) => {
+            if (ev.propertyName !== 'transform' && ev.propertyName !== 'height' && ev.propertyName !== 'max-height') {
+                return;
+            }
+            sidebar?.removeEventListener('transitionend', onEnd);
+            try {
+                this._splitKickLayoutPainted?.();
+                this._splitSyncGuestFrames?.();
+            } catch (_) {}
+        };
+        sidebar?.addEventListener('transitionend', onEnd);
     }
 
     /** Window-wide sidebar side (left/right) - always read from the global store, not profile settings. */
@@ -22385,26 +25169,47 @@ class AxisBrowser {
         } catch (_) {}
     }
 
-    /** Anchor a fixed popup under a URL bar control, keeping it on screen. */
-    positionUrlBarAnchoredPopup(panel, anchorEl) {
+    /** The page area the address-bar popups must stay inside. */
+    _urlBarPopupFrame() {
+        const page = document.getElementById('webviews-container') || document.getElementById('content-area');
+        const rect = page?.getBoundingClientRect?.();
+        const pad = 8;
+        if (!rect || rect.width < 120) {
+            const width = window.innerWidth || document.documentElement.clientWidth;
+            const height = window.innerHeight || document.documentElement.clientHeight;
+            return { left: pad, right: width - pad, top: pad, bottom: height - pad };
+        }
+        return {
+            left: rect.left + pad,
+            right: rect.right - pad,
+            top: rect.top + pad,
+            bottom: rect.bottom - pad
+        };
+    }
+
+    /** Anchor a fixed popup under a URL bar control, inside the page. */
+    positionUrlBarAnchoredPopup(panel, anchorEl, opts = {}) {
         if (!panel || !anchorEl) return;
         const rect = anchorEl.getBoundingClientRect();
-        const margin = 8;
-        const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
-        const popupWidth = Math.min(340, viewportWidth - margin * 2);
+        const frame = this._urlBarPopupFrame();
+        const maxWidth = Math.max(160, frame.right - frame.left);
+        const preferred = Number(opts.width) || 340;
+        const popupWidth = Math.min(preferred, maxWidth);
         panel.style.width = `${popupWidth}px`;
-        let left = rect.right - popupWidth;
-        if (left < margin) left = rect.left;
-        if (left + popupWidth + margin > viewportWidth) {
-            left = viewportWidth - popupWidth - margin;
-        }
-        left = Math.max(margin, left);
-        panel.style.left = `${left}px`;
-        panel.style.top = `${rect.bottom + margin}px`;
+        let left = rect.left + rect.width / 2 - popupWidth / 2;
+        if (left < frame.left) left = frame.left;
+        if (left + popupWidth > frame.right) left = frame.right - popupWidth;
+        let top = rect.bottom + 8;
+        const maxTop = frame.bottom - 48;
+        if (top > maxTop) top = Math.max(frame.top, rect.top - 8);
+        panel.style.left = `${Math.round(left)}px`;
+        panel.style.top = `${Math.round(top)}px`;
         panel.style.right = 'auto';
+        panel.style.maxHeight = `${Math.max(120, Math.round(frame.bottom - top))}px`;
     }
 
     toggleSidebarPosition() {
+        if (this.isTabBarHorizontal()) return;
         const mainArea = document.getElementById('main-area');
         const sidebar = document.getElementById('sidebar');
         const positionText = document.getElementById('sidebar-position-text');
@@ -22417,13 +25222,13 @@ class AxisBrowser {
         if (next === 'left') {
             mainArea.classList.remove('sidebar-right');
             sidebar.classList.remove('sidebar-right');
-            if (positionText) positionText.textContent = this.t('menu.moveSidebarRight');
-            if (contextText) contextText.textContent = this.t('menu.moveSidebarRight');
+            if (positionText) positionText.textContent = this.t('menu.moveTabBarRight');
+            if (contextText) contextText.textContent = this.t('menu.moveTabBarRight');
         } else {
             mainArea.classList.add('sidebar-right');
             sidebar.classList.add('sidebar-right');
-            if (positionText) positionText.textContent = this.t('menu.moveSidebarLeft');
-            if (contextText) contextText.textContent = this.t('menu.moveSidebarLeft');
+            if (positionText) positionText.textContent = this.t('menu.moveTabBarLeft');
+            if (contextText) contextText.textContent = this.t('menu.moveTabBarLeft');
         }
         if (!this.settings || typeof this.settings !== 'object') this.settings = {};
         this.settings.sidebarPosition = next;
@@ -22432,6 +25237,7 @@ class AxisBrowser {
         });
         this.syncMacOSTrafficLayout();
         this.syncWindowsShellChromeLayout();
+        this.syncTabBarChromeMenuLabels?.();
     }
 
     /** Win32: reserve top inset when the sidebar is under the native caption buttons. */
@@ -22459,17 +25265,682 @@ class AxisBrowser {
         }
     }
 
+    _syncMacWindowButtonVisibility(sidebarHidden) {
+        if (!window.electronAPI?.setWindowButtonVisibility) return;
+        if (this.isTabBarBottom?.()) {
+            const reveal = !!document
+                .getElementById('main-area')
+                ?.classList.contains('axis-bottom-traffic-reveal');
+            window.electronAPI.setWindowButtonVisibility(reveal);
+            return;
+        }
+        window.electronAPI.setWindowButtonVisibility(!sidebarHidden);
+    }
+
     /** macOS: move window controls to top-right when sidebar is right (matches left layout mirrored). */
     syncMacOSTrafficLayout() {
         if (window.electronAPI?.platform !== 'darwin' || !window.electronAPI.setSidebarTrafficLayout) return;
-        window.electronAPI.setSidebarTrafficLayout(this.isSidebarRight()).catch(() => {});
+        const mirror = !this.isTabBarHorizontal() && this.isSidebarRight();
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        window.electronAPI.setSidebarTrafficLayout(mirror, layout).catch(() => {});
+    }
+
+    setTabBarLayoutFromChrome(layout) {
+        const next = this.normalizeTabBarLayout(layout);
+        const cur = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        const nextNorm = this.normalizeTabBarLayout(next);
+        if (cur === nextNorm) return;
+        if (!this.settings || typeof this.settings !== 'object') this.settings = {};
+        this.settings.tabBarLayout = nextNorm;
+        void this.saveSetting('tabBarLayout', next).finally(() => {
+            this._notifySettingsTabWebviewsStoreUpdated?.();
+        });
+        this.applyTabBarLayout();
+    }
+
+    setTabBarSideFromChrome(side) {
+        if (this.isTabBarHorizontal()) return;
+        const next = side === 'right' ? 'right' : 'left';
+        const cur = this.settings?.sidebarPosition === 'right' ? 'right' : 'left';
+        if (cur === next) return;
+        if (!this.settings || typeof this.settings !== 'object') this.settings = {};
+        this.settings.sidebarPosition = next;
+        void this.saveSetting('sidebarPosition', next).finally(() => {
+            this._notifySettingsTabWebviewsStoreUpdated?.();
+        });
+        this.applySidebarPosition();
+        this.syncTabBarChromeMenuLabels?.();
     }
 
     applySidebarZoom() {
         const sidebar = document.getElementById('sidebar');
         if (!sidebar) return;
-        const pct = this._normalizeSidebarZoom(this.settings?.sidebarZoom);
+        const horizontal = this.isTabBarHorizontal?.();
+        const pct = horizontal ? 100 : this._normalizeSidebarZoom(this.settings?.sidebarZoom);
         sidebar.style.setProperty('--sidebar-ui-zoom', String(pct / 100));
+        if (horizontal) {
+            try {
+                this._refreshTabsScrollEdges?.();
+            } catch (_) {}
+            this._scheduleWebviewHostBoundsLiveSync?.();
+            requestAnimationFrame(() => {
+                try {
+                    this._nudgeWebviewGuestLayout?.();
+                } catch (_) {}
+            });
+        }
+    }
+
+    _bindTopTabBarWheelScroll() {
+        const mainArea = document.getElementById('main-area');
+        const section = mainArea?.querySelector('.tabs-section');
+        const container = document.getElementById('tabs-container');
+        if (!section || !container || section.dataset.topWheelBound === '1') return;
+        section.dataset.topWheelBound = '1';
+        section.addEventListener(
+            'wheel',
+            (e) => {
+                if (!this.isTabBarHorizontal?.()) return;
+                if (container.scrollWidth <= container.clientWidth + 2) return;
+                const dy = e.deltaY;
+                const dx = e.deltaX;
+                if (Math.abs(dy) <= Math.abs(dx) || dy === 0) return;
+                e.preventDefault();
+                container.scrollLeft += dy;
+            },
+            { passive: false }
+        );
+    }
+
+    syncTabBarLayoutFromGlobal() {
+        try {
+            const layout = window.electronAPI?.getTabBarLayout?.();
+            if (layout === 'top' || layout === 'bottom' || layout === 'side') {
+                this.settings = this.settings || {};
+                this.settings.tabBarLayout = this.normalizeTabBarLayout(layout);
+            }
+        } catch (_) {}
+    }
+
+    isTabBarTop() {
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        if (layout === 'top') return true;
+        if (layout === 'bottom' || layout === 'side') return false;
+        return !!document.getElementById('main-area')?.classList.contains('tab-bar-top');
+    }
+
+    syncTabBarChromeMenuLabels() {
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        const horizontal = layout === 'top' || layout === 'bottom';
+        const top = layout === 'top';
+        const bottom = layout === 'bottom';
+        const right = this.isSidebarRight();
+        const toggleSpan = document.querySelector('#sidebar-toggle-option span');
+        if (toggleSpan) {
+            toggleSpan.textContent = this.t('menu.toggleTabBar');
+        }
+        const sideLeft = document.getElementById('sidebar-placement-side-left');
+        const sideRight = document.getElementById('sidebar-placement-side-right');
+        const layoutTop = document.getElementById('sidebar-placement-layout-top');
+        const layoutBottom = document.getElementById('sidebar-placement-layout-bottom');
+        const layoutSide = document.getElementById('sidebar-placement-layout-side');
+        sideLeft?.classList.toggle('hidden', horizontal);
+        sideRight?.classList.toggle('hidden', horizontal);
+        layoutTop?.classList.toggle('hidden', !horizontal);
+        layoutBottom?.classList.toggle('hidden', !horizontal);
+        layoutSide?.classList.toggle('hidden', horizontal);
+        sideLeft?.classList.toggle('is-active', !horizontal && !right);
+        sideRight?.classList.toggle('is-active', !horizontal && right);
+        layoutTop?.classList.toggle('is-active', top);
+        layoutBottom?.classList.toggle('is-active', bottom);
+        layoutSide?.classList.toggle('is-active', layout === 'side');
+        const positionText = document.getElementById('sidebar-position-text');
+        if (positionText && !horizontal) {
+            positionText.textContent = this.t(right ? 'menu.tabBarOnRight' : 'menu.tabBarOnLeft');
+        }
+    }
+
+    _ensureTopTabBarProfileLead(isTop) {
+        const scale = document.getElementById('sidebar-scale');
+        const footer = scale?.querySelector(':scope > .sidebar-section.sidebar-footer');
+        const profileRow = document.getElementById('sidebar-profile-footer');
+        const updateBanner = document.getElementById('sidebar-update-banner');
+        const mediaDock = document.getElementById('sidebar-media-dock');
+        const existingLead = document.getElementById('axis-tab-bar-profile-lead');
+        const chrome = [updateBanner, mediaDock, profileRow].filter(Boolean);
+
+        if (!isTop) {
+            if (footer && chrome.length) {
+                let previous = null;
+                for (const el of chrome) {
+                    if (previous && previous.parentElement === footer) previous.after(el);
+                    else footer.insertBefore(el, footer.firstChild);
+                    previous = el;
+                }
+            }
+            existingLead?.remove();
+            return;
+        }
+        if (!scale || !profileRow) return;
+
+        let lead = existingLead;
+        if (!lead) {
+            lead = document.createElement('div');
+            lead.id = 'axis-tab-bar-profile-lead';
+            lead.className = 'axis-tab-bar-profile-lead';
+        }
+        const sidebar = document.getElementById('sidebar');
+        const host = sidebar || scale;
+        if (lead.parentElement !== host) {
+            host.appendChild(lead);
+        }
+        for (const el of chrome) {
+            if (el.parentElement !== lead) lead.appendChild(el);
+        }
+    }
+
+    _applyTabGroupContentLayoutState(container, group) {
+        if (!container || !group) return;
+        const isHorizontal = this.isTabBarHorizontal?.();
+        const groupEl = container.closest('.tab-group');
+        if (groupEl?.classList.contains('toggling')) return;
+        groupEl?.classList.remove('toggling');
+        try {
+            container.getAnimations?.().forEach((a) => {
+                try {
+                    a.cancel();
+                } catch (_) {}
+            });
+        } catch (_) {}
+
+        container.style.transition = 'none';
+
+        if (group.tabIds.length === 0) {
+            if (this._pendingEmptyGroupCollapseId === group.id) {
+                container.classList.add('open');
+                if (isHorizontal) {
+                    container.style.display = 'inline-flex';
+                    container.style.visibility = 'visible';
+                    container.style.opacity = '1';
+                    container.style.maxWidth = 'none';
+                    container.style.width = '';
+                    container.style.maxHeight = '';
+                } else {
+                    container.style.display = 'flex';
+                    container.style.visibility = 'visible';
+                    container.style.opacity = '1';
+                    container.style.maxHeight = 'none';
+                    container.style.maxWidth = '';
+                }
+                container.style.padding = '';
+            } else {
+                container.classList.remove('open');
+                container.style.display = 'none';
+                container.style.visibility = 'hidden';
+                container.style.opacity = '0';
+                container.style.maxHeight = isHorizontal ? '' : '0';
+                container.style.maxWidth = isHorizontal ? '0' : '';
+                if (isHorizontal) container.style.width = '0';
+            }
+            requestAnimationFrame(() => container.style.removeProperty('transition'));
+            return;
+        }
+
+        const isOpen = !!(group.open && group.tabIds.length > 0);
+        container.classList.toggle('open', isOpen);
+
+        container.style.removeProperty('flex-basis');
+        container.style.removeProperty('flex-grow');
+        container.style.removeProperty('flex-shrink');
+        if (isHorizontal) {
+            container.style.maxHeight = '';
+            container.style.padding = '';
+            if (isOpen) {
+                container.style.display = 'inline-flex';
+                container.style.visibility = 'visible';
+                container.style.opacity = '1';
+                container.style.maxWidth = 'none';
+                container.style.removeProperty('width');
+                container.style.removeProperty('min-width');
+            } else {
+                container.style.display = 'none';
+                container.style.visibility = 'hidden';
+                container.style.opacity = '';
+                container.style.maxWidth = '0';
+                container.style.width = '0';
+                requestAnimationFrame(() => {
+                    container.style.removeProperty('width');
+                    container.style.removeProperty('max-width');
+                    container.style.removeProperty('flex-basis');
+                });
+            }
+        } else {
+            container.style.removeProperty('width');
+            container.style.removeProperty('min-width');
+            container.style.removeProperty('max-width');
+            container.style.visibility = '';
+            container.style.display = 'flex';
+            container.style.maxHeight = isOpen ? '9999px' : '0';
+            container.style.opacity = isOpen ? '1' : '0';
+        }
+        requestAnimationFrame(() => container.style.removeProperty('transition'));
+    }
+
+    _resetTabGroupContentInlineLayout(content) {
+        if (!content) return;
+        const props = [
+            'display',
+            'visibility',
+            'opacity',
+            'max-width',
+            'max-height',
+            'width',
+            'min-width',
+            'flex-basis',
+            'flex-grow',
+            'flex-shrink',
+            'padding',
+            'overflow',
+            'transition',
+            'position',
+            'left',
+            'top',
+            'height'
+        ];
+        for (const p of props) {
+            try {
+                content.style.removeProperty(p);
+            } catch (_) {}
+        }
+    }
+
+    _reconcileTabGroupsForTabBarLayout() {
+        for (const el of document.querySelectorAll('#tabs-container .tab-group')) {
+            const groupId = el.getAttribute('data-tab-group-id');
+            if (groupId != null) this._bumpTabGroupAnimToken?.(groupId);
+            el.classList.remove('toggling');
+            const content = el.querySelector('.tab-group-content');
+            if (!content) continue;
+            try {
+                content.getAnimations?.().forEach((a) => {
+                    try {
+                        a.cancel();
+                    } catch (_) {}
+                });
+            } catch (_) {}
+            this._resetTabGroupContentInlineLayout(content);
+        }
+        for (const group of this.tabGroups?.values() || []) {
+            const el = this._findTabGroupElementInProfileScope?.(group.id);
+            const content = el?.querySelector('.tab-group-content');
+            if (content) this._applyTabGroupContentLayoutState(content, group);
+        }
+    }
+
+    applyTabBarTools() {
+        const clear = this.settings?.showTabBarClear !== false;
+        document.body?.classList.add('axis-hide-tab-tidy');
+        document.body?.classList.toggle('axis-hide-tab-clear', !clear);
+    }
+
+    applyPageFill() {
+        const on = this.settings?.pageFill === true;
+        document.body?.classList.toggle('page-fill', on);
+        const nudge = () => {
+            try {
+                this._nudgeWebviewGuestLayout?.();
+                this._splitScheduleRefresh?.();
+            } catch (_) {}
+        };
+        nudge();
+        clearTimeout(this._pageFillNudgeTimer);
+        this._pageFillNudgeTimer = setTimeout(nudge, 440);
+    }
+
+    applyUrlBarStyle() {
+        const float = this.settings?.urlBarStyle === 'float';
+        document.body?.classList.toggle('url-bar-float', float);
+        if (!float) {
+            document.body?.classList.remove('url-bar-float-open');
+            this._cancelUrlBarFloatHide?.();
+        }
+        this.setupUrlBarFloatPeek();
+        if (float && this._urlBarFloatHasPage?.()) {
+            this.elements?.webviewUrlBar?.classList.remove('hidden');
+            const hit = document.getElementById('url-bar-float-hit');
+            const bar = this.elements?.webviewUrlBar;
+            if (hit?.matches(':hover') || bar?.matches(':hover') || bar?.contains(document.activeElement)) {
+                this._showUrlBarFloat?.();
+            }
+        } else if (float) {
+            document.body?.classList.remove('url-bar-float-open');
+        }
+        try {
+            this._nudgeWebviewGuestLayout?.();
+            this._splitScheduleRefresh?.();
+            this._syncExtensionStoreBarToCurrentTab?.();
+        } catch (_) {}
+    }
+
+    _urlBarFloatShouldStayOpen() {
+        if (!document.body?.classList.contains('url-bar-float')) return false;
+        const b = document.body;
+        if (
+            b.classList.contains('downloads-popup-open') ||
+            b.classList.contains('extensions-menu-open') ||
+            b.classList.contains('security-panel-open') ||
+            b.classList.contains('adblock-panel-open') ||
+            b.classList.contains('url-bar-zoom-panel-open')
+        ) {
+            return true;
+        }
+        const menu = document.getElementById('axis-split-menu');
+        if (menu && !menu.hidden) return true;
+        const bar = document.getElementById('webview-url-bar');
+        if (bar?.matches(':focus-within')) return true;
+        return false;
+    }
+
+    _urlBarFloatHasPage() {
+        if (document.body?.classList.contains('chrome-no-tabs')) return false;
+        const id = this._normalizeTabMapKey(this.currentTab);
+        if (id == null || !this.tabs?.has(id)) return false;
+        const tab = this.tabs.get(id);
+        if (!tab || tab.closed) return false;
+        const url = String(tab.url || tab.pendingUrl || '').trim();
+        return !!url && url !== 'about:blank';
+    }
+
+    _syncUrlBarFloatOpenState() {
+        if (!document.body?.classList.contains('url-bar-float')) return;
+        if (!this._urlBarFloatHasPage()) {
+            document.body.classList.remove('url-bar-float-open');
+            return;
+        }
+        const bar = document.getElementById('webview-url-bar');
+        const hit = document.getElementById('url-bar-float-hit');
+        const hovering = !!(bar?.matches(':hover') || hit?.matches(':hover') || bar?.contains(document.activeElement));
+        if (this._urlBarFloatShouldStayOpen() || hovering) {
+            document.body.classList.add('url-bar-float-open');
+        }
+    }
+
+    setupUrlBarFloatPeek() {
+        const container = document.querySelector('.webview-container');
+        if (!container) return;
+
+        let hit = document.getElementById('url-bar-float-hit');
+        const float = this.settings?.urlBarStyle === 'float';
+
+        if (!float) {
+            hit?.remove();
+            this._urlBarFloatHitEl = null;
+            if (this._urlBarFloatPanelObs) {
+                this._urlBarFloatPanelObs.disconnect();
+                this._urlBarFloatPanelObs = null;
+            }
+            return;
+        }
+
+        if (!hit) {
+            hit = document.createElement('div');
+            hit.id = 'url-bar-float-hit';
+            hit.setAttribute('aria-hidden', 'true');
+            container.insertBefore(hit, container.firstChild);
+        } else if (hit.parentElement !== container) {
+            container.insertBefore(hit, container.firstChild);
+        }
+        this._urlBarFloatHitEl = hit;
+
+        const bar = () => document.getElementById('webview-url-bar');
+
+        if (!this._urlBarFloatPeekReady) {
+            this._urlBarFloatPeekReady = true;
+
+            const cancelHide = () => {
+                if (this._urlBarFloatHideTimer) {
+                    clearTimeout(this._urlBarFloatHideTimer);
+                    this._urlBarFloatHideTimer = null;
+                }
+            };
+            this._cancelUrlBarFloatHide = cancelHide;
+
+            const scheduleHide = () => {
+                if (!document.body.classList.contains('url-bar-float')) return;
+                if (this._urlBarFloatShouldStayOpen()) return;
+                cancelHide();
+                this._urlBarFloatHideTimer = setTimeout(() => {
+                    this._urlBarFloatHideTimer = null;
+                    if (this._urlBarFloatShouldStayOpen()) return;
+                    const barEl = bar();
+                    const hitEl = document.getElementById('url-bar-float-hit');
+                    const over =
+                        barEl?.matches(':hover') ||
+                        hitEl?.matches(':hover') ||
+                        barEl?.contains(document.activeElement);
+                    if (over) return;
+                    this._urlBarFloatIgnoreHitUntil = performance.now() + 180;
+                    document.body.classList.remove('url-bar-float-open');
+                }, 32);
+            };
+            this._scheduleUrlBarFloatHide = scheduleHide;
+
+            const show = (fromHit) => {
+                if (fromHit === true && performance.now() < (this._urlBarFloatIgnoreHitUntil || 0)) return;
+                if (!document.body.classList.contains('url-bar-float')) return;
+                if (!this._urlBarFloatHasPage()) {
+                    document.body.classList.remove('url-bar-float-open');
+                    return;
+                }
+                const urlBar = bar();
+                if (urlBar) urlBar.classList.remove('hidden');
+                if (!urlBar || urlBar.classList.contains('hidden')) return;
+                cancelHide();
+                this._urlBarFloatIgnoreHitUntil = 0;
+                document.body.classList.add('url-bar-float-open');
+            };
+            this._showUrlBarFloat = show;
+
+            const leavingToBar = (e) => {
+                const next = e.relatedTarget;
+                if (!next || next.nodeType !== 1) return false;
+                const urlBar = bar();
+                const hitEl = document.getElementById('url-bar-float-hit');
+                return !!(urlBar?.contains(next) || hitEl?.contains(next));
+            };
+            this._urlBarFloatOnEnter = (fromHit) => show(fromHit === true);
+            this._urlBarFloatOnLeave = (e) => {
+                if (leavingToBar(e)) return;
+                scheduleHide();
+            };
+
+            const releaseIfLeft = () => {
+                if (this._urlBarFloatShouldStayOpen()) return;
+                cancelHide();
+                document.body.classList.remove('url-bar-float-open');
+            };
+            window.addEventListener('blur', releaseIfLeft);
+            document.documentElement.addEventListener('pointerleave', (e) => {
+                if (e.relatedTarget) return;
+                releaseIfLeft();
+            });
+
+            document.getElementById('webviews-container')?.addEventListener('pointerenter', () => {
+                if (!document.body.classList.contains('url-bar-float-open')) return;
+                scheduleHide();
+            });
+        }
+
+        if (hit.dataset.peekBound !== '1') {
+            hit.dataset.peekBound = '1';
+            hit.addEventListener('pointerenter', () => this._urlBarFloatOnEnter?.(true));
+            hit.addEventListener('pointerleave', (e) => this._urlBarFloatOnLeave?.(e));
+        }
+
+        const urlBar = bar();
+        if (urlBar && urlBar.dataset.floatPeekBound !== '1') {
+            urlBar.dataset.floatPeekBound = '1';
+            urlBar.addEventListener('pointerenter', () => this._urlBarFloatOnEnter?.());
+            urlBar.addEventListener('pointerleave', (e) => this._urlBarFloatOnLeave?.(e));
+            urlBar.addEventListener('focusin', () => this._showUrlBarFloat?.());
+            urlBar.addEventListener('focusout', () => {
+                setTimeout(() => {
+                    if (this._urlBarFloatShouldStayOpen()) return;
+                    if (urlBar.matches(':hover') || urlBar.contains(document.activeElement)) return;
+                    this._scheduleUrlBarFloatHide?.();
+                }, 0);
+            });
+        }
+        this._syncUrlBarFloatOpenState();
+    }
+
+    applyTabBarLayout() {
+        const mainArea = document.getElementById('main-area');
+        const sidebar = document.getElementById('sidebar');
+        const tabsContainer = document.getElementById('tabs-container');
+        const hoverArea = document.getElementById('sidebar-hover-area');
+        const wasHorizontal =
+            !!mainArea?.classList.contains('tab-bar-top') || !!mainArea?.classList.contains('tab-bar-bottom');
+        this.syncTabBarLayoutFromGlobal();
+        const layout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        if (this.settings) this.settings.tabBarLayout = layout;
+        const isTop = layout === 'top';
+        const isBottom = layout === 'bottom';
+        const isHorizontal = layout === 'top' || layout === 'bottom';
+        mainArea?.classList.toggle('tab-bar-top', isTop);
+        mainArea?.classList.toggle('tab-bar-bottom', isBottom);
+        this._syncTopTabBarHiddenChrome?.();
+        document.documentElement.classList.toggle('axis-tab-bar-top', isTop);
+        document.documentElement.classList.toggle('axis-tab-bar-bottom', isBottom);
+        document.documentElement.classList.toggle('axis-tab-bar-horizontal', isHorizontal);
+        hoverArea?.classList.toggle('tab-bar-hover', isTop);
+        hoverArea?.classList.toggle('tab-bar-hover-bottom', isBottom);
+        try {
+            this._ensureBottomTrafficHoverStrip?.(isBottom);
+        } catch (_) {}
+        if (tabsContainer) {
+            tabsContainer.classList.toggle('vertical', !isHorizontal);
+            tabsContainer.classList.toggle('horizontal', isHorizontal);
+        }
+        if (sidebar) {
+            if (isHorizontal) {
+                sidebar.style.removeProperty('width');
+                sidebar.style.removeProperty('min-width');
+                sidebar.style.removeProperty('max-width');
+            } else if (wasHorizontal) {
+                sidebar.style.removeProperty('height');
+                sidebar.style.removeProperty('min-height');
+                sidebar.style.removeProperty('max-height');
+                sidebar.style.removeProperty('margin-bottom');
+                sidebar.style.removeProperty('padding');
+                sidebar.style.removeProperty('padding-top');
+                sidebar.style.removeProperty('padding-bottom');
+                const w = sidebar.getBoundingClientRect().width;
+                if (!w || w < 80) {
+                    sidebar.style.setProperty('width', '280px');
+                }
+            }
+        }
+        if (!isHorizontal && wasHorizontal) {
+            try {
+                this.applySidebarPosition();
+            } catch (_) {}
+        }
+        try {
+            if (!isHorizontal) {
+                this._ensureTopTabBarProfileLead(false);
+            }
+        } catch (_) {}
+        try {
+            if (isHorizontal) {
+                this.unwrapProfileSwipeChrome?.();
+            } else {
+                this.ensureProfileSwipeChrome?.();
+            }
+        } catch (_) {}
+        try {
+            if (isHorizontal) {
+                this._ensureTopTabBarProfileLead(true);
+            }
+        } catch (_) {}
+        this.syncMacOSTrafficLayout();
+        this.syncWindowsShellChromeLayout();
+        this._syncMacWindowButtonVisibility?.(!!sidebar?.classList.contains('hidden'));
+        try {
+            this.applySidebarZoom?.();
+        } catch (_) {}
+        this.updatePinnedSeparatorVisibility?.();
+        const relayoutTabGroups = () => {
+            try {
+                this.syncSidebarFromTabGroups?.({ force: true, preferDom: false });
+            } catch (_) {
+                try {
+                    this.renderTabGroups?.();
+                } catch (_) {}
+            }
+            try {
+                this._syncTabGroupsPresentationFromState?.();
+            } catch (_) {}
+            try {
+                this._reconcileTabGroupsForTabBarLayout();
+            } catch (_) {}
+        };
+        relayoutTabGroups();
+        try {
+            this._ensureNewTabBtnAfterSeparator?.();
+        } catch (_) {}
+        if (wasHorizontal !== isHorizontal) {
+            requestAnimationFrame(() => {
+                relayoutTabGroups();
+                try {
+                    this._nudgeWebviewGuestLayout?.();
+                } catch (_) {}
+            });
+            setTimeout(() => {
+                try {
+                    relayoutTabGroups();
+                } catch (_) {}
+            }, 0);
+            setTimeout(() => {
+                try {
+                    relayoutTabGroups();
+                } catch (_) {}
+            }, 120);
+        }
+        try {
+            this._refreshTabsScrollEdges?.();
+        } catch (_) {}
+        if (typeof this._syncSidebarResizeHandleLayout === 'function') {
+            this._syncSidebarResizeHandleLayout();
+        }
+        try {
+            this._cancelProfilePointerSwipe?.();
+        } catch (_) {}
+        document.getElementById('sidebar')?.classList.remove('is-profile-swiping');        this.syncTabBarChromeMenuLabels?.();
+        try {
+            this._refreshSidebarDragHandlers?.();
+        } catch (_) {}
+        if (isHorizontal) {
+            try {
+                this._bindTopTabBarWheelScroll?.();
+            } catch (_) {}
+        }
+        this._scheduleWebviewHostBoundsLiveSync?.();
+        requestAnimationFrame(() => {
+            this._scheduleWebviewHostBoundsLiveSync?.();
+            try {
+                this._nudgeWebviewGuestLayout?.();
+            } catch (_) {}
+        });
+        const collapseMs = 320;
+        setTimeout(() => {
+            try {
+                this._nudgeWebviewGuestLayout?.();
+            } catch (_) {}
+            if (typeof this._syncSidebarResizeHandleLayout === 'function') {
+                this._syncSidebarResizeHandleLayout();
+            }
+        }, collapseMs);
     }
 
     applySidebarPosition() {
@@ -22479,21 +25950,27 @@ class AxisBrowser {
         const contextText = document.getElementById('sidebar-position-context-text');
         
         this.syncSidebarPositionFromGlobal();
+        if (this.isTabBarHorizontal()) {
+            mainArea?.classList.remove('sidebar-right');
+            sidebar?.classList.remove('sidebar-right');
+            return;
+        }
         const position = this.settings?.sidebarPosition === 'right' ? 'right' : 'left';
         
         if (position === 'right') {
             mainArea.classList.add('sidebar-right');
             sidebar.classList.add('sidebar-right');
-            if (positionText) positionText.textContent = this.t('menu.moveSidebarLeft');
-            if (contextText) contextText.textContent = this.t('menu.moveSidebarLeft');
+            if (positionText) positionText.textContent = this.t('menu.moveTabBarLeft');
+            if (contextText) contextText.textContent = this.t('menu.moveTabBarLeft');
         } else {
             mainArea.classList.remove('sidebar-right');
             sidebar.classList.remove('sidebar-right');
-            if (positionText) positionText.textContent = this.t('menu.moveSidebarRight');
-            if (contextText) contextText.textContent = this.t('menu.moveSidebarRight');
+            if (positionText) positionText.textContent = this.t('menu.moveTabBarRight');
+            if (contextText) contextText.textContent = this.t('menu.moveTabBarRight');
         }
         this.syncMacOSTrafficLayout();
         this.syncWindowsShellChromeLayout();
+        this.syncTabBarChromeMenuLabels?.();
         if (typeof this._syncSidebarResizeHandleLayout === 'function') {
             this._syncSidebarResizeHandleLayout();
         }
@@ -22718,10 +26195,16 @@ class AxisBrowser {
     setupSidebarSlideBack() {
         const hoverArea = document.getElementById('sidebar-hover-area');
         const sidebar = document.getElementById('sidebar');
+        const mainArea = document.getElementById('main-area');
 
         let peekHideTimer = null;
 
         if (!hoverArea || !sidebar) return;
+
+        const isHorizontalTabBarPeek = () =>
+            this.isTabBarHorizontal?.() ||
+            mainArea?.classList.contains('tab-bar-top') ||
+            mainArea?.classList.contains('tab-bar-bottom');
 
         const cancelPeekHide = () => {
             if (peekHideTimer) {
@@ -22742,9 +26225,9 @@ class AxisBrowser {
                 }
                 this._clearSidebarSlideOutState(sidebar);
                 sidebar.classList.add('hidden');
-                if (window.electronAPI?.setWindowButtonVisibility) {
-                    window.electronAPI.setWindowButtonVisibility(false);
-                }
+                this._syncTopTabBarHiddenChrome?.();
+                this._syncMacWindowButtonVisibility(true);                this._scheduleWebviewHostBoundsLiveSync?.();
+                this._splitKickLayoutPainted?.();
             }
         };
 
@@ -22762,11 +26245,11 @@ class AxisBrowser {
 
             this._sidebarHoverPeek = true;
             sidebar.classList.remove('hidden');
+            this._syncTopTabBarHiddenChrome?.();
 
-            if (window.electronAPI?.setWindowButtonVisibility) {
-                window.electronAPI.setWindowButtonVisibility(true);
-            }
-            this.syncMacOSTrafficLayout();
+            this._syncMacWindowButtonVisibility(false);
+            this.syncMacOSTrafficLayout();            this._scheduleWebviewHostBoundsLiveSync?.();
+            this._splitKickLayoutPainted?.();
         };
 
         hoverArea.addEventListener('mouseenter', revealSidebarPeek);
@@ -23115,8 +26598,8 @@ class AxisBrowser {
                         
                         return {
                             text: text,
-                            x: rect.left - 2, // Slightly to the left of selection edge
-                            y: rect.top - 34,
+                            x: rect.left + rect.width / 2,
+                            y: rect.top,
                             width: rect.width,
                             height: rect.height
                         };
@@ -23185,9 +26668,13 @@ class AxisBrowser {
                 return;
             }
             const webviewRect = webview.getBoundingClientRect();
+            const gap = 10;
+            const btnH = aiButton.offsetHeight || 36;
             viewportX = webviewRect.left + x;
-            viewportY = Math.max(8, webviewRect.top + y);
+            viewportY = Math.max(8, webviewRect.top + y - gap - btnH);
         }
+        const btnW = aiButton.offsetWidth || 72;
+        viewportX = Math.max(8, viewportX - btnW / 2);
         const wasHidden = aiButton.classList.contains('hidden');
         const lastX = this.aiSelectionState?._lastX;
         const lastY = this.aiSelectionState?._lastY;
@@ -23504,6 +26991,35 @@ class AxisBrowser {
     }
 
     // AI Chat Panel Setup
+    _mergeAiProvidersPreservingKeys(prevList, nextList) {
+        if (typeof AxisAiProviders === 'undefined') return Array.isArray(nextList) ? nextList : [];
+        const prev = Array.isArray(prevList) ? prevList : [];
+        const next = Array.isArray(nextList) ? nextList : [];
+        const prevById = new Map(prev.map((p) => [String(p?.id || '').trim(), p]).filter(([id]) => id));
+        const out = [];
+        for (const raw of next) {
+            if (!raw || typeof raw !== 'object') continue;
+            const id = String(raw.id || '').trim();
+            const prevEntry = id ? prevById.get(id) : null;
+            let apiKey = AxisAiProviders.unwrapApiKey(raw.apiKey);
+            if (!apiKey && prevEntry) apiKey = AxisAiProviders.unwrapApiKey(prevEntry.apiKey);
+            const merged = {
+                ...(prevEntry && typeof prevEntry === 'object' ? prevEntry : {}),
+                ...raw,
+                apiKey
+            };
+            const entry = AxisAiProviders.sanitizeEntry(merged);
+            if (entry) out.push(entry);
+        }
+        const keep = new Set(out.map((p) => String(p?.id || '').trim()).filter(Boolean));
+        if (this._aiOpenedKeysByProviderId) {
+            for (const id of Object.keys(this._aiOpenedKeysByProviderId)) {
+                if (!keep.has(id)) delete this._aiOpenedKeysByProviderId[id];
+            }
+        }
+        return out;
+    }
+
     getAiProviderState() {
         if (typeof AxisAiProviders === 'undefined') {
             const legacy = String(this.settings?.groqApiKey || this.aiChatApiKey || '').trim();
@@ -23527,17 +27043,55 @@ class AxisBrowser {
             const st = this.getAiProviderState();
             return st.aiProviders[0] || null;
         }
-        const entry = AxisAiProviders.getActiveEntry(this.settings);
-        if (entry?.apiKey && this._aiProviderKeyLooksSealed(entry.apiKey)) {
-            void this.loadSettings().then(() => this.syncAiProviderFromSettings?.());
-            return null;
+        let entry = AxisAiProviders.getActiveEntry(this.settings);
+        if (!entry) return null;
+        let key = AxisAiProviders.unwrapApiKey(entry.apiKey);
+        if (!key) return null;
+        if (this._aiProviderKeyLooksSealed(key)) {
+            const cached = this._aiOpenedKeysByProviderId?.[entry.id];
+            if (cached && String(cached).trim()) key = cached;
+            else if (this._aiUnsealTriedKey === key) {
+                return { ...entry, apiKey: key };
+            } else {
+                this._aiUnsealTriedKey = key;
+                void this.syncAiProviderFromSettings?.().then(() => {
+                    const again = this.getActiveAiProvider();
+                    if (again?.id) {
+                        this._aiOpenedKeysByProviderId = this._aiOpenedKeysByProviderId || {};
+                        this._aiOpenedKeysByProviderId[again.id] = AxisAiProviders.unwrapApiKey(again.apiKey);
+                    }
+                    this._refreshAiChatKeyUi?.();
+                });
+                return { ...entry, apiKey: key };
+            }
         }
+        this._aiOpenedKeysByProviderId = this._aiOpenedKeysByProviderId || {};
+        this._aiOpenedKeysByProviderId[entry.id] = key;
+        if (key !== entry.apiKey) entry = { ...entry, apiKey: key };
         return entry;
     }
 
     hasAiApiKey() {
+        if (typeof AxisAiProviders !== 'undefined' && Array.isArray(this.settings?.aiProviders)) {
+            const hasStored = this.settings.aiProviders.some((p) => {
+                const k = AxisAiProviders.unwrapApiKey(p?.apiKey);
+                return !!(
+                    k &&
+                    (k.length > 6 || this._aiProviderKeyLooksSealed(k))
+                );
+            });
+            if (hasStored) {
+                const entry = this.getActiveAiProvider();
+                if (entry?.apiKey) return true;
+                if (hasStored) return true;
+            }
+        }
         const entry = this.getActiveAiProvider();
-        return !!(entry?.apiKey && String(entry.apiKey).trim());
+        const key =
+            typeof AxisAiProviders !== 'undefined'
+                ? AxisAiProviders.unwrapApiKey(entry?.apiKey)
+                : String(entry?.apiKey || '').trim();
+        return !!(key && key.length > 0);
     }
 
     getActiveAiProviderLabel() {
@@ -23546,8 +27100,27 @@ class AxisBrowser {
     }
 
     async _completeAiChat(messages, options = {}, onStream) {
-        const entry = this._resolveAiChatProviderEntry();
-        if (!entry?.apiKey) {
+        await this.syncAiProviderFromSettings?.();
+        let entry = this._resolveAiChatProviderEntry();
+        if (typeof AxisAiProviders !== 'undefined' && entry) {
+            const id = String(entry.id || '').trim();
+            const cached = id ? this._aiOpenedKeysByProviderId?.[id] : '';
+            let key = cached && String(cached).trim()
+                ? String(cached).trim()
+                : AxisAiProviders.unwrapApiKey(entry.apiKey);
+            if (!key && this._aiProviderKeyLooksSealed(entry.apiKey)) {
+                await this.syncAiProviderFromSettings?.();
+                entry = this._resolveAiChatProviderEntry();
+                const id2 = String(entry?.id || '').trim();
+                const cached2 = id2 ? this._aiOpenedKeysByProviderId?.[id2] : '';
+                key =
+                    cached2 && String(cached2).trim()
+                        ? String(cached2).trim()
+                        : AxisAiProviders.unwrapApiKey(entry?.apiKey);
+            }
+            if (key) entry = { ...entry, apiKey: key };
+        }
+        if (!entry?.apiKey || !String(AxisAiProviders?.unwrapApiKey?.(entry.apiKey) || entry.apiKey).trim()) {
             throw new Error(this.t('ai.needKey'));
         }
         if (typeof AxisAiProviders === 'undefined') {
@@ -23573,9 +27146,65 @@ class AxisBrowser {
         this.syncAiProviderFromSettings();
     }
 
-    syncAiProviderFromSettings() {
+    async syncAiProviderFromSettings() {
+        try {
+            const cred = await window.electronAPI?.getAiChatCredentials?.();
+            if (cred && Array.isArray(cred.aiProviders)) {
+                this.settings = this.settings || {};
+                this.settings.aiProviders = this._mergeAiProvidersPreservingKeys(
+                    this.settings.aiProviders,
+                    cred.aiProviders
+                );
+                if (cred.activeAiProviderId) {
+                    this.settings.activeAiProviderId = cred.activeAiProviderId;
+                }
+                this._aiOpenedKeysByProviderId = this._aiOpenedKeysByProviderId || {};
+                for (const p of cred.aiProviders) {
+                    const id = String(p?.id || '').trim();
+                    const k = AxisAiProviders?.unwrapApiKey?.(p?.apiKey);
+                    if (id && k && !this._aiProviderKeyLooksSealed(k)) {
+                        this._aiOpenedKeysByProviderId[id] = k;
+                    }
+                }
+            }
+        } catch (_) {}
+        const sealed =
+            Array.isArray(this.settings?.aiProviders) &&
+            this.settings.aiProviders.some((p) =>
+                this._aiProviderKeyLooksSealed(AxisAiProviders?.unwrapApiKey?.(p?.apiKey) || p?.apiKey)
+            );
+        if (sealed) {
+            if (this._aiProviderResealLoadInFlight) return;
+            this._aiProviderResealLoadInFlight = true;
+            try {
+                await this.loadSettings();
+            } catch (_) {}
+            this._aiProviderResealLoadInFlight = false;
+        }
+        this._syncAiProviderFromSettingsInner();
+    }
+
+    _syncAiProviderFromSettingsInner() {
+        if (typeof AxisAiProviders !== 'undefined' && Array.isArray(this.settings?.aiProviders)) {
+            const prev = this.settings.aiProviders;
+            const norm = AxisAiProviders.normalizeSettings(this.settings);
+            if (norm.aiProviders.length) {
+                this.settings.aiProviders = this._mergeAiProvidersPreservingKeys(
+                    prev,
+                    norm.aiProviders
+                );
+                this.settings.activeAiProviderId = norm.activeAiProviderId;
+            } else if (!prev?.length) {
+                this.settings.aiProviders = [];
+                this.settings.activeAiProviderId = norm.activeAiProviderId;
+            }
+        }
         const entry = this.getActiveAiProvider();
-        this.aiChatApiKey = entry?.apiKey ? String(entry.apiKey).trim() : '';
+        const key =
+            typeof AxisAiProviders !== 'undefined'
+                ? AxisAiProviders.unwrapApiKey(entry?.apiKey)
+                : String(entry?.apiKey || '').trim();
+        this.aiChatApiKey = key || '';
         this.updateAIChatSetupState();
         this._syncAiChatImageAttachUi();
         void this.refreshAiModelSelectors(false);
@@ -25147,6 +28776,15 @@ class AxisBrowser {
                 this._nudgeWebviewGuestLayout();
                 this._syncGuestWindowResizeEvent();
                 this._maybeRebindStaleGuestLayout();
+                const afterTab = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
+                if (afterTab?.isSettings || afterTab?.url === 'axis://settings') {
+                    this._setUrlBarInternalShellMode('settings');
+                    this.applyInternalShellUrlBarStyle();
+                    this._forceGuestLayoutSync?.();
+                    try {
+                        this._splitKickLayoutPainted?.();
+                    } catch (_) {}
+                }
             }, slideMs);
         }
 
@@ -25625,18 +29263,30 @@ class AxisBrowser {
         s = s.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
         s = s.replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
         s = s.replace(/(^|[^_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+        const safeAiHref = (raw) => {
+            try {
+                const decoded = String(raw).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+                const parsed = new URL(decoded);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+                return this.escapeHtmlAttribute(parsed.href);
+            } catch (_) {
+                return '';
+            }
+        };
         s = s.replace(
             /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
             (_, label, url) => {
-                const safeUrl = url.replace(/"/g, '&quot;');
-                return `<a class="axis-ai-md-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+                const href = safeAiHref(url);
+                if (!href) return label;
+                return `<a class="axis-ai-md-link" href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`;
             }
         );
         s = s.replace(
             /(^|[\s(])((https?:\/\/)[^\s<]+[^\s<.,;:!?)\]'"])/g,
             (match, prefix, url) => {
-                const safeUrl = url.replace(/"/g, '&quot;');
-                return `${prefix}<a class="axis-ai-md-link" href="${safeUrl}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+                const href = safeAiHref(url);
+                if (!href) return match;
+                return `${prefix}<a class="axis-ai-md-link" href="${href}" target="_blank" rel="noopener noreferrer">${url}</a>`;
             }
         );
         return s.replace(/\n/g, '<br>');
@@ -25727,7 +29377,9 @@ class AxisBrowser {
             targetElement = this._getTabElement(this.contextMenuTabId);
         } else if (type === 'favorite' && this.contextMenuFavoriteId) {
             const fid = String(this.contextMenuFavoriteId);
-            const q = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(fid) : fid.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+            const q = typeof CSS !== 'undefined' && CSS.escape
+                ? CSS.escape(fid)
+                : String(fid).split('\\').join('\\\\').split('"').join('\\"');
             targetElement = document.querySelector(`#favorites-grid .favorite-item[data-favorite-id="${q}"]`);
         } else if (type === 'tab-group' && this.contextMenuTabGroupId != null) {
             const gid = this.findTabGroupKey(this.contextMenuTabGroupId);
@@ -25916,7 +29568,7 @@ class AxisBrowser {
         }, true);
     }
 
-    createNewTabGroup(color = '#FF6B6B') {
+    createNewTabGroup(color = '') {
         const tabGroupId = Date.now();
         const tabGroupName = `Tab Group ${this.tabGroups.size + 1}`;
         
@@ -25963,11 +29615,9 @@ class AxisBrowser {
         tabGroupElement.dataset.tabGroupId = tabGroup.id;
         tabGroupElement.dataset.axisProfile = this._activeProfileDomKey();
 
-        const color = tabGroup.color || '#FF6B6B';
-        const rgb = this.hexToRgb(color);
-        if (rgb) tabGroupElement.style.setProperty('--tab-group-color-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
-        tabGroupElement.style.setProperty('--tab-group-color', color);
-        tabGroupElement.dataset.color = color;
+        tabGroupElement.style.removeProperty('--tab-group-color-rgb');
+        tabGroupElement.style.removeProperty('--tab-group-color');
+        delete tabGroupElement.dataset.color;
 
         tabGroupElement.innerHTML = `
             <div class="tab-content">
@@ -25989,11 +29639,9 @@ class AxisBrowser {
      */
     syncTabGroupElementHeader(el, tabGroup) {
         if (!el || !tabGroup) return;
-        const color = tabGroup.color || '#FF6B6B';
-        const rgb = this.hexToRgb(color);
-        if (rgb) el.style.setProperty('--tab-group-color-rgb', `${rgb.r}, ${rgb.g}, ${rgb.b}`);
-        el.style.setProperty('--tab-group-color', color);
-        el.dataset.color = color;
+        el.style.removeProperty('--tab-group-color-rgb');
+        el.style.removeProperty('--tab-group-color');
+        delete el.dataset.color;
         el.classList.add('pinned');
 
         const tabLeft = el.querySelector('.tab-left');
@@ -26108,6 +29756,118 @@ class AxisBrowser {
         if (!tabGroupContent) return;
 
         const token = this._bumpTabGroupAnimToken(tabGroupId);
+        if (this.isTabBarHorizontal?.()) {
+            const MS = 200;
+            const EASE = 'cubic-bezier(0.25, 0.1, 0.4, 0.95)';
+
+            try {
+                tabGroupContent.getAnimations?.().forEach((a) => {
+                    try {
+                        a.cancel();
+                    } catch (_) {}
+                });
+            } catch (_) {}
+
+            let settled = false;
+            let endTimer = null;
+            const clearEndTimer = () => {
+                if (endTimer != null) {
+                    clearTimeout(endTimer);
+                    endTimer = null;
+                }
+            };
+
+            const releaseHorizontalFlex = () => {
+                tabGroupContent.style.removeProperty('flex-basis');
+                tabGroupContent.style.removeProperty('flex-grow');
+                tabGroupContent.style.removeProperty('flex-shrink');
+                tabGroupContent.style.removeProperty('width');
+                tabGroupContent.style.removeProperty('min-width');
+                tabGroupContent.style.removeProperty('max-width');
+            };
+
+            const commitHorizontalClosed = () => {
+                tabGroupContent.style.transition = 'none';
+                tabGroupContent.classList.remove('open');
+                tabGroupElement.classList.remove('toggling');
+                releaseHorizontalFlex();
+                tabGroupContent.style.display = 'none';
+                tabGroupContent.style.visibility = 'hidden';
+            };
+
+            const commitHorizontalOpen = () => {
+                tabGroupContent.classList.add('open');
+                tabGroupContent.style.transition = 'none';
+                tabGroupElement.classList.remove('toggling');
+                releaseHorizontalFlex();
+                tabGroupContent.style.display = 'inline-flex';
+                tabGroupContent.style.visibility = 'visible';
+            };
+
+            const finishHorizontal = () => {
+                if (settled) return;
+                if (!this._isTabGroupAnimCurrent(tabGroupId, token)) return;
+                settled = true;
+                clearEndTimer();
+                tabGroupContent.removeEventListener('transitionend', onEnd);
+                if (wantOpen) {
+                    commitHorizontalOpen();                } else {
+                    commitHorizontalClosed();
+                }
+            };
+
+            const onEnd = (e) => {
+                if (e.target !== tabGroupContent || e.propertyName !== 'flex-basis') return;
+                finishHorizontal();
+            };
+
+            const runWidth = (fromPx, toPx) => {
+                const from = Math.max(0, Math.round(fromPx));
+                const to = Math.max(0, Math.round(toPx));
+                tabGroupElement.classList.add('toggling');
+                tabGroupContent.classList.add('open');
+                tabGroupContent.style.display = 'inline-flex';
+                tabGroupContent.style.visibility = 'visible';
+                tabGroupContent.style.overflow = 'hidden';
+                tabGroupContent.style.minWidth = '0px';
+                tabGroupContent.style.maxWidth = 'none';
+                tabGroupContent.style.flexGrow = '0';
+                tabGroupContent.style.flexShrink = '0';
+                tabGroupContent.style.width = 'auto';
+                tabGroupContent.style.transition = 'none';
+                tabGroupContent.style.flexBasis = `${from}px`;
+                void tabGroupContent.offsetWidth;
+                if (from === to) {
+                    finishHorizontal();
+                    return;
+                }
+                tabGroupContent.addEventListener('transitionend', onEnd);
+                tabGroupContent.style.transition = `flex-basis ${MS}ms ${EASE}`;
+                tabGroupContent.style.flexBasis = `${to}px`;
+                endTimer = setTimeout(finishHorizontal, MS + 32);
+            };
+
+            if (wantOpen) {
+                tabGroupElement.classList.add('toggling');
+                tabGroupContent.classList.add('open');
+                tabGroupContent.style.display = 'inline-flex';
+                tabGroupContent.style.visibility = 'visible';
+                tabGroupContent.style.overflow = 'hidden';
+                tabGroupContent.style.transition = 'none';
+                tabGroupContent.style.flexGrow = '0';
+                tabGroupContent.style.flexShrink = '0';
+                tabGroupContent.style.flexBasis = 'auto';
+                tabGroupContent.style.width = 'max-content';
+                tabGroupContent.style.minWidth = '0px';
+                tabGroupContent.style.maxWidth = 'none';
+                const targetW = Math.ceil(tabGroupContent.getBoundingClientRect().width);
+                runWidth(0, targetW);
+            } else {
+                const fromW = Math.max(0, Math.round(tabGroupContent.getBoundingClientRect().width));
+                runWidth(fromW, 0);
+            }
+            return;
+        }
         tabGroupElement.classList.add('toggling');
 
         const TAB_GROUP_ANIM_MS = 200;
@@ -26259,13 +30019,34 @@ class AxisBrowser {
     }
 
     addTabToTabGroup(tabId, tabGroupId, skipUndo = false, insertIndex = undefined) {
-        const tab = this.tabs.get(tabId);
+        let tabKey = tabId;
+        let tab = this.tabs.get(tabId);
+        if (!tab) {
+            const normalized = this._normalizeTabMapKey?.(tabId);
+            if (normalized != null && this.tabs.has(normalized)) {
+                tabKey = normalized;
+                tab = this.tabs.get(normalized);
+            } else {
+                for (const [key, candidate] of this.tabs) {
+                    if (String(key) === String(tabId)) {
+                        tabKey = key;
+                        tab = candidate;
+                        break;
+                    }
+                }
+            }
+        }
         const resolvedId = this.findTabGroupKey(tabGroupId);
         const tabGroup = resolvedId != null ? this.tabGroups.get(resolvedId) : null;
         if (!tab || !tabGroup) return;
 
         if (!skipUndo) {
-            this._pushUndo({ type: 'add_to_group', tabId, tabGroupId: resolvedId });
+            this._pushUndo({
+                type: 'add_to_group',
+                tabId,
+                tabGroupId: resolvedId,
+                sidebarIndex: this._getUndoTabSidebarIndex?.(tabId)
+            });
         }
 
         for (const [id, tg] of this.tabGroups) {
@@ -26273,26 +30054,18 @@ class AxisBrowser {
             if (!this._tabIdIsInGroup(tg.tabIds, tabId)) continue;
             tg.tabIds = tg.tabIds.filter((id) => this._normalizeTabMapKey(id) !== this._normalizeTabMapKey(tabId));
             if (tg.tabIds.length === 0) {
-                if (tg.hadTabs) {
-                    this.tabGroups.delete(id);
-                    document.querySelector(`[data-tab-group-id="${id}"]`)?.remove();
-                } else {
-                tg.open = false;
-                if (this.settings?.autoCollapseEmptyTabGroup !== false) {
-                    this._pendingEmptyGroupCollapseId = id;
-                }
-                    this.tabGroups.set(id, tg);
-            }
+                tg.open = true;
+                this.tabGroups.set(id, tg);
             } else {
             this.tabGroups.set(id, tg);
             }
         }
 
-        if (!this._tabIdIsInGroup(tabGroup.tabIds, tabId)) {
+        if (!this._tabIdIsInGroup(tabGroup.tabIds, tabKey)) {
             if (insertIndex !== undefined && insertIndex >= 0 && insertIndex <= tabGroup.tabIds.length) {
-                tabGroup.tabIds.splice(insertIndex, 0, tabId);
+                tabGroup.tabIds.splice(insertIndex, 0, tabKey);
             } else {
-                tabGroup.tabIds.push(tabId);
+                tabGroup.tabIds.push(tabKey);
             }
         }
         tabGroup.open = true;
@@ -26301,7 +30074,9 @@ class AxisBrowser {
 
         tab.tabGroupId = resolvedId;
         tab.pinned = true;
-        this.tabs.set(tabId, tab);
+        this.tabs.set(tabKey, tab);
+
+        if (this._tidyDeferSidebar) return;
 
         this.syncSidebarFromTabGroups();
         const tabEl = this._getTabElement?.(tabId) || this.getOrCreateTabElement(tabId);
@@ -26349,6 +30124,8 @@ class AxisBrowser {
 
     /** Remove groups that previously had tabs and are now empty (keeps brand-new empty groups). */
     _removeEmptyTabGroupsWithHadTabs() {
+        /* An empty group stays. Closing its last tab must not delete the group. */
+        return false;
         const emptyGroupIds = [];
         for (const [groupKey, tabGroup] of this.tabGroups) {
             if ((!tabGroup.tabIds || tabGroup.tabIds.length === 0) && tabGroup.hadTabs) {
@@ -26389,11 +30166,23 @@ class AxisBrowser {
 
             const indexInGroup = tabGroup.tabIds.findIndex((id) => this._normalizeTabMapKey(id) === tid);
         if (!skipUndo && indexInGroup !== -1) {
+                const groupEl = document.querySelector(`[data-tab-group-id="${groupKey}"]`);
+                const groupSidebarIndex =
+                    groupEl && this.elements?.tabsContainer?.contains(groupEl)
+                        ? this._sidebarSectionNodesForUndo?.(
+                              this.elements.tabsContainer,
+                              this.elements?.tabsSeparator,
+                              this.elements?.sidebarNewTabBtn,
+                              true
+                          )?.indexOf(groupEl)
+                        : -1;
                 this._pushUndo({
                     type: 'remove_from_group',
                     tabId: tid,
                     tabGroupId: groupKey,
-                    indexInGroup
+                    indexInGroup,
+                    sidebarIndex: this._getUndoTabSidebarIndex?.(tid),
+                    groupSidebarIndex: groupSidebarIndex >= 0 ? groupSidebarIndex : undefined
                 });
             }
 
@@ -26407,12 +30196,8 @@ class AxisBrowser {
             }
 
         if (tabGroup.tabIds.length === 0) {
-            tabGroup.open = false;
-                if (tabGroup.hadTabs) {
-                    this._deleteTabGroupFromMapAndDom(groupKey);
-                } else {
-                    this.tabGroups.set(groupKey, tabGroup);
-                }
+            tabGroup.open = true;
+            this.tabGroups.set(groupKey, tabGroup);
             } else {
                 this.tabGroups.set(groupKey, tabGroup);
             }
@@ -26438,6 +30223,14 @@ class AxisBrowser {
         const resolvedId = this.findTabGroupKey(tabGroupId);
         const tabGroup = resolvedId != null ? this.tabGroups.get(resolvedId) : null;
         if (!tabGroup) return;
+
+        const groupUndo = this._snapshotTabGroupForUndo?.(resolvedId);
+        const memberIds = (tabGroup.tabIds || [])
+            .map((id) => this._normalizeTabMapKey(id))
+            .filter((id) => id != null);
+        if (groupUndo) {
+            this._pushUndo?.({ type: 'delete_tab_group', group: groupUndo, memberIds });
+        }
 
         tabGroup.tabIds.forEach(rawTabId => {
             const tabId = this._normalizeTabMapKey(rawTabId);
@@ -26467,12 +30260,16 @@ class AxisBrowser {
             const tabs = tabIds.map(tabId => {
                 const tab = this.tabs.get(tabId);
                 if (!tab) return null;
+                const settingsPersist = this._settingsPersistFields(tab);
                 const saved = {
                         id: tabId,
-                        url: tab.url || null,
+                        url: settingsPersist?.url || tab.url || null,
                         title: tab.title || 'New Tab',
-                        favicon: tab.favicon || null
+                        favicon: tab.favicon || null,
+                        ...(settingsPersist ? { isSettings: true, ...(settingsPersist.settingsSection ? { settingsSection: settingsPersist.settingsSection } : {}) } : {})
                     };
+                const ownerProfile = this._foreignProfileIdForSave(tab);
+                if (ownerProfile) saved.profileId = ownerProfile;
                 const newTabPageState = this._serializeNewTabPageStateForSave(tab);
                 if (newTabPageState) saved.newTabPageState = newTabPageState;
                 return saved;
@@ -26619,6 +30416,9 @@ class AxisBrowser {
                         pinned: groupPinned,
                         tabGroupId: group.id,
                         webview: null,
+                        ...(saved.profileId && String(saved.profileId) !== String(this.profileId || 'personal')
+                            ? { profileId: String(saved.profileId) }
+                            : {}),
                         ...(saved.newTabPageState ? { newTabPageState: saved.newTabPageState } : {}),
                         ...(Array.isArray(saved.newTabPageState?.askMessageHistory)
                             ? {
@@ -26629,6 +30429,7 @@ class AxisBrowser {
                               }
                             : {})
                     });
+                    this._applyRestoredSettingsIdentity(this.tabs.get(tabId), saved);
                 });
 
                 const orderedIds = [];
@@ -26644,7 +30445,7 @@ class AxisBrowser {
                 group.tabIds = orderedIds;
 
                 if (group.tabIds.length === 0 && hadTabs) {
-                    return;
+                    group.open = true;
                 }
 
                 this.tabGroups.set(group.id, group);
@@ -26657,7 +30458,9 @@ class AxisBrowser {
                 });
             });
 
-            this.syncSidebarFromTabGroups();
+            if (!this._suppressTabGroupsAutosave) {
+                this.syncSidebarFromTabGroups();
+            }
         } catch (error) {
             console.error('Error loading tab groups:', error);
         }
@@ -27053,6 +30856,12 @@ class AxisBrowser {
         return changed;
     }
 
+    /** Sidebar order from saved pin/unpin lists, not from a half-updated DOM (profile switch / session load). */
+    _ensureSidebarOrderFromSaved() {
+        if (this._sidebarReorderDragActive) return;
+        this.syncSidebarFromTabGroups({ preferDom: false, force: true });
+    }
+
     syncSidebarFromTabGroups(opts = {}) {
         if (this._sidebarReorderDragActive && !opts.force) return;
         const container = this.elements.tabsContainer;
@@ -27160,12 +30969,15 @@ class AxisBrowser {
             if (afterNewTab) container.insertBefore(unpinnedFrag, afterNewTab);
             else container.appendChild(unpinnedFrag);
         }
-        
         // Separator visibility is based on actual DOM content above it
         this.updatePinnedSeparatorVisibility();
         this._syncFavoriteTabsUi?.();
         // Only wire drag on rows that aren't set up yet (full rebind over hundreds of pins is costly).
         this._refreshSidebarDragHandlers?.({ onlyNew: true });
+        try {
+            this._splitSyncSidebar?.();
+        } catch (_) {}
+        try { this._syncSleepingTabsChrome?.(); } catch (_) {}
         if (!this._suppressTabGroupsAutosave) {
             if (this._tabGroupsSaveTimer) clearTimeout(this._tabGroupsSaveTimer);
             this._tabGroupsSaveTimer = setTimeout(() => {
@@ -27208,29 +31020,7 @@ class AxisBrowser {
                 container.appendChild(tabEl);
                 if (this.makeTabDraggable) this.makeTabDraggable(tabEl);
             });
-            if (group.tabIds.length === 0) {
-                if (this._pendingEmptyGroupCollapseId === group.id) {
-                    container.style.transition = 'none';
-                    container.classList.add('open');
-                    container.style.display = 'flex';
-                    container.style.visibility = 'visible';
-                    container.style.opacity = '1';
-                    container.style.maxHeight = 'none';
-                    container.style.padding = '';
-                } else {
-                    container.classList.remove('open');
-                    container.style.display = 'none';
-                    container.style.visibility = 'hidden';
-                    container.style.maxHeight = '0';
-                    container.style.opacity = '0';
-                }
-            } else {
-                const isOpen = group.open && group.tabIds.length > 0;
-                container.classList.toggle('open', isOpen);
-                container.style.display = 'flex';
-                container.style.maxHeight = isOpen ? '9999px' : '0';
-                container.style.opacity = isOpen ? '1' : '0';
-            }
+            this._applyTabGroupContentLayoutState(container, group);
         };
 
         if (el && content) {
@@ -27601,6 +31391,7 @@ class AxisBrowser {
                 backdrop.setAttribute('aria-hidden', 'true');
             }
             this._tabAncestryPanelTabId = null;
+            this._tabAncestryAnchorOverride = null;
             return;
         }
         if (panel.classList.contains('is-closing')) return;
@@ -27618,6 +31409,7 @@ class AxisBrowser {
             panel.classList.remove('is-closing', 'is-open');
             panel.classList.add('hidden');
             this._tabAncestryPanelTabId = null;
+            this._tabAncestryAnchorOverride = null;
             this._tabAncestryCloseTimer = null;
         };
         const onEnd = (e) => {
@@ -27637,54 +31429,91 @@ class AxisBrowser {
     _resolveTabAncestryAnchorEl(tabId) {
         const id = this._normalizeTabMapKey(tabId);
         if (id == null) return null;
-        const tabEl = document.querySelector(`[data-tab-id="${id}"]`);
-        if (tabEl && !tabEl.classList.contains('tab-favorite-host')) {
+        const usable = (el) => {
+            if (!el || !el.isConnected) return false;
             try {
-                const r = tabEl.getBoundingClientRect();
-                if (r.width >= 4 && r.height >= 4) return tabEl;
-            } catch (_) {}
+                const r = el.getBoundingClientRect();
+                return r.width >= 4 && r.height >= 4;
+            } catch (_) {
+                return false;
+            }
+        };
+        const split = this._splitOf?.(id);
+        if (split) {
+            const pill =
+                document.querySelector(
+                    `#tabs-container .axis-split-tab[data-split-id="${CSS.escape(String(split.id))}"]`
+                ) || this._splitPills?.get?.(split.id);
+            if (usable(pill)) return pill;
         }
+        const tabEl = document.querySelector(
+            `#tabs-container [data-tab-id="${id}"], .tab-group-content [data-tab-id="${id}"]`
+        );
+        if (tabEl && !tabEl.classList.contains('tab-favorite-host') && usable(tabEl)) return tabEl;
         const tab = this.tabs.get(id);
         if (tab?.favoriteId != null) {
             const favEl = document.querySelector(
                 `.favorite-item[data-favorite-id="${CSS.escape(String(tab.favoriteId))}"]`
             );
-            if (favEl) return favEl;
+            if (usable(favEl)) return favEl;
         }
-        if (tabEl) return tabEl;
-        return null;
+        return usable(tabEl) ? tabEl : null;
+    }
+
+    _positionAnchoredShellPanel(panel, anchorEl, opts = {}) {
+        const arrow = panel?.querySelector('.tab-ancestry-arrow');
+        if (!panel) return;
+        const pos = window.AxisAnchoredPopover?.position;
+        if (!pos) return;
+        const mainArea = document.getElementById('main-area');
+        const tabBarPlacement = mainArea?.classList.contains('tab-bar-bottom')
+            ? 'bottom'
+            : mainArea?.classList.contains('tab-bar-top')
+              ? 'top'
+              : 'side';
+        const pt = this._lastContextMenuPoint;
+        const scrollRoot =
+            opts.scrollRoot ||
+            mainArea?.querySelector('.tabs-scrollport') ||
+            document.querySelector('.tabs-container');
+        let anchorUsable = false;
+        if (anchorEl?.getBoundingClientRect) {
+            try {
+                const r = anchorEl.getBoundingClientRect();
+                anchorUsable = r.width >= 4 && r.height >= 4;
+            } catch (_) {}
+        }
+        pos(panel, arrow, {
+            anchorEl: anchorUsable ? anchorEl : null,
+            anchorPoint:
+                anchorUsable || !(pt && Number.isFinite(pt.x)) ? null : { x: pt.x, y: pt.y },
+            panelWidth: opts.panelWidth ?? 248,
+            minHeight: opts.minHeight ?? 140,
+            scrollRoot,
+            tabBarPlacement
+        });
     }
 
     positionTabAncestryPanel(tabId) {
         const panel = document.getElementById('tab-ancestry-panel');
-        const arrow = panel?.querySelector('.tab-ancestry-arrow');
         if (!panel) return;
-        const tabEl = this._resolveTabAncestryAnchorEl(tabId);
-        const pt = this._lastContextMenuPoint;
-        const pos = window.AxisAnchoredPopover?.position;
-        if (pos) {
-            pos(panel, arrow, {
-                anchorEl: tabEl,
-                anchorPoint:
-                    tabEl || !(pt && Number.isFinite(pt.x))
-                        ? null
-                        : { x: pt.x, y: pt.y },
-                panelWidth: 248,
-                minHeight: 140
-            });
-            return;
-        }
+        const tabEl = this._tabAncestryAnchorOverride || this._resolveTabAncestryAnchorEl(tabId);
+        this._positionAnchoredShellPanel(panel, tabEl, { minHeight: 140 });
     }
 
-    showTabAncestryPanel(tabId) {
+    showTabAncestryPanel(tabId, opts = {}) {
         const id = this._normalizeTabMapKey(tabId);
-        if (id == null) return;
+        const anchorEl = opts.anchorEl || null;
+        if (id == null && !anchorEl) return;
+        this._tabAncestryAnchorOverride = anchorEl;
         this.closeSecurityPanel();
         this.closeAdblockPanel();
         this.closeExtensionsMenu();
         const panel = document.getElementById('tab-ancestry-panel');
         const backdrop = document.getElementById('tab-ancestry-backdrop');
         if (!panel) return;
+        if (panel.parentElement !== document.body) document.body.appendChild(panel);
+        if (backdrop && backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
         if (this._tabAncestryCloseTimer) {
             clearTimeout(this._tabAncestryCloseTimer);
             this._tabAncestryCloseTimer = null;
@@ -27794,6 +31623,12 @@ class AxisBrowser {
         const tabGroupsList = Array.from(this.tabGroups.values())
             .sort((a, b) => (a.order || 0) - (b.order || 0))
             .map(g => ({ id: g.id, name: g.name || `Tab Group ${g.id}` }));
+        try {
+            await Promise.race([
+                this._splitRefreshForeignTabChoices?.(),
+                new Promise((resolve) => setTimeout(resolve, 700))
+            ]);
+        } catch (_) {}
         const savedLinkInfo = this._getTabSavedLinkInfo(tab);
         const tabInfo = {
             isPinned: tab?.pinned || false,
@@ -27803,7 +31638,9 @@ class AxisBrowser {
             isIncognito: this.isIncognitoWindow,
             hasCustomIcon: !!(tab?.customIcon && String(tab.customIcon).trim()),
             canUpdateSavedLink: !!savedLinkInfo,
-            savedLinkKind: savedLinkInfo?.kind || ''
+            savedLinkKind: savedLinkInfo?.kind || '',
+            split: this._splitContextInfoForTab?.(normalizedTabId) || null,
+            hasGuest: !!(tab?.webview && !tab?.isSettings)
         };
         this.contextMenuTabId = normalizedTabId;
         this._lastContextMenuPoint = { x: e.clientX, y: e.clientY };
@@ -27950,6 +31787,13 @@ class AxisBrowser {
         this.applyAmbientFromSettings();
         this._syncTabAudioSliders(id);
         this._syncSidebarVolBtnForTab(id);
+        if (tab.webview && this._normalizeTabMapKey(this.currentTab) !== id) {
+            if (tab.isMuted && !this._shouldKeepBackgroundMediaAlive(id)) {
+                this._instantThrottleLeftTab(tab.webview, tab, id);
+            } else if (!tab.isMuted && this._tabOutputsAudibleMedia(id, tab, tab.webview)) {
+                this._styleBackgroundAudibleTabWebview(tab.webview, tab);
+            }
+        }
     }
 
     _ensureTabAudioState(tab) {
@@ -27971,12 +31815,21 @@ class AxisBrowser {
         if (!tab || !webview || !window.AxisTabAudio) return;
         const audio = this._ensureTabAudioState(tab);
         await this._injectTabAudioGuest(webview);
-        const needsGraph = !!audio.mono || (audio.eq && audio.eq !== 'off');
+        const needsGraph = window.AxisTabAudio.audioNeedsGraph?.(audio);
         if (needsGraph) {
             await window.AxisTabAudio.applyToWebview(webview, audio, targetIndex);
         } else {
             await window.AxisTabAudio.applyVolume(webview, audio.volume, targetIndex);
         }
+    }
+
+    _persistTabAudioSettings(tabId) {
+        const id = this._normalizeTabMapKey(tabId);
+        if (id == null) return;
+        const tab = this.tabs.get(id);
+        if (!tab) return;
+        this.tabs.set(id, tab);
+        void this.saveUnpinnedTabs?.();
     }
 
     _setTabVolumeFromSlider(tabId, rawValue, videoIndex = null) {
@@ -28051,6 +31904,8 @@ class AxisBrowser {
     }
 
     _isAudioMixerOpen() {
+        const panel = document.getElementById('axis-audio-mixer-panel');
+        if (panel && !panel.classList.contains('hidden')) return true;
         return !!document.querySelector('.tab-audio-wrap.is-mixer-open, .sidebar-media-vol-wrap.is-mixer-open');
     }
 
@@ -28078,7 +31933,11 @@ class AxisBrowser {
         const toggleIcon = toggleBtn?.querySelector('i');
         if (slider) {
             slider.value = String(pct);
+            const frac = Math.max(0, Math.min(1, pct / 100));
+            slider.style.setProperty('--axis-audio-p', String(frac));
             slider.style.setProperty('--axis-audio-pct', `${pct}%`);
+            const pctEl = slider.closest('.axis-audio-mixer-row')?.querySelector('.axis-audio-mixer-pct');
+            if (pctEl) pctEl.textContent = `${pct}%`;
         }
         if (toggleIcon) {
             toggleIcon.className = isMuted ? 'fas fa-volume-xmark' : 'fas fa-volume-high';
@@ -28127,27 +31986,233 @@ class AxisBrowser {
     _showAudioMixer(anchorEl, tabId, videoIndex = null) {
         const id = this._normalizeTabMapKey(tabId);
         const tab = id != null ? this.tabs.get(id) : null;
-        if (!tab || !anchorEl) return;
+        if (!tab) return;
+        if (!anchorEl && !this._lastContextMenuPoint) return;
         this._hideAudioMixer();
         this._audioMixerTabId = id;
         this._audioMixerVideoIndex = videoIndex;
         this._audioMixerAnchor = anchorEl;
-        if (anchorEl.id === 'sidebar-media-vol-btn') {
-            anchorEl.classList.add('is-mixer-open');
-            this.elements?.sidebarMediaVolWrap?.classList.add('is-mixer-open');
-            this.elements?.sidebarMediaDock?.classList.add('sidebar-media-dock--mixer-open');
-        } else {
-            const wrap = anchorEl.closest('.tab-audio-wrap');
-            if (!wrap) return;
-            wrap.classList.add('is-active', 'is-mixer-open');
+        this.closeTabAncestryPanel();
+        const panel = document.getElementById('axis-audio-mixer-panel');
+        const backdrop = document.getElementById('axis-audio-mixer-backdrop');
+        const body = document.getElementById('axis-audio-mixer-body');
+        const tabAnchor = this._resolveTabAncestryAnchorEl(id) || anchorEl;
+        if (panel && body) {
+            if (panel.parentElement !== document.body) document.body.appendChild(panel);
+            if (backdrop && backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
+            panel.setAttribute('data-ui-theme', this.isLightUiTheme() ? 'light' : 'dark');
+            body.innerHTML = this._audioMixerPanelMarkup(tab);
+            this._bindAudioMixerPanelControls(id, body, videoIndex);
+            panel.classList.remove('hidden', 'is-closing', 'is-open', 'is-scrolled');
+            backdrop?.classList.remove('hidden');
+            backdrop?.setAttribute('aria-hidden', 'false');
+            this._positionAnchoredShellPanel(panel, tabAnchor, { minHeight: 200 });
+            void panel.offsetWidth;
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    panel.classList.add('is-open');
+                    this._positionAnchoredShellPanel(panel, tabAnchor, { minHeight: 200 });
+                });
+            });
+        } else if (anchorEl.id === 'sidebar-media-vol-btn') {
             anchorEl.classList.add('is-mixer-open');
         }
-        this._syncAudioMixerPanel(id);
         void this.syncTabAudioToWebview(id, videoIndex);
     }
 
+    _audioMixerPanelMarkup(tab) {
+        const audio = this._ensureTabAudioState(tab);
+        const pct = tab?.isMuted ? 0 : Math.round((Number(audio.volume) || 1) * 100);
+        const muteLabel = tab?.isMuted ? 'Unmute' : 'Mute';
+        const bgOn = tab?._axisBgAudio !== false;
+        const pan = Math.round((Number(audio.pan) || 0) * 100);
+        const panPct = Math.round(((pan + 100) / 200) * 100);
+        const bass = Math.round(Number(audio.bass) || 0);
+        const bassPct = Math.round(((bass + 12) / 24) * 100);
+        const treble = Math.round(Number(audio.treble) || 0);
+        const treblePct = Math.round(((treble + 12) / 24) * 100);
+        const row = (label, kind, min, max, value, pctText, extra = '') => {
+            const pctVal = Math.round(((value - min) / (max - min)) * 100);
+            const frac = Math.max(0, Math.min(1, pctVal / 100));
+            return `<div class="axis-audio-mixer-row axis-audio-mixer-row--slider"><span class="axis-audio-mixer-label">${label}</span><div class="axis-audio-mixer-track"><input type="range" class="axis-audio-slider" data-kind="${kind}" min="${min}" max="${max}" value="${value}" style="--axis-audio-p:${frac}" aria-label="${label}" /></div><span class="axis-audio-mixer-pct" data-for="${kind}">${pctText}</span>${extra}</div>`;
+        };
+        const signed = (n) => `${n > 0 ? '+' : ''}${n}`;
+        const muteBtn = `<button type="button" class="axis-audio-mixer-icon axis-audio-toggle" title="${muteLabel}" aria-label="${muteLabel}"><i class="fas ${tab?.isMuted ? 'fa-volume-xmark' : 'fa-volume-high'}"></i></button>`;
+        const chip = (cls, on, text) =>
+            `<label class="axis-audio-mixer-chip-toggle"><input type="checkbox" class="${cls}" ${on ? 'checked' : ''} /><span>${text}</span></label>`;
+        return `<div class="axis-audio-mixer-ui axis-audio-mixer-ui--card axis-audio-mixer-ui--compact">${row('Volume', 'vol', 0, 100, pct, `${pct}%`, muteBtn)}${row('Balance', 'pan', -100, 100, pan, pan === 0 ? 'C' : pan < 0 ? `L${Math.abs(pan)}` : `R${pan}`)}${row('Bass', 'bass', -12, 12, bass, signed(bass))}${row('Treble', 'treble', -12, 12, treble, signed(treble))}<div class="axis-audio-mixer-chips">${chip('axis-audio-mixer-mono', audio.mono, 'Mono')}${chip('axis-audio-mixer-compressor', audio.compressor, 'Leveler')}${chip('axis-audio-mixer-bg', bgOn, 'Background')}</div><div class="axis-audio-mixer-reset-row"><button type="button" class="axis-audio-mixer-reset-btn" data-reset-mixer>Reset</button></div></div>`;
+    }
+
+    _bindAudioMixerPanelControls(tabId, body, videoIndex) {
+        const tab = this.tabs.get(tabId);
+        if (!tab || !body) return;
+        const volSlider = body.querySelector('[data-kind="vol"]');
+        const muteBtn = body.querySelector('.axis-audio-toggle');
+        const mono = body.querySelector('.axis-audio-mixer-mono');
+        const bg = body.querySelector('.axis-audio-mixer-bg');
+        this._applyAudioMixerControls(volSlider, muteBtn, tab);
+        const volPctEl = body.querySelector('.axis-audio-mixer-pct[data-for="vol"]');
+        const paintVol = () => {
+            const pct = Math.max(0, Math.min(100, Number(volSlider?.value) || 0));
+            volSlider?.style.setProperty('--axis-audio-p', String(Math.max(0, Math.min(1, pct / 100))));
+            if (volPctEl) volPctEl.textContent = `${Math.round(pct)}%`;
+        };
+        paintVol();
+        volSlider?.addEventListener('input', () => {
+            const v = Math.max(0, Math.min(100, Number(volSlider.value) || 0)) / 100;
+            paintVol();
+            this._setTabVolumeFromSlider?.(tabId, String(Math.round(v * 100)), videoIndex);
+            this._applyAudioMixerControls(volSlider, muteBtn, this.tabs.get(tabId));
+        });
+        muteBtn?.addEventListener('click', () => {
+            this.toggleTabMute?.(tabId, videoIndex);
+            this._applyAudioMixerControls(volSlider, muteBtn, this.tabs.get(tabId));
+        });
+        const resetBtn = body.querySelector('[data-reset-mixer]');
+        resetBtn?.addEventListener('click', () => {
+            const live = this.tabs.get(tabId);
+            if (!live) return;
+            live.audio = window.AxisTabAudio?.defaultTabAudioState?.() || {
+                volume: 1,
+                mono: false,
+                eq: 'off',
+                pan: 0,
+                bass: 0,
+                treble: 0,
+                eqBands: [0, 0, 0, 0, 0],
+                compressor: false,
+                gate: 0
+            };
+            live.isMuted = false;
+            live._axisBgAudio = true;
+            this.tabs.set(tabId, live);
+            this._applyTabMuteState(tabId);
+            body.innerHTML = this._audioMixerPanelMarkup(live);
+            this._bindAudioMixerPanelControls(tabId, body, videoIndex);
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+            this._persistTabAudioSettings(tabId);
+        });
+        const wireRange = (sel, kind, apply) => {
+            const el = body.querySelector(sel);
+            const pctEl = body.querySelector(`.axis-audio-mixer-pct[data-for="${kind}"]`);
+            el?.addEventListener('input', () => {
+                apply(el, pctEl);
+                this._persistTabAudioSettings(tabId);
+            });
+        };
+        wireRange('[data-kind="pan"]', 'pan', (el, pctEl) => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            const pan = Math.max(-100, Math.min(100, Number(el.value) || 0));
+            audio.pan = pan / 100;
+            el.style.setProperty('--axis-audio-p', String((pan + 100) / 200));
+            if (pctEl) {
+                pctEl.textContent =
+                    pan === 0 ? 'C' : pan < 0 ? `L${Math.abs(pan)}` : `R${pan}`;
+            }
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+        });
+        wireRange('[data-kind="bass"]', 'bass', (el, pctEl) => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            const v = Math.max(-12, Math.min(12, Number(el.value) || 0));
+            audio.bass = v;
+            el.style.setProperty('--axis-audio-p', String((v + 12) / 24));
+            if (pctEl) pctEl.textContent = `${v > 0 ? '+' : ''}${v}`;
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+        });
+        wireRange('[data-kind="treble"]', 'treble', (el, pctEl) => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            const v = Math.max(-12, Math.min(12, Number(el.value) || 0));
+            audio.treble = v;
+            el.style.setProperty('--axis-audio-p', String((v + 12) / 24));
+            if (pctEl) pctEl.textContent = `${v > 0 ? '+' : ''}${v}`;
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+        });
+        wireRange('[data-kind="gate"]', 'gate', (el, pctEl) => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            const v = Math.max(0, Math.min(100, Number(el.value) || 0));
+            audio.gate = v / 100;
+            el.style.setProperty('--axis-audio-pct', `${v}%`);
+            if (pctEl) pctEl.textContent = `${v}%`;
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+        });
+        body.querySelectorAll('.axis-audio-mixer-eq-band').forEach((bandEl) => {
+            bandEl.addEventListener('input', () => {
+                const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+                const idx = Number(bandEl.dataset.band) || 0;
+                audio.eqBands[idx] = Math.max(-12, Math.min(12, Number(bandEl.value) || 0));
+                void this.syncTabAudioToWebview(tabId, videoIndex);
+                this._persistTabAudioSettings(tabId);
+            });
+        });
+        body.querySelector('.axis-audio-mixer-compressor')?.addEventListener('change', (e) => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            audio.compressor = !!e.target.checked;
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+            this._persistTabAudioSettings(tabId);
+        });
+        const meterFill = body.querySelector('[data-meter-fill]');
+        let meterTimer = null;
+        const paintMeter = () => {
+            const audio = this._ensureTabAudioState(this.tabs.get(tabId));
+            const live = this.tabs.get(tabId);
+            const level = live?.isMuted ? 0 : Math.max(4, Math.min(100, Math.round((Number(audio.volume) || 0) * 92)));
+            if (meterFill) {
+                meterFill.style.height = `${level}%`;
+                meterFill.classList.toggle('is-hot', level > 92);
+            }
+        };
+        if (meterFill) {
+            paintMeter();
+            meterTimer = setInterval(paintMeter, 120);
+        }
+        body.__axisMeterTimer = meterTimer;
+        volSlider?.addEventListener('input', () => this._persistTabAudioSettings(tabId));
+        mono?.addEventListener('change', () => {
+            const audio = this._ensureTabAudioState(tab);
+            audio.mono = !!mono.checked;
+            this.tabs.set(tabId, tab);
+            void this.syncTabAudioToWebview(tabId, videoIndex);
+            this._persistTabAudioSettings(tabId);
+        });
+        bg?.addEventListener('change', () => {
+            tab._axisBgAudio = !!bg.checked;
+            this.tabs.set(tabId, tab);
+            this._persistTabAudioSettings(tabId);
+        });
+    }
+
+    _positionAudioMixerPanel(anchorEl, panel) {
+        this._positionAnchoredShellPanel(panel, anchorEl, { minHeight: 200 });
+    }
+
     _hideAudioMixer() {
-        if (!this._isAudioMixerOpen()) return;
+        const body = document.getElementById('axis-audio-mixer-body');
+        if (body?.__axisMeterTimer) {
+            clearInterval(body.__axisMeterTimer);
+            body.__axisMeterTimer = null;
+        }
+        const panel = document.getElementById('axis-audio-mixer-panel');
+        const backdrop = document.getElementById('axis-audio-mixer-backdrop');
+        if (panel && !panel.classList.contains('hidden')) {
+            if (panel.classList.contains('is-closing')) return;
+            panel.classList.remove('is-open');
+            panel.classList.add('is-closing');
+            backdrop?.classList.add('hidden');
+            const finish = () => {
+                panel.classList.remove('is-closing', 'is-open');
+                panel.classList.add('hidden');
+            };
+            const onEnd = (e) => {
+                if (e.target !== panel || (e.propertyName !== 'opacity' && e.propertyName !== 'transform')) return;
+                panel.removeEventListener('transitionend', onEnd);
+                finish();
+            };
+            panel.addEventListener('transitionend', onEnd);
+            setTimeout(() => {
+                panel.removeEventListener('transitionend', onEnd);
+                if (!panel.classList.contains('hidden')) finish();
+            }, 180);
+        }
         this._clearInlineMixerOpenState();
         this.elements?.sidebarMediaDock?.classList.remove('sidebar-media-dock--mixer-open');
         this._audioMixerTabId = null;
@@ -28383,6 +32448,28 @@ class AxisBrowser {
             this._screenTimeLimitResumeFor = null;
             this._hideScreenTimeLimitBanner();
         }
+        this._armScreenTimeLimitTimer();
+    }
+
+    /** Show the limit at the moment it is reached, not on the next poll. */
+    _armScreenTimeLimitTimer() {
+        if (this._screenTimeExactTimer) {
+            clearTimeout(this._screenTimeExactTimer);
+            this._screenTimeExactTimer = null;
+        }
+        if (!this.settings?.screenTimeEnabled || this.profileId === 'incognito' || document.hidden) return;
+        const tab = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
+        const dom = this._screenTimeDomainFromTab(tab);
+        const limits = this.settings?.screenTimeLimits;
+        if (!dom || !limits || typeof limits !== 'object' || !limits[dom]) return;
+        if (this._screenTimeLimitDismissed?.has(dom)) return;
+        const capSec = Math.max(1, Math.floor(Number(limits[dom]) || 0));
+        const remainMs = (capSec - this._getScreenTimeUsedSeconds(dom)) * 1000;
+        if (remainMs <= 0) return;
+        this._screenTimeExactTimer = setTimeout(() => {
+            this._screenTimeExactTimer = null;
+            this._checkScreenTimeLimitForCurrentTab();
+        }, Math.max(40, remainMs));
     }
 
     _checkScreenTimeLimitForCurrentTab() {
@@ -28460,7 +32547,8 @@ class AxisBrowser {
 
         document.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
-            const inMixer = e.target.closest('.tab-audio-wrap.is-mixer-open, .sidebar-media-vol-wrap.is-mixer-open');
+            if (e.target.closest?.('#axis-audio-mixer-panel')) return;
+            const inMixer = e.target.closest('.tab-audio-wrap.is-mixer-open, .sidebar-media-vol-wrap.is-mixer-open, #axis-audio-mixer-panel');
             const toggleBtn = e.target.closest?.('.axis-audio-toggle');
             if (toggleBtn && inMixer) {
                 e.preventDefault();
@@ -28491,7 +32579,10 @@ class AxisBrowser {
             }
         }, true);
 
-        this.elements?.contentArea?.addEventListener('mousedown', () => this._hideAudioMixerIfOpen());
+        this.elements?.contentArea?.addEventListener('mousedown', (e) => {
+            if (e.target.closest?.('#axis-audio-mixer-panel')) return;
+            this._hideAudioMixerIfOpen();
+        });
         document.getElementById('url-bar')?.addEventListener('mousedown', () => this._hideAudioMixerIfOpen());
         for (const tab of this.tabs.values()) {
             if (tab?.webview) this._bindAudioMixerWebviewDismiss(tab.webview);
@@ -28504,9 +32595,23 @@ class AxisBrowser {
         this.hideWebpageContextMenu();
         
         const isRight = this.isSidebarRight();
-        
-        // Show native OS context menu
-        await window.electronAPI.showSidebarContextMenu(e.clientX, e.clientY, isRight);
+        const tabBarLayout = this.normalizeTabBarLayout(this.settings?.tabBarLayout);
+        const sidebarHidden = !!document.getElementById('sidebar')?.classList.contains('hidden');
+        let foreignTabs = [];
+        try {
+            await Promise.race([
+                this._splitRefreshForeignTabChoices?.() || Promise.resolve(),
+                new Promise((resolve) => setTimeout(resolve, 700))
+            ]);
+            foreignTabs = this._splitForeignTabChoices?.() || [];
+        } catch (_) {}
+
+        await window.electronAPI.showSidebarContextMenu(e.clientX, e.clientY, {
+            isRight,
+            tabBarLayout,
+            sidebarHidden,
+            foreignTabs
+        });
     }
 
     hideSidebarContextMenu() {
@@ -28642,7 +32747,8 @@ class AxisBrowser {
         // (selection + speech on); otherwise skip - first executeJavaScript can stall seconds on cold webview.
         let canGoBack = false;
         let canGoForward = false;
-        let isSpeaking = false;
+        let isSpeaking = !!this._axisSpeaking;
+        try { isSpeaking = isSpeaking || !!window.speechSynthesis?.speaking; } catch (_) {}
         const speechEnabled = this.settings?.speechEnabled !== false;
         const needsSpeechState =
             speechEnabled &&
@@ -28696,6 +32802,32 @@ class AxisBrowser {
             contextInfo.canUpdateSavedLink = true;
             contextInfo.savedLinkKind = savedLinkInfo.kind;
         }
+        try {
+            await Promise.race([
+                this._splitRefreshForeignTabChoices?.(),
+                new Promise((resolve) => setTimeout(resolve, 700))
+            ]);
+        } catch (_) {}
+        try {
+            const anchor = menuTabId != null ? menuTabId : this.currentTab;
+            const info = this._splitContextInfoForTab?.(anchor);
+            if (info) {
+                let pageURL = '';
+                try {
+                    pageURL = webview?.getURL?.() || '';
+                } catch (_) {}
+                contextInfo.split = {
+                    canAddPane: info.canAddPane,
+                    inSplit: info.inSplit,
+                    canMoveLeft: info.canMoveLeft,
+                    canMoveRight: info.canMoveRight,
+                    splitCount: info.splitCount,
+                    profiles: info.profiles,
+                    foreignTabs: info.foreignTabs,
+                    pageURL
+                };
+            }
+        } catch (_) {}
         
         await window.electronAPI.showWebpageContextMenu(e.clientX, e.clientY, contextInfo);
     }
@@ -28712,68 +32844,45 @@ class AxisBrowser {
 
     // Text-to-speech for selected text inside the active webview
     startSpeakingSelection(text) {
-        const webview = this.getActiveWebview();
-        if (!webview) return;
         if (this.settings?.speechEnabled === false) return;
         const safeText = (text || '').trim();
         if (!safeText) return;
         const speechRate = Math.min(2, Math.max(0.1, Number(this.settings?.speechRate || 1)));
         const speechPitch = Math.min(2, Math.max(0, Number(this.settings?.speechPitch || 1)));
         const speechVoiceURI = String(this.settings?.speechVoiceURI || '').trim();
-        const script = `
-            (function() {
-                try {
-                    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== 'function') {
-                        return;
-                    }
-                    var text = ${JSON.stringify(safeText)};
-                    var rate = ${speechRate};
-                    var pitch = ${speechPitch};
-                    var uri = ${JSON.stringify(speechVoiceURI)};
-                    function go() {
-                        window.speechSynthesis.cancel();
-                        var utterance = new SpeechSynthesisUtterance(text);
-                        utterance.rate = rate;
-                        utterance.pitch = pitch;
-                        utterance.volume = 1;
-                        if (uri) {
-                            var listOrig = window.speechSynthesis.getVoices();
-                            for (var j = 0; j < listOrig.length; j++) {
-                                if (listOrig[j].voiceURI === uri) {
-                                    utterance.voice = listOrig[j];
-                                    break;
-                                }
-                            }
-                        }
-                        window.__axisCurrentUtterance = utterance;
-                        window.speechSynthesis.speak(utterance);
-                    }
-                    if (uri && window.speechSynthesis.getVoices().length === 0) {
-                        var done = false;
-                        var finish = function() {
-                            if (done) return;
-                            done = true;
-                            try {
-                                if (window.speechSynthesis.onvoiceschanged === finish) {
-                                    window.speechSynthesis.onvoiceschanged = null;
-                                }
-                            } catch (e2) {}
-                            go();
-                        };
-                        window.speechSynthesis.onvoiceschanged = finish;
-                        setTimeout(finish, 500);
-                    } else {
-                        go();
-                    }
-                } catch (e) {
-                    // Ignore speech errors
-                }
-            })();
-        `;
-        webview.executeJavaScript(script).catch(() => {});
+        if (window.electronAPI?.speakText) {
+            this._axisSpeaking = true;
+            void window.electronAPI.speakText({
+                text: safeText,
+                rate: speechRate,
+                pitch: speechPitch,
+                voice: speechVoiceURI
+            });
+            clearTimeout(this._axisSpeakingTimer);
+            this._axisSpeakingTimer = setTimeout(() => {
+                this._axisSpeaking = false;
+            }, Math.min(120000, 800 + safeText.length * 80));
+            return;
+        }
+        if (!window.speechSynthesis) return;
+        try {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(safeText);
+            utterance.rate = speechRate;
+            utterance.pitch = speechPitch;
+            if (speechVoiceURI) {
+                const voice = window.speechSynthesis.getVoices().find((v) => v.voiceURI === speechVoiceURI);
+                if (voice) utterance.voice = voice;
+            }
+            window.speechSynthesis.speak(utterance);
+        } catch (_) {}
     }
 
     stopSpeakingSelection() {
+        this._axisSpeaking = false;
+        clearTimeout(this._axisSpeakingTimer);
+        try { void window.electronAPI?.stopSpeech?.(); } catch (_) {}
+        try { window.speechSynthesis?.cancel(); } catch (_) {}
         const webview = this.getActiveWebview();
         if (!webview) return;
         const script = `
@@ -29031,12 +33140,12 @@ class AxisBrowser {
         title = title.replace(/\s+/g, ' ');
 
         const escMdLinkText = (s) =>
-            String(s).replace(/\\/g, '\\\\').replace(/\[/g, '\\[').replace(/\]/g, '\\]');
+            String(s).split('\\').join('\\\\').split('[').join('\\[').split(']').join('\\]');
         const mdDest = (u) => {
-            if (/[\s()]/.test(u)) {
-                return `<${u.replace(/\\/g, '\\\\').replace(/</g, '\\<').replace(/>/g, '\\>')}>`;
-            }
-            return u;
+            const raw = String(u);
+            const escaped = raw.split('\\').join('\\\\').split('<').join('\\<').split('>').join('\\>');
+            if (/[\s()]/.test(raw)) return `<${escaped}>`;
+            return escaped;
         };
         const md = `[${escMdLinkText(title)}](${mdDest(url)})`;
 
@@ -29267,16 +33376,16 @@ class AxisBrowser {
 
     async filterHistory(searchTerm) {
         const historyList = document.getElementById('history-list');
-        const history = await this.getHistory();
-        
-        if (!searchTerm.trim()) {
+        const q = String(searchTerm || '').trim();
+        if (!q) {
             this.populateHistory();
             return;
         }
-
-        const filteredHistory = history.filter(item => 
-            item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            item.url.toLowerCase().includes(searchTerm.toLowerCase())
+        const history = await this.getHistory();
+        const needle = q.toLowerCase();
+        const filteredHistory = history.filter(item =>
+            String(item.title || '').toLowerCase().includes(needle) ||
+            String(item.url || '').toLowerCase().includes(needle)
         );
 
         historyList.innerHTML = '';
@@ -29489,6 +33598,26 @@ class AxisBrowser {
         await this.showDownloadsPopup();
     }
 
+    _syncUrlBarPopupPressedState() {
+        const bar = document.getElementById('webview-url-bar');
+        if (!bar) return;
+        const pressClass = 'url-bar-pressed';
+        bar.querySelectorAll(`.${pressClass}`).forEach((node) => node.classList.remove(pressClass));
+        const b = document.body;
+        const pairs = [
+            ['extensions-menu-open', '#url-bar-extensions'],
+            ['downloads-popup-open', '#downloads-btn-footer'],
+            ['security-panel-open', '#url-bar-security'],
+            ['adblock-panel-open', '#url-bar-adblock'],
+            ['url-bar-zoom-panel-open', '#url-bar-zoom-btn, #url-bar-zoom']
+        ];
+        for (const [bodyClass, sel] of pairs) {
+            if (!b.classList.contains(bodyClass)) continue;
+            const btn = bar.querySelector(sel) || document.querySelector(sel);
+            btn?.classList.add(pressClass);
+        }
+    }
+
     _setupUrlBarButtonPressFeedback() {
         const bar = document.getElementById('webview-url-bar');
         if (!bar || bar.dataset.axisPressBound === '1') return;
@@ -29496,6 +33625,10 @@ class AxisBrowser {
         const selector = '.url-bar-btn, .url-bar-action-btn, .url-bar-chat-btn';
         const pressClass = 'url-bar-pressed';
         const clearPressed = () => {
+            if (this._urlBarFloatShouldStayOpen?.()) {
+                this._syncUrlBarPopupPressedState();
+                return;
+            }
             bar.querySelectorAll(`.${pressClass}`).forEach((node) => node.classList.remove(pressClass));
         };
         bar.addEventListener(
@@ -29898,6 +34031,11 @@ class AxisBrowser {
         }
         document.body.classList.add('downloads-popup-open');
         button.setAttribute('aria-expanded', 'true');
+        button.classList.add('url-bar-pressed');
+        if (document.body.classList.contains('url-bar-float')) {
+            document.body.classList.add('url-bar-float-open');
+        }
+        this._syncUrlBarPopupPressedState?.();
         this.startDownloadsPopupLiveRefresh();
 
         const openFolderBtn = document.getElementById('downloads-popup-open-folder');
@@ -29951,6 +34089,7 @@ class AxisBrowser {
         document.getElementById('downloads-btn-footer')?.setAttribute('aria-expanded', 'false');
         if (!popup) return;
         popup.classList.add('hidden');
+        this._syncUrlBarPopupPressedState?.();
         requestAnimationFrame(() => this._ensureActiveWebviewInteractable());
         // The hidden popup stays laid out for its fade; hundreds of rows would tax every layout.
         clearTimeout(this._downloadsPopupClearTimer);
@@ -30126,10 +34265,22 @@ class AxisBrowser {
         }
     }
 
-    positionExtensionsMenu() {
+    positionExtensionsMenu(anchorEl) {
         const panel = document.getElementById('extensions-menu-panel');
-        const btn = document.getElementById('url-bar-extensions');
-        this.positionUrlBarAnchoredPopup(panel, btn);
+        const btn = anchorEl || document.getElementById('url-bar-extensions');
+        if (!panel || !btn) return;
+        this.positionUrlBarAnchoredPopup(panel, btn, { width: 340 });
+        const rect = btn.getBoundingClientRect();
+        const frame = this._urlBarPopupFrame?.();
+        const h = panel.offsetHeight || 280;
+        if (frame && rect.bottom + 8 + Math.min(h, 220) > frame.bottom && rect.top > frame.top + 160) {
+            const top = Math.max(frame.top, rect.top - 8 - h);
+            panel.style.top = `${Math.round(top)}px`;
+            panel.style.maxHeight = `${Math.max(120, Math.round(rect.top - 8 - frame.top))}px`;
+            panel.style.transformOrigin = 'bottom center';
+        } else {
+            panel.style.transformOrigin = 'top center';
+        }
     }
 
     closeExtensionsMenu() {
@@ -30142,9 +34293,10 @@ class AxisBrowser {
         document.body.classList.remove('extensions-menu-open');
         document.getElementById('url-bar-extensions')?.setAttribute('aria-expanded', 'false');
         if (panel) panel.classList.add('hidden');
+        this._syncUrlBarPopupPressedState?.();
     }
 
-    async toggleExtensionsMenu() {
+    async toggleExtensionsMenu(anchorEl) {
         const panel = document.getElementById('extensions-menu-panel');
         if (!panel) return;
         if (!panel.classList.contains('hidden')) {
@@ -30183,7 +34335,7 @@ class AxisBrowser {
         }
 
         await this.populateExtensionsMenu();
-        this.positionExtensionsMenu();
+        this.positionExtensionsMenu(anchorEl);
         const extBackdrop = document.getElementById('extensions-menu-backdrop');
         if (extBackdrop) {
             extBackdrop.classList.remove('hidden');
@@ -30191,7 +34343,15 @@ class AxisBrowser {
         }
         document.body.classList.add('extensions-menu-open');
         document.getElementById('url-bar-extensions')?.setAttribute('aria-expanded', 'true');
+        if (document.body.classList.contains('url-bar-float')) {
+            document.body.classList.add('url-bar-float-open');
+        }
         panel.classList.remove('hidden');
+        anchorEl?.classList.add('url-bar-pressed');
+        requestAnimationFrame(() => {
+            this.positionExtensionsMenu(anchorEl);
+            this._syncUrlBarPopupPressedState?.();
+        });
     }
 
     async populateExtensionsMenu() {
@@ -30849,12 +35009,31 @@ class AxisBrowser {
             `;
 
             // Add event listeners
-            tabElement.addEventListener('click', () => this.switchToTab(tabId));
+            tabElement.addEventListener('click', () => {
+                if (this._suppressTabActivateUntil && Date.now() < this._suppressTabActivateUntil) return;
+                this.switchToTab(tabId);
+            });
 
             const closeBtn = tabElement.querySelector('.tab-close');
-            closeBtn.addEventListener('click', (e) => {
+            closeBtn.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                e.preventDefault();
                 e.stopPropagation();
-                this.closeTab(tabId);
+                this._suppressTabActivateUntil = Date.now() + 700;
+                const pointerId = e.pointerId;
+                const finish = (ev) => {
+                    if (ev.pointerId !== pointerId) return;
+                    window.removeEventListener('pointerup', finish, true);
+                    window.removeEventListener('pointercancel', finish, true);
+                    this._suppressTabActivateUntil = Date.now() + 700;
+                    this.closeTab(tabId);
+                };
+                window.addEventListener('pointerup', finish, true);
+                window.addEventListener('pointercancel', finish, true);
+            });
+            closeBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
             });
 
             tabsContainer.appendChild(tabElement);
@@ -30869,6 +35048,13 @@ class AxisBrowser {
         if (!sidebar || !mainArea || !contentArea || !resizeHandle) return;
 
         const syncSidebarResizeHandleLayout = () => {
+            if (
+                mainArea.classList.contains('tab-bar-top') ||
+                mainArea.classList.contains('tab-bar-bottom')
+            ) {
+                resizeHandle.style.display = 'none';
+                return;
+            }
             const sidebarHidden = sidebar.classList.contains('hidden') && !sidebar.classList.contains('slide-out');
             if (sidebarHidden) {
                 resizeHandle.style.display = 'none';
@@ -30916,6 +35102,12 @@ class AxisBrowser {
 
         const startResize = (e) => {
             if (isResizing) return;
+            if (
+                mainArea.classList.contains('tab-bar-top') ||
+                mainArea.classList.contains('tab-bar-bottom')
+            ) {
+                return;
+            }
 
             isResizing = true;
             startX = e.clientX;
@@ -30941,7 +35133,7 @@ class AxisBrowser {
                 const deltaX = latestX - startX;
                 const isRightSide = mainArea.classList.contains('sidebar-right');
                 const adjustedDeltaX = isRightSide ? -deltaX : deltaX;
-                const clampedWidth = Math.max(200, Math.min(500, startWidth + adjustedDeltaX));
+                const clampedWidth = Math.max(160, Math.min(640, startWidth + adjustedDeltaX));
                 sidebar.style.setProperty('width', `${clampedWidth}px`, 'important');
                 sidebar.style.setProperty('min-width', `${clampedWidth}px`, 'important');
                 sidebar.style.setProperty('max-width', `${clampedWidth}px`, 'important');
@@ -30960,11 +35152,16 @@ class AxisBrowser {
                 animationFrame = null;
             }
 
-            // Keep the final width; clear temporary min/max locks so CSS bounds apply again.
-            const finalW = Math.max(200, Math.min(500, sidebar.getBoundingClientRect().width || startWidth));
+            const finalW = Math.max(160, Math.min(640, sidebar.getBoundingClientRect().width || startWidth));
             sidebar.style.removeProperty('min-width');
             sidebar.style.removeProperty('max-width');
             sidebar.style.setProperty('width', `${finalW}px`);
+            try {
+                document.documentElement.style.setProperty('--axis-sidebar-user-width', `${finalW}px`);
+            } catch (_) {}
+            this.settings = this.settings || {};
+            this.settings.sidebarPixelWidth = finalW;
+            void window.electronAPI?.setSetting?.('sidebarPixelWidth', finalW);
             sidebar.style.removeProperty('transition');
             document.body.classList.remove('resizing');
             resizeHandle.classList.remove('is-dragging');
@@ -31069,9 +35266,11 @@ class AxisBrowser {
         // Force cleanup - emergency reset
         const forceCleanup = () => {
             cancelMoveRaf();
+            try { restoreTidyMembersAfterDrag(drag?.element); } catch (_) {}
             if (drag) {
                 if (drag.element) {
                     drag.element.classList.remove('smooth-dragging');
+                    drag.element.classList.remove('tab-drag-reorder-active');
                     drag.element.style.removeProperty('transform');
                     drag.element.style.opacity = '';
                     drag.element.style.pointerEvents = '';
@@ -31090,6 +35289,7 @@ class AxisBrowser {
                     clearPinnedUnpinnedBandTransforms();
                 }
                 removePreviewBox();
+                this._splitDropHide?.();
                 document.querySelectorAll('.tab-group.drag-over-tab-group').forEach(el => el.classList.remove('drag-over-tab-group'));
                 if (drag.container && drag.scrollLock !== undefined) drag.container.style.overflow = drag.scrollLock;
             }
@@ -31103,11 +35303,36 @@ class AxisBrowser {
             this._sidebarReorderDragActive = false;
         };
 
+        const hideTidyMembersForDrag = (header) => {
+            const key = header?.dataset?.tidyKey;
+            if (!key) return;
+            const members = [];
+            for (const el of header.parentElement.children) {
+                if (!el.classList?.contains('tab') || el.classList.contains('tab-group')) continue;
+                const id = this._normalizeTabMapKey(el.dataset?.tabId);
+                const t = id != null ? this.tabs.get(id) : null;
+                if (t?.tidySectionKey === key) members.push(el);
+            }
+            members.forEach((el) => el.classList.add('axis-tidy-drag-hidden'));
+            header._tidyDragMembers = members;
+        };
+        const restoreTidyMembersAfterDrag = (header) => {
+            (header?._tidyDragMembers || []).forEach((el) => el.classList.remove('axis-tidy-drag-hidden'));
+            if (header) header._tidyDragMembers = null;
+            document
+                .querySelectorAll('.axis-tidy-drag-hidden')
+                .forEach((el) => el.classList.remove('axis-tidy-drag-hidden'));
+        };
+
         // Get live siblings list (tabs and tab groups, excluding separator and drop indicator)
         const getSiblings = (container) => {
             return Array.from(container.children).filter(el =>
-                (el.classList.contains('tab') || el.classList.contains('tab-group')) &&
-                !el.classList.contains('tab-drag-drop-indicator')
+                (el.classList.contains('tab') ||
+                    el.classList.contains('tab-group') ||
+                    el.classList.contains('axis-tidy-section')) &&
+                !el.classList.contains('tab-drag-drop-indicator') &&
+                !el.classList.contains('axis-split-hidden') &&
+                !el.classList.contains('axis-tidy-drag-hidden')
             );
         };
 
@@ -31255,10 +35480,51 @@ class AxisBrowser {
                 return {
                     el,
                     top: rect.top,
+                    left: rect.left,
                     height: rect.height,
-                    center: rect.top + rect.height / 2
+                    width: rect.width,
+                    center: rect.top + rect.height / 2,
+                    centerX: rect.left + rect.width / 2
                 };
             });
+        };
+
+        const isHorizontalTabBarContainer = (container) => {
+            if (!this.isTabBarHorizontal?.()) return false;
+            if (!container) return false;
+            return (
+                container.id === 'tabs-container' ||
+                container.classList.contains('tab-group-content')
+            );
+        };
+
+        const getTargetIndexHorizontal = (centerX, positions, dragIndex, opts) => {
+            const fu = opts?.firstUnpinnedIndex ?? -1;
+            const sepCenterX = opts?.separatorCenterX;
+            const hasVirtualSlot = !!opts?.hasVirtualSlot;
+            const lastRealIdx = hasVirtualSlot ? positions.length - 2 : positions.length - 1;
+
+            if (fu >= 0 && sepCenterX != null) {
+                if (dragIndex < fu && centerX >= sepCenterX) {
+                    return Math.max(fu, dragIndex);
+                }
+                if (dragIndex >= fu && centerX < sepCenterX) {
+                    return Math.min(fu - 1, dragIndex);
+                }
+            }
+
+            for (let i = 0; i <= lastRealIdx; i++) {
+                const p = positions[i];
+                if (!p?.el) continue;
+                let boundary;
+                if (i < lastRealIdx && positions[i + 1]?.el) {
+                    boundary = (p.centerX + positions[i + 1].centerX) / 2;
+                } else {
+                    boundary = p.centerX + p.width / 2;
+                }
+                if (centerX < boundary) return i;
+            }
+            return hasVirtualSlot ? positions.length - 1 : lastRealIdx;
         };
         
         // Initialize drag (layout must be stable; we snapshot positions once and use for whole drag)
@@ -31276,7 +35542,13 @@ class AxisBrowser {
             if (positions.length !== siblings.length) return null;
 
             const draggedPos = positions[dragIndex];
-            if (!draggedPos || draggedPos.height <= 0) return null;
+            const horizontalBar = isHorizontalTabBarContainer(container);
+            if (!draggedPos) return null;
+            if (horizontalBar) {
+                if (draggedPos.width <= 0) return null;
+            } else if (draggedPos.height <= 0) {
+                return null;
+            }
 
             const gapStr = container.ownerDocument?.defaultView
                 ? container.ownerDocument.defaultView.getComputedStyle(container).gap || ''
@@ -31309,14 +35581,26 @@ class AxisBrowser {
                 container.style.overflow = 'hidden';
             }
 
+            let separatorCenterX = null;
+            if (horizontalBar && container.id === 'tabs-container') {
+                const sep = this.elements.tabsSeparator;
+                if (sep) {
+                    const sr = sep.getBoundingClientRect();
+                    separatorCenterX = sr.left + sr.width / 2;
+                }
+            }
+
             return {
                 active: true,
                 element,
                 type,
                 container,
+                horizontalBar,
                 startX: mouseX,
                 startY: mouseY,
-                mouseOffsetFromCenter: mouseY - draggedPos.center,
+                mouseOffsetFromCenter: horizontalBar
+                    ? mouseX - draggedPos.centerX
+                    : mouseY - draggedPos.center,
                 dragIndex,
                 currentTarget: dragIndex,
                 initialSiblingCount: siblings.length,
@@ -31325,11 +35609,15 @@ class AxisBrowser {
                 dropInPinnedSection: container.id === 'tabs-container' && (
                     type === 'tab-group'
                         ? true
-                        : type === 'tab' && (firstUnpinnedIndex < 0 ? true : dragIndex < firstUnpinnedIndex)
+                        : type === 'tidy-section'
+                          ? false
+                          : type === 'tab' && (firstUnpinnedIndex < 0 ? true : dragIndex < firstUnpinnedIndex)
                 ),
                 siblings,
                 positions,
                 draggedHeight: draggedPos.height,
+                draggedWidth: draggedPos.width,
+                separatorCenterX,
                 isHorizontalDrag: false,
                 previewBox: null,
                 previewStartX: null,
@@ -31348,8 +35636,104 @@ class AxisBrowser {
                 smoothedSepShift: 0,
                 _slideSmoothLastT: 0,
                 /** Viewport Y of dragged row center at drag start; used to clamp in-group sliding. */
-                draggedPosCenter: draggedPos.center,
+                draggedPosCenter: horizontalBar ? draggedPos.centerX : draggedPos.center,
             };
+        };
+
+        const setPinnedUnpinnedBandShiftX = (sx) => {
+            const x = Math.round(sx * 100) / 100;
+            const tf = `translate3d(${x}px, 0, 0)`;
+            const sep = this.elements.tabsSeparator;
+            if (sep && sep.parentNode) {
+                sep.style.transition = '';
+                sep.style.setProperty('transform', tf, 'important');
+            }
+            const nt = this.elements.sidebarNewTabBtn;
+            if (nt && nt.parentNode) {
+                nt.style.transition = '';
+                nt.style.setProperty('transform', tf, 'important');
+            }
+        };
+
+        const updateHorizontalTabBarDrag = (mouseX) => {
+            if (!drag || !drag.active || !drag.element || !drag.container) return;
+            const container = drag.container;
+            const offsetX = mouseX - drag.startX;
+            drag.element.style.removeProperty('transform');
+            drag.element.classList.add('tab-drag-reorder-active');
+            void offsetX;
+
+            const siblings = getSiblings(container);
+            const currentDragIdx = siblings.indexOf(drag.element);
+            if (currentDragIdx < 0) {
+                finishDrag();
+                return;
+            }
+
+            const draggedCenterX = mouseX - drag.mouseOffsetFromCenter;
+            const targetOpts = {
+                firstUnpinnedIndex: drag.firstUnpinnedIndex,
+                separatorCenterX: drag.separatorCenterX,
+                hasVirtualSlot: drag.hasUnpinnedSlot
+            };
+            let safeTarget = getTargetIndexHorizontal(
+                draggedCenterX,
+                drag.positions,
+                currentDragIdx,
+                targetOpts
+            );
+            const n = drag.positions.length;
+            const maxIdx = Math.max(0, siblings.length - 1);
+            safeTarget = Math.max(0, Math.min(safeTarget, maxIdx));
+
+            const lastIsVirtual = !!(drag.hasUnpinnedSlot && drag.positions[n - 1]?.el === null);
+            const dropVirtualEnd = !!(lastIsVirtual && safeTarget === n - 1);
+            let dropIndex = dropVirtualEnd ? currentDragIdx : safeTarget;
+            drag.dropIndex = dropIndex;
+            drag.dropVirtualEnd = dropVirtualEnd;
+            drag.currentTarget = dropIndex;
+
+            const fu = drag.firstUnpinnedIndex;
+            if (container.id === 'tabs-container') {
+                if (drag.type === 'tab-group') {
+                    drag.dropInPinnedSection = true;
+                } else if (fu < 0) {
+                    drag.dropInPinnedSection = true;
+                } else {
+                    drag.dropInPinnedSection = dropIndex < fu;
+                }
+            }
+
+            const gap = drag.containerGap ?? 4;
+            const shiftWidth = (drag.draggedWidth || 0) + gap;
+            const effectiveTarget = dropIndex;
+
+            for (let i = 0; i < siblings.length; i++) {
+                const el = siblings[i];
+                if (!el || el === drag.element || el.parentElement !== container) continue;
+                if (!el.classList.contains('drag-sliding')) el.classList.add('drag-sliding');
+                let targetShift = 0;
+                if (effectiveTarget < currentDragIdx && i >= effectiveTarget && i < currentDragIdx) {
+                    targetShift = shiftWidth;
+                } else if (effectiveTarget > currentDragIdx && i > currentDragIdx && i <= effectiveTarget) {
+                    targetShift = -shiftWidth;
+                }
+                if (Math.abs(targetShift) < 0.5) {
+                    el.style.removeProperty('transform');
+                } else {
+                    el.style.setProperty('transform', `translate3d(${targetShift}px, 0, 0)`, 'important');
+                }
+            }
+
+            if (container.id === 'tabs-container' && fu > 0) {
+                const crossingIntoUnpinned = currentDragIdx < fu && effectiveTarget >= fu;
+                const crossingIntoPinned = currentDragIdx >= fu && effectiveTarget < fu;
+                if (crossingIntoUnpinned || crossingIntoPinned) {
+                    setPinnedUnpinnedBandShiftX(crossingIntoUnpinned ? -shiftWidth : shiftWidth);
+                } else {
+                    clearPinnedUnpinnedBandTransforms();
+                }
+            }
         };
 
         const recaptureDragPositions = () => {
@@ -31404,8 +35788,18 @@ class AxisBrowser {
             drag._slideSmoothLastT = 0;
             if (draggedPos) {
                 drag.draggedHeight = draggedPos.height;
-                drag.draggedPosCenter = draggedPos.center;
-                drag.mouseOffsetFromCenter = lastMouseY - draggedPos.center;
+                drag.draggedWidth = draggedPos.width;
+                drag.draggedPosCenter = drag.horizontalBar ? draggedPos.centerX : draggedPos.center;
+                drag.mouseOffsetFromCenter = drag.horizontalBar
+                    ? lastMouseX - draggedPos.centerX
+                    : lastMouseY - draggedPos.center;
+            }
+            if (drag.horizontalBar && drag.container?.id === 'tabs-container') {
+                const sep = this.elements.tabsSeparator;
+                if (sep) {
+                    const sr = sep.getBoundingClientRect();
+                    drag.separatorCenterX = sr.left + sr.width / 2;
+                }
             }
         };
 
@@ -31493,7 +35887,7 @@ class AxisBrowser {
             let webview = null;
             
             if (type === 'tab') {
-                const tabId = parseInt(element.dataset.tabId, 10);
+                const tabId = parseInt(element.dataset.tabId ?? element.dataset.previewTabId, 10);
                 const tab = this.tabs.get(tabId);
                 if (tab) {
                     title = tab.title || 'New Tab';
@@ -31571,6 +35965,11 @@ class AxisBrowser {
                 finishDrag();
                 return;
             }
+
+            if (drag.horizontalBar) {
+                updateHorizontalTabBarDrag(mouseX);
+                return;
+            }
             
             const offsetX = mouseX - drag.startX;
             const offsetY = mouseY - drag.startY;
@@ -31579,8 +35978,11 @@ class AxisBrowser {
             const horizontalThreshold = 50;
             const isHorizontal = drag.type === 'tab' && absOffsetX > horizontalThreshold && absOffsetX > absOffsetY * 1.5;
             const inSidebar = isInSidebarArea(mouseX);
-            
-            if (isHorizontal && !inSidebar) {
+            const blockTabTearOff =
+                drag.type === 'tab' &&
+                (drag.container?.id === 'tabs-container' || drag.horizontalBar === true);
+
+            if (isHorizontal && !inSidebar && !blockTabTearOff) {
                 if (!drag.isHorizontalDrag) {
                     drag.isHorizontalDrag = true;
                     drag.element.style.opacity = '0';
@@ -31610,11 +36012,14 @@ class AxisBrowser {
                     drag.previewBox.style.opacity = '1';
                     drag.previewBox.style.transform = 'scale(1)';
                 }
+                this._splitDropUpdate?.(mouseX, mouseY, drag);
                 return;
             }
             
             if (drag.isHorizontalDrag) {
                 if (isPreviewBoxInSidebar() || inSidebar) {
+                    drag.splitDropZone = null;
+                    this._splitDropHide?.();
                     removePreviewBox();
                     drag.element.style.opacity = '';
                     drag.element.style.pointerEvents = '';
@@ -31644,6 +36049,7 @@ class AxisBrowser {
                         drag.previewBox.style.left = `${left}px`;
                         drag.previewBox.style.top = `${top}px`;
                     }
+                    this._splitDropUpdate?.(mouseX, mouseY, drag);
                     return;
                 }
             }
@@ -31719,6 +36125,9 @@ class AxisBrowser {
             if (drag.type === 'tab-group' && container.id === 'tabs-container' && drag.firstUnpinnedIndex >= 0) {
                 const fuClamp = drag.firstUnpinnedIndex;
                 if (target >= fuClamp) target = Math.max(0, fuClamp - 1);
+            }
+            if (drag.type === 'tidy-section' && container.id === 'tabs-container' && drag.firstUnpinnedIndex >= 0) {
+                if (target < drag.firstUnpinnedIndex) target = drag.firstUnpinnedIndex;
             }
             const n = drag.positions.length;
             let safeTarget = n <= 1 ? drag.dragIndex : Math.max(0, Math.min(target, n - 1));
@@ -31939,7 +36348,9 @@ class AxisBrowser {
             const dropIndex = drag.dropIndex != null ? drag.dropIndex : dragIndex;
             const dropInPinnedSection = !!drag.dropInPinnedSection;
             const fuPinAtDrop = drag.firstUnpinnedIndex;
-            const reorderNeeded = dropVirtualEnd || dropIndex !== dragIndex;
+            const splitDropZone = drag.isHorizontalDrag ? drag.splitDropZone : null;
+            let reorderNeeded = !splitDropZone && (dropVirtualEnd || dropIndex !== dragIndex);
+            const isSplitPill = !!element?.classList?.contains('axis-split-tab');
             const scrollLockToRestore = drag.scrollLock;
             isDragging = false;
             drag.active = false;
@@ -31976,6 +36387,7 @@ class AxisBrowser {
             }
 
             element.classList.remove('smooth-dragging');
+            element.classList.remove('tab-drag-reorder-active');
             element.style.removeProperty('transform');
             element.style.opacity = '';
             element.style.pointerEvents = '';
@@ -31991,10 +36403,14 @@ class AxisBrowser {
                 element.remove();
 
                 const remaining = Array.from(container.children).filter(el =>
-                    (el.classList.contains('tab') || el.classList.contains('tab-group')) &&
+                    (el.classList.contains('tab') ||
+                        el.classList.contains('tab-group') ||
+                        el.classList.contains('axis-tidy-section')) &&
                     el !== element &&
                     !el.classList.contains('tab-drag-drop-indicator') &&
-                    !el.classList.contains('tab-drag-placeholder')
+                    !el.classList.contains('tab-drag-placeholder') &&
+                    !el.classList.contains('axis-split-hidden') &&
+                    !el.classList.contains('axis-tidy-drag-hidden')
                 );
 
                 const sep = container.id === 'tabs-container' ? this.elements.tabsSeparator : container.querySelector('.tabs-separator');
@@ -32043,6 +36459,24 @@ class AxisBrowser {
                     }
                 }
                 
+                if (type === 'tidy-section' && container.id === 'tabs-container') {
+                    const key = element.dataset?.tidyKey;
+                    if (key) {
+                        const members = [];
+                        for (const el of container.querySelectorAll('.tab:not(.tab-group)')) {
+                            const id = this._normalizeTabMapKey(el.dataset?.tabId);
+                            const tab = id != null ? this.tabs.get(id) : null;
+                            if (tab?.tidySectionKey === key) members.push(el);
+                        }
+                        let after = element;
+                        for (const tabEl of members) {
+                            if (tabEl.parentElement !== container) continue;
+                            after.insertAdjacentElement('afterend', tabEl);
+                            after = tabEl;
+                        }
+                    }
+                    void this.saveUnpinnedTabs?.();
+                }
                 if (type === 'tab-group' && container.id === 'tabs-container') {
                     this._normalizeTabGroupsPinnedOnly();
                     this.syncSidebarFromTabGroups({ force: true });
@@ -32074,8 +36508,10 @@ class AxisBrowser {
                                     }
                                 }
                             });
-                            if (newTabIds.length === 0 && tabGroup.hadTabs) {
-                                this._deleteTabGroupFromMapAndDom(tabGroupId);
+                            if (newTabIds.length === 0) {
+                                tabGroup.tabIds = [];
+                                tabGroup.open = true;
+                                this.tabGroups.set(tabGroupId, tabGroup);
                             } else {
                             tabGroup.tabIds = newTabIds;
                                 if (newTabIds.length > 0) tabGroup.hadTabs = true;
@@ -32090,6 +36526,35 @@ class AxisBrowser {
                 });
             }
 
+            restoreTidyMembersAfterDrag(element);
+
+            if (splitDropZone) {
+                // Dropped on the page: merge into (or create) a split view instead of reordering.
+                this._sidebarReorderDragActive = false;
+                drag = null;
+                try {
+                    const consumed = this._splitDropCommit?.({ element, type, splitDropZone });
+                    if (!consumed) this._splitDropHide?.();
+                } catch (err) {
+                    console.warn('[split-view] drop failed', err);
+                    this._splitDropHide?.();
+                }
+                return;
+            }
+
+            if (isSplitPill && container.id === 'tabs-container') {
+                if (reorderNeeded) {
+                    try {
+                        this._afterSplitPillDrop?.(element, dropInPinnedSection);
+                    } catch (_) {}
+                    void this.saveUnpinnedTabs();
+                    this.updatePinnedSeparatorVisibility();
+                }
+                this._sidebarReorderDragActive = false;
+                drag = null;
+                return;
+            }
+
             if (type === 'tab' && container.id === 'tabs-container') {
                 const tabId = this._normalizeTabMapKey(element.dataset.tabId);
                 if (reorderNeeded && tabId != null) {
@@ -32101,8 +36566,9 @@ class AxisBrowser {
                             prevGroup.tabIds = prevGroup.tabIds.filter(
                                 (id) => this._normalizeTabMapKey(id) !== tabId
                             );
-                            if (prevGroup.tabIds.length === 0 && prevGroup.hadTabs) {
-                                this._deleteTabGroupFromMapAndDom(prevKey);
+                            if (prevGroup.tabIds.length === 0) {
+                                prevGroup.open = true;
+                                this.tabGroups.set(prevKey, prevGroup);
                             } else {
                                 this.tabGroups.set(prevKey, prevGroup);
                             }
@@ -32112,6 +36578,47 @@ class AxisBrowser {
                     }
                 }
                 if (reorderNeeded && tabId != null) {
+                    const tabForTidy = this.tabs.get(tabId);
+                    if (tabForTidy && !dropInPinnedSection) {
+                        const nearMeta = (el) => {
+                            if (!el) return null;
+                            if (el.classList?.contains('axis-tidy-section') && el.dataset.tidyKey) {
+                                const lbl = el.querySelector('.axis-tidy-section-label')?.textContent?.trim() || el.dataset.tidyKey;
+                                return { key: el.dataset.tidyKey, label: lbl };
+                            }
+                            const nid = this._normalizeTabMapKey(el.dataset?.tabId);
+                            const nt = nid != null ? this.tabs.get(nid) : null;
+                            if (nt?.tidySectionKey) return { key: nt.tidySectionKey, label: nt.tidySectionLabel || nt.tidySectionKey };
+                            return null;
+                        };
+                        const prevMeta = nearMeta(element.previousElementSibling);
+                        const nextMeta = nearMeta(element.nextElementSibling);
+                        if (prevMeta) {
+                            tabForTidy.tidySectionKey = prevMeta.key;
+                            tabForTidy.tidySectionLabel = prevMeta.label;
+                            this.tabs.set(tabId, tabForTidy);
+                        } else if (nextMeta) {
+                            tabForTidy.tidySectionKey = nextMeta.key;
+                            tabForTidy.tidySectionLabel = nextMeta.label;
+                            this.tabs.set(tabId, tabForTidy);
+                        } else if (tabForTidy.tidySectionKey) {
+                            tabForTidy.tidySectionKey = null;
+                            tabForTidy.tidySectionLabel = null;
+                            this.tabs.set(tabId, tabForTidy);
+                        }
+                        try {
+                            this._pruneEmptyTidyHeaders?.();
+                        } catch (_) {}
+                    } else if (tabForTidy?.tidySectionKey && dropInPinnedSection) {
+                        tabForTidy.tidySectionKey = null;
+                        tabForTidy.tidySectionLabel = null;
+                        this.tabs.set(tabId, tabForTidy);
+                        try {
+                            this._pruneEmptyTidyHeaders?.();
+                        } catch (_) {}
+                    } else if (tabForTidy?.tidySectionKey) {
+                        /* Left where it was dropped. Do not pull its header over to it. */
+                    }
                     const shouldPin = dropInPinnedSection;
                     const tab = this.tabs.get(tabId);
                     if (tab && !!tab.pinned !== shouldPin) {
@@ -32189,8 +36696,13 @@ class AxisBrowser {
             if (!container || !container.contains(element)) return false;
             
             try {
+                /* Carry the whole section: hide its tabs so the header slides as one row. */
+                if (type === 'tidy-section') hideTidyMembersForDrag(element);
                 drag = initDrag(element, type, e.clientX, e.clientY, container);
-                if (!drag) return false;
+                if (!drag) {
+                    restoreTidyMembersAfterDrag(element);
+                    return false;
+                }
                 
                 isDragging = true;
                 this._sidebarReorderDragActive = true;
@@ -32464,7 +36976,55 @@ class AxisBrowser {
         };
         
         // Initialize existing elements
+        const setupTidyHeaderDrag = (header) => {
+            if (!header?.classList?.contains('axis-tidy-section')) return;
+            if (header._axisTidyDragDown) {
+                header.removeEventListener('mousedown', header._axisTidyDragDown);
+            }
+            header._dragSetup = true;
+            header.draggable = false;
+            let startPos = null;
+            let dragging = false;
+            let moveHandler = null;
+            let upHandler = null;
+            const handleMouseDown = (e) => {
+                if (e.button !== 0 || isDragging) return;
+                if (e.target.closest('.axis-tidy-section-remove') || e.target.closest('input')) return;
+                if (!header.parentElement) return;
+                e.preventDefault();
+                startPos = { x: e.clientX, y: e.clientY };
+                dragging = false;
+                moveHandler = (me) => {
+                    if (dragging || !startPos || !header.parentElement) return;
+                    const dist = Math.hypot(me.clientX - startPos.x, me.clientY - startPos.y);
+                    if (dist > 1) {
+                        dragging = true;
+                        cleanup();
+                        if (!startDrag(header, 'tidy-section', me)) {
+                            dragging = false;
+                            startPos = null;
+                        }
+                    }
+                };
+                upHandler = () => {
+                    cleanup();
+                    if (!dragging) startPos = null;
+                };
+                const cleanup = () => {
+                    if (moveHandler) document.removeEventListener('mousemove', moveHandler);
+                    if (upHandler) document.removeEventListener('mouseup', upHandler);
+                    moveHandler = null;
+                    upHandler = null;
+                };
+                document.addEventListener('mousemove', moveHandler);
+                document.addEventListener('mouseup', upHandler);
+            };
+            header._axisTidyDragDown = handleMouseDown;
+            header.addEventListener('mousedown', handleMouseDown);
+        };
+        this._setupTidyHeaderDrag = setupTidyHeaderDrag;
         document.querySelectorAll('.tabs-container > .tab').forEach(setupTabDrag);
+        document.querySelectorAll('.tabs-container > .axis-tidy-section').forEach(setupTidyHeaderDrag);
         document.querySelectorAll('.tabs-container > .tab-group').forEach(tg => {
             setupTabGroupDrag(tg);
             // Also make tabs inside tab groups draggable
@@ -32482,6 +37042,8 @@ class AxisBrowser {
                     } else if (node.classList.contains('tab-group')) {
                         setupTabGroupDrag(node);
                         node.querySelectorAll('.tab').forEach(setupTabDrag);
+                    } else if (node.classList.contains('axis-tidy-section')) {
+                        setupTidyHeaderDrag(node);
                     }
                 });
             });
@@ -32873,20 +37435,7 @@ class AxisBrowser {
         const panel = document.getElementById('security-panel');
         const btn = this.elements?.urlBarSecurity;
         if (!panel || !btn) return;
-        const rect = btn.getBoundingClientRect();
-        const margin = 8;
-        const viewportWidth = window.innerWidth || document.documentElement.clientWidth;
-        const popupWidth = Math.min(380, viewportWidth - margin * 2);
-        panel.style.width = `${popupWidth}px`;
-        let left = rect.right - popupWidth;
-        if (left < margin) left = rect.left;
-        if (left + popupWidth + margin > viewportWidth) {
-            left = viewportWidth - popupWidth - margin;
-        }
-        left = Math.max(margin, left);
-        panel.style.left = `${left}px`;
-        panel.style.top = `${rect.bottom + margin}px`;
-        panel.style.right = 'auto';
+        this.positionUrlBarAnchoredPopup(panel, btn, { width: 380 });
     }
 
     closeSecurityPanel() {
@@ -32899,6 +37448,7 @@ class AxisBrowser {
         document.body.classList.remove('security-panel-open');
         this.elements?.urlBarSecurity?.setAttribute('aria-expanded', 'false');
         if (panel) panel.classList.add('hidden');
+        this._syncUrlBarPopupPressedState?.();
     }
 
     async toggleSecurity() {
@@ -32938,7 +37488,12 @@ class AxisBrowser {
         }
         document.body.classList.add('security-panel-open');
         this.elements?.urlBarSecurity?.setAttribute('aria-expanded', 'true');
+        this.elements?.urlBarSecurity?.classList.add('url-bar-pressed');
+        if (document.body.classList.contains('url-bar-float')) {
+            document.body.classList.add('url-bar-float-open');
+        }
         panel.classList.remove('hidden');
+        this._syncUrlBarPopupPressedState?.();
 
         const info = await this.fetchSecurityInfo();
         this.renderSecurityPanel(info);
@@ -33044,7 +37599,7 @@ class AxisBrowser {
     }
 
     _usesSpotlightNewTab() {
-        return this.settings?.newTabMode === 'spotlight';
+        return true;
     }
 
     _isSpotlightOpen() {
@@ -34640,6 +39195,9 @@ class AxisBrowser {
             if (lowerUrl === 'axis://settings') {
                 return 'axis://settings';
             }
+            if (lowerUrl === 'axis://whats-new') {
+                return this.WHATS_NEW_URL;
+            }
             return null;
         }
         if (lowerUrl.startsWith('axis:note://')) {
@@ -35601,7 +40159,7 @@ class AxisBrowser {
             el.urlBarExtensions.addEventListener('click', (event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                this.toggleExtensionsMenu();
+                this.toggleExtensionsMenu(event.currentTarget);
             });
         }
         document.getElementById('extensions-menu-close')?.addEventListener('click', () => this.closeExtensionsMenu());
@@ -35648,7 +40206,7 @@ class AxisBrowser {
             el.axisStoreInstallHostOpen.addEventListener('click', (event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                void this.toggleExtensionsMenu();
+                void this.toggleExtensionsMenu(event.currentTarget);
             });
         }
 
@@ -35810,7 +40368,7 @@ class AxisBrowser {
                         e.preventDefault();
                         const url = el.urlBarInput.value.trim();
                         if (url) {
-                            this.navigate(url);
+                            this.navigate(url, { userInitiated: true });
                         }
                         el.urlBarInput.blur();
                     } else if (e.key === 'Escape') {
@@ -35861,6 +40419,7 @@ class AxisBrowser {
     async _runExtensionStoreInstall(rawInput, opts = {}) {
         const { webview = null, dismissToken = '', triggerBtn = null } = opts;
         const wv = webview || this.getActiveWebview();
+        this._extensionInstallTabId = this.currentTab;
         const hostBtn = this.elements?.axisStoreInstallHostBtn;
         const urlBtn = triggerBtn || this.elements?.urlBarCwsInstall;
 
@@ -35969,6 +40528,21 @@ class AxisBrowser {
             return;
         }
 
+        if (tab.url === this.WHATS_NEW_URL || tab.isWhatsNew) {
+            el.webviewUrlBar.classList.remove('hidden');
+            const guestWv = tab.webview;
+            if (el.urlBarInput) el.urlBarInput.value = this.WHATS_NEW_URL;
+            if (el.urlBarDisplay) el.urlBarDisplay.textContent = this.t('chrome.whatsNew');
+            if (el.urlBarBack) el.urlBarBack.disabled = !guestWv || !guestWv.canGoBack();
+            if (el.urlBarForward) el.urlBarForward.disabled = !guestWv || !guestWv.canGoForward();
+            if (el.urlBarCwsInstall) {
+                el.urlBarCwsInstall.classList.add('hidden');
+                el.urlBarCwsInstall.setAttribute('aria-hidden', 'true');
+            }
+            this.updateExtensionStoreHostBar('');
+            return;
+        }
+
         if (!webview) {
             el.webviewUrlBar.classList.add('hidden');
             return;
@@ -36054,11 +40628,6 @@ class AxisBrowser {
     // Update the URL bar display and theme
     // opts.skipExtractTheme: when true, do not run extractUrlBarTheme (caller will await it - avoids races on rapid settings toggles)
     updateUrlBar(webview, opts = {}) {
-        if (this.splitView) {
-            this.updateSplitPanesUrlBars();
-            this._maybeRenderFavoritesForActiveTab();
-            return;
-        }
         const el = this.elements;
         if (!el || !el.webviewUrlBar) {
             this._maybeRenderFavoritesForActiveTab();
@@ -36069,6 +40638,7 @@ class AxisBrowser {
 
         // New tab page: show URL bar but hide action buttons (copy, security, chat)
         const currentTab = this.currentTab != null ? this.tabs.get(this.currentTab) : null;
+        try { this._splitSyncProfileChip?.(); } catch (_) {}
         if (currentTab && currentTab.url === this.NEWTAB_URL) {
             el.webviewUrlBar.classList.remove('hidden');
             this._setUrlBarInternalShellMode('ntp');
@@ -36178,11 +40748,18 @@ class AxisBrowser {
         }
         
         // Update navigation button states
+        const navFlag = (fn) => {
+            try {
+                return !!(webview && fn.call(webview));
+            } catch (_) {
+                return false;
+            }
+        };
         if (el.urlBarBack) {
-            el.urlBarBack.disabled = !webview || !webview.canGoBack();
+            el.urlBarBack.disabled = !navFlag(webview?.canGoBack);
         }
         if (el.urlBarForward) {
-            el.urlBarForward.disabled = !webview || !webview.canGoForward();
+            el.urlBarForward.disabled = !navFlag(webview?.canGoForward);
         }
 
         void this.refreshExtensionStoreListingUi(currentUrl);
@@ -36304,6 +40881,7 @@ class AxisBrowser {
             : themeColor;
         urlBar.classList.toggle('dark-mode', shellDarkChrome);
         urlBar.style.setProperty('--url-bar-bg', bgColor);
+        this._syncUrlBarFloatFill(urlBar, shellDarkChrome);
         if (shellDarkChrome) {
             urlBar.style.setProperty('--url-bar-border', 'rgba(255, 255, 255, 0.14)');
             urlBar.style.setProperty('--url-bar-text', 'rgba(255, 255, 255, 0.96)');
@@ -36351,6 +40929,7 @@ class AxisBrowser {
 
         urlBar.style.setProperty('background', 'transparent', 'important');
         urlBar.style.setProperty('--url-bar-bg', 'transparent');
+        this._syncUrlBarFloatFill(urlBar, shellDarkChrome);
         urlBar.style.removeProperty('backdrop-filter');
         urlBar.style.removeProperty('-webkit-backdrop-filter');
         urlBar.classList.toggle('dark-mode', shellDarkChrome);
@@ -36371,11 +40950,25 @@ class AxisBrowser {
         this._clearWebviewCanvasColor();
     }
 
+    /** Frosted pill color for the floating address bar. Stays a real color when the bar itself is clear. */
+    _syncUrlBarFloatFill(urlBar, shellDarkChrome) {
+        if (!urlBar) return;
+        const themeColor = this.settings?.themeColor || '#1c1c1e';
+        const gradientColor = this.settings?.gradientColor || themeColor;
+        const mixed = this.settings?.gradientEnabled && gradientColor
+            ? (this.mixHexColors(themeColor, gradientColor, 0.5) || themeColor)
+            : themeColor;
+        const fill = this.hexToRgba(mixed, shellDarkChrome ? 0.74 : 0.82)
+            || (shellDarkChrome ? 'rgba(28, 28, 30, 0.74)' : 'rgba(244, 244, 246, 0.82)');
+        urlBar.style.setProperty('--url-bar-float-fill', fill);
+    }
+
     /** NTP / AI chat top bar: transparent - single frosted layer is #new-tab-page beneath (z-index 50). */
     _applyNtpUrlBarStyle(urlBar) {
         this._clearWebviewCanvasColor();
         urlBar.style.setProperty('background', 'transparent', 'important');
         urlBar.style.setProperty('--url-bar-bg', 'transparent');
+        this._syncUrlBarFloatFill(urlBar, true);
         urlBar.style.removeProperty('backdrop-filter');
         urlBar.style.removeProperty('-webkit-backdrop-filter');
         urlBar.classList.add('dark-mode');
@@ -36385,11 +40978,38 @@ class AxisBrowser {
         urlBar.style.setProperty('--url-bar-btn-hover', 'rgba(255, 255, 255, 0.12)');
     }
 
-    /** New tab URL bar follows light/dark appearance; Settings stays dark frosted. */
+    /** Settings address bar matches the settings page, including light mode and the theme color. */
+    _applySettingsUrlBarStyle(urlBar) {
+        const light = this.isLightUiTheme();
+        const raw = String(this.settings?.themeColor || '').trim();
+        const themed = /^#([0-9a-f]{6})$/i.test(raw) ? raw.toLowerCase() : '';
+        const stock = !themed || themed === '#1a1a1a' || themed === '#000000' || themed === '#ffffff';
+        const bg = !stock ? themed : light ? '#f4f4f6' : '#101012';
+        const rgb = this.hexToRgb?.(bg);
+        const lum = rgb ? (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000 : light ? 240 : 28;
+        const inkLight = lum > 150;
+        urlBar.classList.toggle('dark-mode', !inkLight);
+        urlBar.style.setProperty('background', bg, 'important');
+        urlBar.style.setProperty('--url-bar-bg', bg);
+        urlBar.style.setProperty('backdrop-filter', 'none', 'important');
+        urlBar.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+        urlBar.style.setProperty('--url-bar-border', inkLight ? 'rgba(0, 0, 0, 0.08)' : 'rgba(255, 255, 255, 0.1)');
+        urlBar.style.setProperty('--url-bar-text', inkLight ? '#1a1a1a' : 'rgba(255, 255, 255, 0.96)');
+        urlBar.style.setProperty('--url-bar-text-muted', inkLight ? 'rgba(0, 0, 0, 0.48)' : 'rgba(255, 255, 255, 0.55)');
+        urlBar.style.setProperty('--url-bar-btn-hover', inkLight ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.12)');
+        urlBar.style.setProperty('--url-bar-float-fill', bg);
+        this._syncWebviewCanvasColor?.(bg);
+    }
+
+    /** New tab URL bar stays frosted. Settings follows its own light, dark, and theme color. */
     applyInternalShellUrlBarStyle() {
         const urlBar = this.elements?.webviewUrlBar;
         if (!urlBar || !urlBar.classList.contains('url-bar-internal-shell')) return;
-        this._applyNtpUrlBarStyle(urlBar);
+        if (urlBar.classList.contains('settings-page') && !urlBar.classList.contains('url-bar-ntp-chrome')) {
+            this._applySettingsUrlBarStyle(urlBar);
+        } else {
+            this._applyNtpUrlBarStyle(urlBar);
+        }
         this.applyChatPanelTheme(urlBar);
     }
 
@@ -36495,6 +41115,10 @@ class AxisBrowser {
             urlBar.style.setProperty('--url-bar-text-muted', 'rgba(0, 0, 0, 0.5)');
             urlBar.style.setProperty('--url-bar-btn-hover', 'rgba(0, 0, 0, 0.06)');
         }
+        urlBar.style.setProperty(
+            '--url-bar-float-fill',
+            `rgba(${barR}, ${barG}, ${barB}, ${pageBgDark ? 0.74 : 0.82})`
+        );
         this.applyChatPanelTheme(urlBar);
         this._applySiteThemeColorFromRgb({ r: rr, g: gg, b: bb }, source || 'extract');
         if (webview) {
@@ -37031,6 +41655,12 @@ class AxisBrowser {
         if (hex) {
             document.body.style.setProperty('--axis-webview-canvas', hex);
             container.style.setProperty('--axis-webview-canvas', hex);
+            const liveId = this._normalizeTabMapKey?.(this.currentTab);
+            const live = liveId != null ? this.tabs.get(liveId) : null;
+            if (live) {
+                live.pageCanvasHex = hex;
+                this.tabs.set(liveId, live);
+            }
         } else {
             document.body.style.removeProperty('--axis-webview-canvas');
             container.style.removeProperty('--axis-webview-canvas');
@@ -37270,29 +41900,75 @@ class AxisBrowser {
      * Injected into guests for tab-switch auto-PiP only. Filters tiny/decorative `<video>` loops
      * (hero animations, sprites) so only layout-large, reasonably sized media can trigger PiP.
      */
+    static _guestPipRuntimeSrc() {
+        return `
+            function axisPipPickVideo(videos, index) {
+                const main = document.querySelector('video.html5-main-video');
+                if (main && !main.ended) return main;
+                const listed = videos[index];
+                if (listed) return listed;
+                let best = null;
+                let bestArea = 0;
+                for (let i = 0; i < videos.length; i++) {
+                    const v = videos[i];
+                    if (!v || v.ended) continue;
+                    const r = v.getBoundingClientRect();
+                    const area = Math.max(0, r.width) * Math.max(0, r.height);
+                    if (area > bestArea) { best = v; bestArea = area; }
+                }
+                return best;
+            }
+            function axisPipAllow(v) {
+                if (!v) return;
+                try { v.disablePictureInPicture = false; } catch (e) {}
+                try { v.removeAttribute('disablepictureinpicture'); } catch (e) {}
+            }
+            async function axisEnterPip(v, allowPaused) {
+                if (!v) return { success: false, reason: 'missing' };
+                axisPipAllow(v);
+                if (typeof v.requestPictureInPicture !== 'function') {
+                    return { success: false, reason: 'unsupported' };
+                }
+                async function openOnce() {
+                    if (document.pictureInPictureElement === v) return true;
+                    if (v.paused) {
+                        if (!allowPaused) return false;
+                        try { await v.play(); } catch (e) { return false; }
+                    }
+                    if (document.pictureInPictureElement) {
+                        try { await document.exitPictureInPicture(); } catch (e) {}
+                    }
+                    await v.requestPictureInPicture();
+                    return document.pictureInPictureElement === v || !!document.pictureInPictureElement;
+                }
+                let lastError = '';
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        if (await openOnce()) return { success: true };
+                    } catch (e) {
+                        lastError = String(e && e.message || e || 'failed');
+                    }
+                    await new Promise(function (resolve) { setTimeout(resolve, 80); });
+                }
+                return { success: false, reason: lastError || 'no-window' };
+            }
+        `;
+    }
+
     static _guestNativePipEnterAutoSrc(leaveTab = false) {
         const leave = leaveTab ? 'true' : 'false';
         return `
                 (async function() {
+                    ${AxisBrowser._guestPipRuntimeSrc()}
                     ${AxisBrowser._guestVideoEligibleForAutoPipSrc()}
                     const videos = document.querySelectorAll('video');
                     for (let i = 0; i < videos.length; i++) {
                         const v = videos[i];
-                        if (v.ended || v.readyState < 2) continue;
-                        const playing = !v.paused;
-                        const handoff = ${leave} && v.currentTime > 0.2 && (playing || v.readyState >= 3);
-                        if (!playing && !handoff) continue;
+                        if (!v || v.ended || v.paused || v.readyState < 2) continue;
                         if (!${leave} && !axisGuestVideoEligibleForAutoPip(v)) continue;
-                        if (!document.pictureInPictureEnabled || v.disablePictureInPicture) continue;
                         try {
-                            if (document.pictureInPictureElement) {
-                                await document.exitPictureInPicture();
-                            }
-                            await v.requestPictureInPicture();
-                            if (v.paused) {
-                                try { await v.play(); } catch (_) {}
-                            }
-                            return { success: true, videoIndex: i };
+                            const result = await axisEnterPip(v);
+                            if (result && result.success) return { success: true, videoIndex: i };
                         } catch (e) {}
                     }
                     return { success: false };
@@ -37305,25 +41981,18 @@ class AxisBrowser {
         const req = requireEligible ? 'true' : 'false';
         return `
                 (async function() {
+                    ${AxisBrowser._guestPipRuntimeSrc()}
                     ${AxisBrowser._guestVideoEligibleForAutoPipSrc()}
                     const videos = document.querySelectorAll('video');
-                    const v = videos[${idx}];
-                    if (!v) return { success: false };
-                    if (${req} && !axisGuestVideoEligibleForAutoPip(v)) return { success: false };
-                    if (!document.pictureInPictureEnabled || v.disablePictureInPicture) {
-                        return { success: false };
-                    }
+                    const v = axisPipPickVideo(videos, ${idx});
+                    if (!v) return { success: false, reason: 'missing' };
+                    if (${req} && !axisGuestVideoEligibleForAutoPip(v)) return { success: false, reason: 'small' };
                     try {
-                        if (document.pictureInPictureElement) {
-                            await document.exitPictureInPicture();
-                        }
-                        await v.requestPictureInPicture();
-                        if (v.paused) {
-                            try { await v.play(); } catch (_) {}
-                        }
-                        return { success: true, videoIndex: ${idx} };
+                        const result = await axisEnterPip(v, true);
+                        if (result && result.success) return { success: true, videoIndex: ${idx} };
+                        return result || { success: false };
                     } catch (e) {
-                        return { success: false };
+                        return { success: false, reason: String(e && e.message || e || 'failed') };
                     }
                 })();
             `;
@@ -37371,14 +42040,49 @@ class AxisBrowser {
                     }`;
     }
     
+    async _withGuestPainting(webview, fn, opts = {}) {
+        if (!webview) return fn();
+        const keepAwake = !!(opts && opts.keepAwake);
+        const stage = webview.closest?.('.axis-webview-zoom-stage');
+        const wasInactive = webview.classList.contains('inactive');
+        const unpark =
+            wasInactive ||
+            webview.style.getPropertyValue('width') === '0px' ||
+            webview.style.getPropertyValue('height') === '0px';
+        try {
+            if (unpark) {
+                webview.classList.remove('inactive');
+                webview.style.setProperty('visibility', 'visible', 'important');
+                webview.style.setProperty('opacity', '1', 'important');
+                webview.style.removeProperty('width');
+                webview.style.removeProperty('height');
+                webview.style.zIndex = '0';
+                if (stage) {
+                    stage.style.visibility = 'visible';
+                    stage.style.zIndex = '0';
+                    stage.style.removeProperty('width');
+                    stage.style.removeProperty('height');
+                    stage.style.removeProperty('left');
+                    stage.style.removeProperty('top');
+                    stage.style.removeProperty('right');
+                    stage.style.removeProperty('bottom');
+                }
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            }
+            return await fn();
+        } finally {
+            if (wasInactive && !keepAwake) this._styleInactiveTabWebview(webview);
+        }
+    }
+
     async checkAndShowPIP(tabId, webview, options = {}) {
         if (!webview) return false;
 
         try {
-            const result = await webview.executeJavaScript(
+            const result = await this._withGuestPainting(webview, () => webview.executeJavaScript(
                 AxisBrowser._guestNativePipEnterAutoSrc(!!options.leaveTab),
                 true
-            );
+            ));
             if (result && result.success) {
                 this.pipTabId = tabId;
                 this.pipVideoIndex = result.videoIndex;
@@ -37402,10 +42106,10 @@ class AxisBrowser {
         this.startPIPLeaveCheck();
 
         try {
-            await webview.executeJavaScript(
+            await this._withGuestPainting(webview, () => webview.executeJavaScript(
                 AxisBrowser._guestNativePipEnterIndexSrc(videoIndex, true),
                 true
-            );
+            ));
         } catch (e) {
             // Ignore
         }
@@ -37448,12 +42152,637 @@ class AxisBrowser {
         this.hidePIP();
     }
 
+    _normalizeSleepExceptions(raw) {
+        const list = Array.isArray(raw) ? raw : String(raw || '').split(/[\n,]/);
+        const out = [];
+        const seen = new Set();
+        for (const item of list) {
+            let host = String(item || '').trim().toLowerCase();
+            if (!host) continue;
+            host = host.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0].split(':')[0];
+            if (!host || seen.has(host)) continue;
+            seen.add(host);
+            out.push(host);
+        }
+        return out.slice(0, 200);
+    }
+
+    _sleepTabsEnabled() {
+        return this.settings?.sleepTabsEnabled !== false;
+    }
+
+    _sleepTabsMinutes() {
+        const n = Number(this.settings?.sleepTabsMinutes);
+        if (!Number.isFinite(n)) return 10;
+        return Math.max(1, Math.min(10080, Math.round(n)));
+    }
+
+    _sleepTabsWaitMs() {
+        const amount = this._sleepTabsMinutes();
+        const unit = this.settings?.sleepTabsUnit === 'seconds' || this.settings?.sleepTabsUnit === 'hours'
+            ? this.settings.sleepTabsUnit
+            : 'minutes';
+        if (unit === 'seconds') return amount * 1000;
+        if (unit === 'hours') return amount * 60 * 60 * 1000;
+        return amount * 60 * 1000;
+    }
+
+    /** Re-trim frozen guests on this cadence so memory stays down without unloading the page. */
+    _sleepTabsDeepMs() {
+        return 8000;
+    }
+
+    _clearDeepSleep(tabId) {
+        const id = this._normalizeTabMapKey(tabId);
+        if (id == null) return;
+        if (!this._axisSleepDeepTimers) this._axisSleepDeepTimers = new Map();
+        const t = this._axisSleepDeepTimers.get(id);
+        if (t) {
+            clearTimeout(t);
+            this._axisSleepDeepTimers.delete(id);
+        }
+    }
+
+    _scheduleDeepSleep(tabId) {
+        const id = this._normalizeTabMapKey(tabId);
+        if (id == null) return;
+        this._clearDeepSleep(id);
+        if (!this._axisSleepDeepTimers) this._axisSleepDeepTimers = new Map();
+        const ms = this._sleepTabsDeepMs();
+        const tick = () => {
+            const tab = this.tabs.get(id);
+            if (!tab?._axisFrozen || tab._axisSleepDiscarded || !tab.webview) {
+                this._clearDeepSleep(id);
+                return;
+            }
+            void this._hibernateSleepingTab(tab, id);
+            if (this._axisSleepDeepTimers?.has(id)) {
+                const next = setTimeout(tick, ms);
+                this._axisSleepDeepTimers.set(id, next);
+            }
+        };
+        const timer = setTimeout(tick, ms);
+        this._axisSleepDeepTimers.set(id, timer);
+    }
+
+    _publishAsleepTabsForMemory() {
+        if (!window.electronAPI?.syncSleepTabs) return;
+        const rows = [];
+        for (const [, tab] of this.tabs) {
+            if (!tab?._axisFrozen) continue;
+            const url = String(tab._axisSleepRestoreUrl || tab.url || tab.pendingUrl || '');
+            if (!url || url.startsWith('axis:') || url.startsWith('about:')) continue;
+            let host = '';
+            try {
+                host = new URL(url).hostname.replace(/^www\./, '');
+            } catch (_) {}
+            rows.push({
+                title: tab.customTitle || tab.title || host || 'Tab',
+                host,
+                url,
+                hibernated: !tab.webview || !!tab._axisSleepDiscarded
+            });
+        }
+        void window.electronAPI.syncSleepTabs({ tabs: rows });
+    }
+
+    _ensureTidySectionBlock(sectionKey) {
+        if (!sectionKey) return;
+        const container = this.elements?.tabsContainer;
+        if (!container) return;
+        const header = container.querySelector(
+            `.axis-tidy-section[data-tidy-key="${CSS.escape(sectionKey)}"]`
+        );
+        if (!header) return;
+        let firstTab = null;
+        for (const el of container.children) {
+            if (!el.classList?.contains('tab') || el.classList.contains('tab-group')) continue;
+            const id = this._normalizeTabMapKey(el.dataset?.tabId);
+            const tab = id != null ? this.tabs.get(id) : null;
+            if (tab?.tidySectionKey === sectionKey) {
+                firstTab = el;
+                break;
+            }
+        }
+        if (!firstTab) return;
+        if (header.nextElementSibling !== firstTab) {
+            container.insertBefore(header, firstTab);
+        }
+    }
+
+    _sleepHostExempt(url) {
+        const exceptions = this._normalizeSleepExceptions(this.settings?.sleepTabsExceptions);
+        if (!exceptions.length) return false;
+        let host = '';
+        try {
+            host = new URL(String(url || '')).hostname.replace(/^www\./, '').toLowerCase();
+        } catch (_) {
+            return false;
+        }
+        if (!host) return false;
+        return exceptions.some((item) => host === item || host.endsWith('.' + item));
+    }
+
+    _setupSleepingTabs() {
+        if (this._sleepSweepTimer) clearInterval(this._sleepSweepTimer);
+        this._sleepSweepTimer = null;
+        if (this._sleepExactTimer) {
+            clearInterval(this._sleepExactTimer);
+            this._sleepExactTimer = null;
+        }
+        if (!this._sleepTabsEnabled()) {
+            void this._wakeAllSleepingTabs();
+            return;
+        }
+        this._scheduleNextSleepCheck();
+    }
+
+    _tabIsOnScreen(tabId) {
+        const id = this._normalizeTabMapKey(tabId);
+        const current = this._normalizeTabMapKey(this.currentTab);
+        if (id == null) return false;
+        if (id === current) return true;
+        if (this._splitOf?.(current)?.tabIds?.includes(id)) return true;
+        return !!this._isSplitSibling?.(current, id);
+    }
+
+    /** Sleep a background tab when its idle time is actually up. */
+    _scheduleNextSleepCheck() {
+        if (this._sleepExactTimer) {
+            clearInterval(this._sleepExactTimer);
+            this._sleepExactTimer = null;
+        }
+        if (!this._sleepTabsEnabled()) return;
+        const tick = () => {
+            void this._sweepSleepingTabs();
+        };
+        this._sleepExactTimer = setInterval(tick, 1000);
+        tick();
+    }
+
+    async _setTabLifecycle(tab, frozen) {
+        const wv = tab?.webview;
+        if (!wv || typeof wv.getWebContentsId !== 'function' || !window.electronAPI?.setTabLifecycle) return false;
+        let id = 0;
+        try { id = wv.getWebContentsId(); } catch (_) { return false; }
+        if (!id) return false;
+        try {
+            return await window.electronAPI.setTabLifecycle({
+                webContentsId: id,
+                state: frozen ? 'frozen' : 'active'
+            });
+        } catch (_) {
+            return false;
+        }
+    }
+
+    _paintSleepMark(el, asleep) {
+        if (!el) return;
+        el.classList.toggle('axis-tab-asleep', !!asleep);
+        let mark = el.querySelector(':scope > .tab-content > .tab-sleep-zzz');
+        if (!asleep) {
+            mark?.remove();
+            return;
+        }
+        if (!mark) {
+            mark = document.createElement('span');
+            mark.className = 'tab-sleep-zzz';
+            mark.setAttribute('aria-hidden', 'true');
+            mark.innerHTML = '<i>z</i><i>z</i><i>z</i>';
+        }
+        const content = el.querySelector(':scope > .tab-content') || el;
+        if (mark.parentElement !== content) content.appendChild(mark);
+        if (el.classList.contains('axis-split-tab')) {
+            const last = el.querySelector('.axis-split-icon:last-of-type') || el.querySelector('.axis-split-seg:last-child');
+            if (last) {
+                const cr = content.getBoundingClientRect();
+                const ir = last.getBoundingClientRect();
+                mark.style.left = `${Math.max(0, Math.round(ir.right - cr.left - 8))}px`;
+                mark.style.top = '-2px';
+            }
+        } else {
+            mark.style.left = '';
+            mark.style.top = '';
+        }
+    }
+
+    _setTabAsleepChrome(tabId, asleep) {
+        const id = this._normalizeTabMapKey(tabId);
+        if (id == null) return;
+        this._paintSleepGuestVisual(id, asleep);
+        document.querySelectorAll('.tab').forEach((el) => {
+            if (el.classList.contains('axis-split-tab')) return;
+            const elId = this._normalizeTabMapKey(el.dataset.tabId || el.getAttribute('data-tab-id'));
+            if (elId !== id) return;
+            this._paintSleepMark(el, asleep);
+        });
+        this._syncSplitSleepChrome();
+    }
+
+    _paintSleepGuestVisual(tabId, asleep) {
+        const id = this._normalizeTabMapKey(tabId);
+        const tab = id != null ? this.tabs.get(id) : null;
+        const wv = tab?.webview;
+        if (!wv) return;
+        try {
+            wv.classList.toggle('axis-guest-frozen', !!asleep);
+            const stage = wv.closest?.('.axis-webview-zoom-stage');
+            stage?.classList.toggle('axis-guest-frozen-stage', !!asleep);
+        } catch (_) {}
+    }
+
+    /** The split row is one pill, so the zzz has to live on that pill. */
+    _syncSplitSleepChrome() {
+        document.querySelectorAll('.tab.axis-split-tab').forEach((pill) => {
+            const members = this._splitMembers?.(pill.dataset.splitId) || [];
+            const onScreen = members.some((id) => this._tabIsOnScreen(id));
+            const asleep = !onScreen && members.length > 0 && members.every((id) => {
+                const tab = this.tabs.get(this._normalizeTabMapKey(id));
+                return !!tab?._axisFrozen;
+            });
+            this._paintSleepMark(pill, asleep);
+            for (const mid of members) {
+                this._paintSleepGuestVisual(mid, asleep);
+            }
+        });
+    }
+
+    _mountSleepFreezeFrame(tab, webview) {
+        const frame = tab?._axisSleepFrame;
+        if (!frame || !webview) return;
+        const stage = webview.closest?.('.axis-webview-zoom-stage') || webview.parentElement;
+        if (!stage) return;
+        let img = stage.querySelector(':scope > .axis-sleep-freeze');
+        if (!img) {
+            img = document.createElement('img');
+            img.className = 'axis-sleep-freeze';
+            img.alt = '';
+            stage.appendChild(img);
+        }
+        img.src = frame;
+        const drop = () => {
+            img.remove();
+            if (tab) tab._axisSleepFrame = '';
+        };
+        webview.addEventListener('did-stop-loading', drop, { once: true });
+        setTimeout(drop, 9000);
+    }
+
+    async _freezeSleepingTab(tab, tabId) {
+        if (!tab?.webview || tab._axisSleepApplied) return;
+        const id = this._normalizeTabMapKey(tabId);
+        tab._axisSleepApplied = true;
+        this._paintSleepGuestVisual(id, true);
+        try {
+            this._voidGuestTask(
+                tab.webview.executeJavaScript(
+                    `(function(){try{document.querySelectorAll('video,audio').forEach(function(el){if(!el.paused)el.pause();});}catch(e){}})();`,
+                    false
+                )
+            );
+        } catch (_) {}
+        await this._setTabLifecycle(tab, true);
+        this._suspendInactiveTabGuest(tab.webview, tab, id);
+        this.tabs.set(id, tab);
+        /* Keep the guest. Dropping it is the only way to 0 MB, and that unloads the page. */
+        this._clearDeepSleep(id);
+        this._publishAsleepTabsForMemory();
+    }
+
+    async _hibernateSleepingTab(tab, tabId) {
+        /* Never close the guest. Discarding it dropped memory to 0 but the page was gone,
+           and waking it talked to a disposed frame. */
+        const id = this._normalizeTabMapKey(tabId);
+        if (!tab?.webview || id == null) return;
+        await this._setTabLifecycle(tab, true);
+        this.tabs.set(id, tab);
+    }
+
+    async _discardSleepingTabGuest(tab, tabId) {
+        const wv = tab?.webview;
+        if (!wv || tab._axisSleepDiscarded) return;
+        let url = tab.url || '';
+        try {
+            const live = wv.getURL?.();
+            if (live && live !== 'about:blank') url = live;
+        } catch (_) {}
+        if (this._isSettingsTab(tab) || this._settingsUrlLooksLikeSettings(url)) {
+            tab.isSettings = true;
+            tab.url = 'axis://settings';
+            tab._axisSleepRestoreUrl = 'axis://settings';
+        } else {
+            const restore = url || tab.pendingUrl || tab.url || '';
+            tab._axisSleepRestoreUrl = restore;
+            if (restore && restore !== 'about:blank') tab.url = restore;
+        }
+        tab._axisSleepDiscarded = true;
+        let wcId = 0;
+        try { wcId = wv.getWebContentsId?.() || 0; } catch (_) {}
+        try {
+            const stage = wv.closest?.('.axis-webview-zoom-stage');
+            this.cleanupWebviewListeners?.(wv);
+            wv.remove();
+            if (stage && !stage.querySelector('webview')) stage.remove();
+        } catch (_) {}
+        tab.webview = null;
+        tab.zoomStage = null;
+        this.tabs.set(tabId, tab);
+        if (wcId && window.electronAPI?.discardGuest) {
+            try { await window.electronAPI.discardGuest({ webContentsId: wcId }); } catch (_) {}
+        }
+    }
+
+    async _wakeSleepingTab(rawTabId) {
+        const tabId = this._normalizeTabMapKey(rawTabId);
+        const tab = tabId != null ? this.tabs.get(tabId) : null;
+        if (!tab || !tab._axisFrozen) return;
+        const url = tab._axisSleepRestoreUrl || tab.url || tab.pendingUrl || '';
+        if (this._isSettingsTab(tab) || this._settingsUrlLooksLikeSettings(url)) {
+            this._applyRestoredSettingsIdentity(tab);
+        } else if (url && url !== 'about:blank') {
+            tab.url = url;
+        }
+        tab._axisLastActiveAt = Date.now();
+        const wasDiscarded = !!tab._axisSleepDiscarded;
+        this._clearDeepSleep(tabId);
+        tab._axisFrozen = false;
+        tab._axisSleepApplied = false;
+        tab._axisSleepDiscarded = false;
+        this._paintSleepGuestVisual(tabId, false);
+        this._setTabAsleepChrome(tabId, false);
+        if (!tab.webview && (url || tab.isSettings) && wasDiscarded) {
+            if (tab.isSettings) {
+                void this.loadSettingsInWebview(tab.settingsSection || null, tabId);
+            } else {
+                const wv = this.createTabWebview(tabId, this._settingsWebviewOptionsForTab?.(tab) || {});
+                if (wv) {
+                    tab.webview = wv;
+                    this.tabs.set(tabId, tab);
+                    try { wv.src = url; } catch (_) {}
+                    try { this._mountSleepFreezeFrame(tab, wv); } catch (_) {}
+                }
+            }
+        }
+        const wv = tab.webview;
+        if (wv) {
+            if (!wasDiscarded) await this._setTabLifecycle(tab, false);
+            try {
+                wv.classList.remove('inactive', 'axis-guest-frozen', 'axis-profile-webview-suspended');
+                wv.style.removeProperty('opacity');
+                wv.style.removeProperty('visibility');
+                wv.style.removeProperty('pointer-events');
+                const stage = wv.closest?.('.axis-webview-zoom-stage');
+                stage?.classList.remove('axis-guest-frozen-stage');
+                if (!wasDiscarded) stage?.querySelector(':scope > .axis-sleep-freeze')?.remove();
+            } catch (_) {}
+        }
+        tab._axisSleepRestoreUrl = '';
+        this.tabs.set(tabId, tab);
+        this._publishAsleepTabsForMemory();
+    }
+
+    async _wakeAllSleepingTabs() {
+        for (const [id, tab] of this.tabs) {
+            if (tab?._axisFrozen) await this._wakeSleepingTab(id);
+        }
+    }
+
+    async _sweepSleepingTabs() {
+        if (!this._sleepTabsEnabled()) return;
+        const wait = this._sleepTabsWaitMs();
+        const now = Date.now();
+        const current = this._normalizeTabMapKey(this.currentTab);
+        const currentTab = current != null ? this.tabs.get(current) : null;
+        const currentWv = currentTab?.webview || null;
+        for (const [id, tab] of this.tabs) {
+            if (!tab?.webview || tab._axisFrozen) continue;
+            if (id === current || tab.webview === currentWv || this._tabIsOnScreen(id)) continue;
+            if (this._splitOf?.(id) || this._splitPaneShouldStayAwake?.(id) || this._tabInActiveSplit?.(id)) continue;
+            if (this._shouldKeepBackgroundMediaAlive?.(id)) continue;
+            const url = String(tab.url || tab.pendingUrl || '');
+            if (!url || url.startsWith('axis:') || url.startsWith('about:')) continue;
+            if (this._sleepHostExempt(url)) continue;
+            if (!tab._axisLastActiveAt) tab._axisLastActiveAt = now;
+            if (now - tab._axisLastActiveAt < wait) continue;
+            tab._axisFrozen = true;
+            const keep = String(tab.url || tab.pendingUrl || '');
+            if (keep && keep !== 'about:blank') tab._axisSleepRestoreUrl = keep;
+            this._setTabAsleepChrome(id, true);
+            void this._freezeSleepingTab(tab, id);
+        }
+        this._syncSleepingTabsChrome();
+        this._publishAsleepTabsForMemory();
+    }
+
+    /** Put the sleep mark back on rows the sidebar just rebuilt. */
+    _syncSleepingTabsChrome() {
+        for (const [id, tab] of this.tabs) {
+            if (tab?._axisFrozen) this._setTabAsleepChrome(id, true);
+        }
+        this._syncSplitSleepChrome();
+    }
+
+  /** Drop guest processes left in the page area when no tab owns them (e.g. after close-all). */
+    _destroyOrphanTabWebviews() {
+        const owned = new Set();
+        for (const tab of this.tabs.values()) {
+            if (tab?.webview) owned.add(tab.webview);
+        }
+        const protect = new Set(
+            [this.pipWebview, this._crossProfileMediaGuest?.webview, this._sidebarMediaDock?.webview].filter(
+                Boolean
+            )
+        );
+        document.querySelectorAll('#webviews-container .axis-webview-zoom-stage').forEach((stage) => {
+            const wv = stage.querySelector(':scope > webview');
+            if (!wv || owned.has(wv) || protect.has(wv)) return;
+            try {
+                this.cleanupWebviewListeners?.(wv);
+            } catch (_) {}
+            try {
+                stage.remove();
+            } catch (_) {}
+        });
+    }
+
+    _applySharedSetting(key) {
+        this._syncSharedChrome(key);
+    }
+
+    _syncSharedChrome(key) {
+        const themeKeys = new Set([
+            'uiTheme', 'themeColor', 'gradientEnabled', 'gradientColor', 'gradientDirection',
+            'siteThemeColor', 'transparentSites', 'windowChromeLight',
+            'themeScheduleEnabled', 'themeSchedule'
+        ]);
+        const applyTheme = () => {
+            try { this.applyCustomThemeFromSettings?.(); } catch (_) {}
+            try { this.applyUiThemeSurfaces?.(); } catch (_) {}
+        };
+        if (!key) {
+            applyTheme();
+            try { this.applyTabBarLayout?.(); } catch (_) {}
+            try { this.applySidebarPosition?.(); } catch (_) {}
+            try { this.applySidebarZoom?.(); } catch (_) {}
+            try { this.applyUrlBarStyle?.(); } catch (_) {}
+            try { this.applyPageFill?.(); } catch (_) {}
+            try { this.applyTabBarTools?.(); } catch (_) {}
+            try { this.applyUiFont?.(this.settings?.uiFont); } catch (_) {}
+            try { this.applyUiLanguage?.(this.settings?.uiLanguage); } catch (_) {}
+            try { void this.applyAmbientFromSettings?.(); } catch (_) {}
+            try { this.applyAiFeaturesVisibility?.(); } catch (_) {}
+            try { this._applyLinkPreviewSetting?.(); } catch (_) {}
+            try { this._syncNavGestureConfigToAllWebviews?.(); } catch (_) {}
+            try { this.syncAdBlockerUrlBarState?.(); } catch (_) {}
+            try { void this.refreshAdblockPanel?.(); } catch (_) {}
+            try { this._setupSleepingTabs?.(); } catch (_) {}
+            try { this._setupUnpinnedClearTimer?.(); } catch (_) {}
+            try { void this.reloadFavoritesForProfile?.(this.profileId); } catch (_) {}
+            try { this.updateUrlBar?.(); } catch (_) {}
+            return;
+        }
+        if (themeKeys.has(key)) {
+            applyTheme();
+            try { this._armThemeSchedule?.(); } catch (_) {}
+            if (key === 'transparentSites') {
+                try { this.syncTransparentSitesUi?.(); } catch (_) {}
+            }
+            return;
+        }
+        if (key === 'favorites') {
+            void this.reloadFavoritesForProfile?.(this.profileId);
+            return;
+        }
+        if (key === 'sleepTabsEnabled' || key === 'sleepTabsMinutes' || key === 'sleepTabsUnit' || key === 'sleepTabsExceptions') {
+            if (key === 'sleepTabsMinutes') {
+                this.settings.sleepTabsMinutes = this._sleepTabsMinutes();
+            }
+            if (key === 'sleepTabsUnit') {
+                const unit = this.settings.sleepTabsUnit;
+                this.settings.sleepTabsUnit = unit === 'seconds' || unit === 'hours' ? unit : 'minutes';
+            }
+            if (key === 'sleepTabsExceptions') {
+                this.settings.sleepTabsExceptions = this._normalizeSleepExceptions(this.settings.sleepTabsExceptions);
+            }
+            this._setupSleepingTabs();
+            return;
+        }
+        if (key === 'searchEngine' || key === 'httpsOnlyMode' || key === 'alwaysShowFullUrl') {
+            try { this.updateUrlBar?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'urlBarStyle') {
+            this.settings.urlBarStyle = this.settings.urlBarStyle === 'float' ? 'float' : 'standard';
+            try { this.applyUrlBarStyle?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'pageFill') {
+            try { this.applyPageFill?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'tabBarLayout') {
+            this.settings.tabBarLayout = this.normalizeTabBarLayout?.(this.settings.tabBarLayout) || this.settings.tabBarLayout;
+            try { this.applyTabBarLayout?.(); } catch (_) {}
+            try { this.applySidebarPosition?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'sidebarPosition') {
+            try { this.applySidebarPosition?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'sidebarZoom') {
+            try { this.applySidebarZoom?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'showTabBarTidy' || key === 'showTabBarClear') {
+            try { this.applyTabBarTools?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'adBlockerEnabled' || key === 'adBlockerSiteExceptions') {
+            try { this.syncAdBlockerUrlBarState?.(); } catch (_) {}
+            try { void this.refreshAdblockPanel?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'javascriptEnabled') {
+            const next = this.settings?.javascriptEnabled !== false;
+            if (this._syncChromeAllowJsRebuild && this._lastJavascriptEnabled !== undefined && this._lastJavascriptEnabled !== next) {
+                this._lastJavascriptEnabled = next;
+                try { this.rebuildAllTabWebviewsForWebPreferences?.(); } catch (_) {}
+            }
+            return;
+        }
+        if (key === 'linkPreview') {
+            try { this._applyLinkPreviewSetting?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'navGestureEnabled' || key === 'navGestureSensitivity' || key === 'navPinchZoomEnabled') {
+            try { this._syncNavGestureConfigToAllWebviews?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'ambientAudioEnabled' || key === 'ambientAudioVolume' || key === 'ambientAudioPreset' || key === 'ambientMuteWhenTabAudio') {
+            try { void this.applyAmbientFromSettings?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'aiFeaturesEnabled') {
+            try { this.applyAiFeaturesVisibility?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'uiFont' || key === 'universalUiFont' || key === 'universalBrowserFont') {
+            try { this.applyUiFont?.(this.settings?.uiFont); } catch (_) {}
+            return;
+        }
+        if (key === 'uiLanguage' || key === 'universalUiLanguage' || key === 'universalBrowserLanguage') {
+            try { this.applyUiLanguage?.(this.settings?.uiLanguage); } catch (_) {}
+            return;
+        }
+        if (key === 'unpinnedClearMode' || key === 'unpinnedClearCustomMinutes') {
+            try { this._setupUnpinnedClearTimer?.(); } catch (_) {}
+            return;
+        }
+        if (key === 'shortcuts') {
+            try { void this.refreshShortcutCache?.(); } catch (_) {}
+        }
+    }
+
+    async _pullSharedWindowState() {
+        if (this._sharedPulling || this._profileSwipeLock || this._profileSwipeFinalizing) return;
+        if (!window.electronAPI?.getSettings) return;
+        this._sharedPulling = true;
+        try {
+            if (window.electronAPI?.getCurrentProfileId) {
+                const mainPid = await window.electronAPI.getCurrentProfileId();
+                const myPid = String(this.profileId || 'personal').toLowerCase();
+                if (mainPid && String(mainPid).toLowerCase() !== myPid) return;
+            }
+            const fresh = await window.electronAPI.getSettings();
+            if (!fresh || typeof fresh !== 'object') return;
+            const skip = new Set(['pinnedTabs', 'tabGroups', 'unpinnedTabs', 'closedTabs']);
+            this.settings = this.settings || {};
+            this._syncChromeAllowJsRebuild = true;
+            for (const key of Object.keys(fresh)) {
+                if (skip.has(key)) continue;
+                if (JSON.stringify(this.settings[key]) === JSON.stringify(fresh[key])) continue;
+                this.settings[key] = fresh[key];
+                try { this._syncSharedChrome(key); } catch (_) {}
+            }
+            this._syncChromeAllowJsRebuild = false;
+        } catch (_) {}
+        finally {
+            this._syncChromeAllowJsRebuild = false;
+            this._sharedPulling = false;
+        }
+    }
+
     setupFullscreenChrome() {
         if (this._fullscreenChromeBound) return;
         this._fullscreenChromeBound = true;
         const apply = (fullscreen) => {
             document.body.classList.toggle('axis-window-fullscreen', !!fullscreen);
             this.updatePinnedSeparatorVisibility();
+            if (!fullscreen && (document.body.classList.contains('axis-site-html-fullscreen') || this._siteHtmlFullscreenTabId != null)) {
+                this._siteHtmlFullscreenTabId = null;
+                this._applySiteHtmlFullscreenChrome(false);
+            }
         };
         window.electronAPI?.onWindowFullscreen?.((payload) => {
             apply(payload && typeof payload === 'object' ? payload.fullscreen : payload);
@@ -37470,19 +42799,107 @@ class AxisBrowser {
             const tabId = guestId ? this._findTabIdByWebContentsId(guestId) : null;
             this._handleGuestHtmlFullscreen(!!payload?.active, guestId, tabId);
         });
+        window.electronAPI?.onPinPageFrame?.(() => this._pinGuestFramesAfterHtmlFullscreen());
+    }
+
+    _rememberGuestFrames() {
+        if (document.body.classList.contains('axis-site-html-fullscreen')) return;
+        if (!this._guestFrames) this._guestFrames = new Map();
+        document.querySelectorAll('webview').forEach((wv) => {
+            const stage = wv.closest?.('.axis-webview-zoom-stage') || wv;
+            const rect = stage.getBoundingClientRect();
+            if (rect.width < 40 || rect.height < 40) return;
+            if (rect.width >= window.innerWidth - 8 && rect.height >= window.innerHeight - 8) return;
+            let id = 0;
+            try { id = wv.getWebContentsId(); } catch (_) { id = 0; }
+            if (!id) return;
+            this._guestFrames.set(id, {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height)
+            });
+        });
+    }
+
+    _pinGuestFramesAfterHtmlFullscreen() {
+        const geometry = ['position', 'top', 'left', 'right', 'bottom', 'width', 'height', 'margin', 'inset', 'transform', 'maxWidth', 'maxHeight'];
+        document.querySelectorAll('.axis-webview-zoom-stage, webview').forEach((el) => {
+            for (const prop of geometry) {
+                try { el.style.removeProperty(prop); } catch (_) {}
+            }
+        });
+        document.querySelectorAll('webview').forEach((wv) => {
+            wv.style.width = '100%';
+            wv.style.height = '100%';
+            wv.style.flex = '1 1 auto';
+            const stage = wv.closest?.('.axis-webview-zoom-stage');
+            const rect = (stage || wv).getBoundingClientRect();
+            const stretched = rect.width >= window.innerWidth - 8 && rect.height >= window.innerHeight - 8;
+            let id = 0;
+            try { id = wv.getWebContentsId(); } catch (_) { id = 0; }
+            if (!id) return;
+            const remembered = this._guestFrames?.get(id);
+            const frame = !stretched && rect.width > 40 && rect.height > 40
+                ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) }
+                : remembered;
+            if (!frame) return;
+            this._guestFrames?.set(id, frame);
+            try {
+                void window.electronAPI?.pinGuestFrame?.({
+                    webContentsId: id,
+                    x: frame.x,
+                    y: frame.y,
+                    width: frame.width,
+                    height: frame.height
+                });
+            } catch (_) {}
+        });
+    }
+
+    _markGuestFsStage(active) {
+        document.querySelectorAll('.axis-guest-fs-stage').forEach((el) => {
+            el.classList.remove('axis-guest-fs-stage');
+        });
+        if (!active) return;
+        const tabId = this._normalizeTabMapKey(this._siteHtmlFullscreenTabId);
+        const tab = tabId != null ? this.tabs.get(tabId) : null;
+        const wv = tab?.webview || this.getActiveWebview?.();
+        const stage = wv?.closest?.('.axis-webview-zoom-stage') || wv;
+        stage?.classList?.add('axis-guest-fs-stage');
+    }
+
+    _restoreWebviewsAfterHtmlFullscreen() {
+        document.querySelectorAll('webview').forEach((wv) => {
+            for (const prop of ['position', 'z-index', 'top', 'left', 'right', 'bottom', 'width', 'height', 'margin', 'inset', 'transform', 'flex']) {
+                try { wv.style.removeProperty(prop); } catch (_) {}
+            }
+            try { void wv.offsetWidth; } catch (_) {}
+        });
+        const poke = () => {
+            try {
+                this._nudgeWebviewGuestLayout?.();
+                this._splitScheduleRefresh?.();
+            } catch (_) {}
+        };
+        poke();
+        requestAnimationFrame(() => poke());
     }
 
     _applySiteHtmlFullscreenChrome(active) {
         if (active) {
+            this._rememberGuestFrames();
             document.body.classList.remove('axis-site-html-fs-restore');
             document.body.classList.add('axis-site-html-fullscreen');
+            this._markGuestFsStage(true);
             this.updatePinnedSeparatorVisibility();
             return;
         }
-        if (!document.body.classList.contains('axis-site-html-fullscreen')) return;
         document.body.classList.add('axis-site-html-fs-restore');
         document.body.classList.remove('axis-site-html-fullscreen');
+        this._markGuestFsStage(false);
         this.updatePinnedSeparatorVisibility();
+        this._restoreWebviewsAfterHtmlFullscreen();
         requestAnimationFrame(() => {
             requestAnimationFrame(() => {
                 document.body.classList.remove('axis-site-html-fs-restore');
@@ -37494,22 +42911,15 @@ class AxisBrowser {
         if (tabId == null && guestWebContentsId > 0) {
             tabId = this._findTabIdByWebContentsId(guestWebContentsId);
         }
-        if (tabId == null) return;
 
         if (active) {
-            this._siteHtmlFullscreenTabId = tabId;
+            if (tabId != null) this._siteHtmlFullscreenTabId = tabId;
             this._applySiteHtmlFullscreenChrome(true);
             return;
         }
 
-        if (this._siteHtmlFullscreenTabId != null && this._siteHtmlFullscreenTabId !== tabId) {
-            return;
-        }
-        if (this._siteHtmlFullscreenTabId === tabId) {
-            this._siteHtmlFullscreenTabId = null;
-        }
+        this._siteHtmlFullscreenTabId = null;
         this._applySiteHtmlFullscreenChrome(false);
-        this._nudgeWebviewGuestLayout?.();
     }
 
     setupUpdateBanner() {
@@ -37543,7 +42953,6 @@ class AxisBrowser {
         const info = payload && typeof payload === 'object' ? payload : {};
         this._lastUpdateBannerStatus = info;
         this._lastUpdateBannerStatus = { ...(this._lastUpdateBannerStatus || {}), ...info };
-        if (info.preview === true) return;
         const show = info.available === true && info.status !== 'idle';
         this._syncSidebarUpdateBannerVisibility(banner, show);
 
@@ -37580,13 +42989,15 @@ class AxisBrowser {
         }
         if (notes) {
             const url = String(info.releaseUrl || '').trim();
+            const whatsNewTitle = this.t('chrome.whatsNew');
             notes.disabled = !/^https:\/\//i.test(url);
-            notes.title = notes.disabled ? 'Release notes unavailable' : 'What’s new';
+            notes.title = notes.disabled ? this.t('update.releaseNotesUnavailable') : whatsNewTitle;
+            notes.setAttribute('aria-label', whatsNewTitle);
         }
         if (restart) {
             const busy = info.status === 'downloading' || info.status === 'installing';
             restart.disabled = busy;
-            restart.textContent = busy ? 'Working' : 'Restart';
+            restart.textContent = busy ? this.t('update.working') : this.t('common.restart');
             banner.classList.toggle('is-busy', busy);
         } else {
             banner.classList.remove('is-busy');
@@ -37652,13 +43063,16 @@ class AxisBrowser {
     async openUpdateReleaseNotes() {
         const url = String(this._lastUpdateBannerStatus?.releaseUrl || '').trim();
         if (!/^https:\/\//i.test(url)) {
-            this.showNotification?.('Release notes aren’t available right now.', 'info');
+            this.showNotification?.(this.t('update.releaseNotesUnavailableNotify'), 'info');
             return;
         }
         try {
-            await window.electronAPI?.openExternalUrl?.(url);
+            const opened = await window.electronAPI?.openUrlInBrowser?.(url);
+            if (opened === false) {
+                await window.electronAPI?.openExternalUrl?.(url);
+            }
         } catch (_) {
-            this.showNotification?.('Couldn’t open the release page.', 'error');
+            this.showNotification?.(this.t('update.releaseNotesOpenFail'), 'error');
         }
     }
 
@@ -37672,7 +43086,7 @@ class AxisBrowser {
         });
         const result = await api.restartToUpdate();
         if (result?.preview) {
-            this.showNotification?.('Preview only - nothing is installed.', 'info');
+            this.showNotification?.(this.t('update.previewOnly'), 'info');
             this.applyUpdateBannerStatus({
                 available: true,
                 preview: true,
@@ -37715,6 +43129,11 @@ class AxisBrowser {
         });
         el.sidebarMediaPipBtn?.addEventListener('click', () => void this.sidebarMediaDockRequestPip());
         el.sidebarMediaDismissBtn?.addEventListener('click', () => void this.sidebarMediaDockDismiss());
+        document.getElementById('sidebar-media-chip-dismiss')?.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void this.sidebarMediaDockDismiss();
+        });
         el.sidebarMediaPrevBtn?.addEventListener('click', () => void this.sidebarMediaDockSeek(-10));
         el.sidebarMediaPlayBtn?.addEventListener('click', () => void this.sidebarMediaDockTogglePlay());
         el.sidebarMediaNextBtn?.addEventListener('click', () => void this.sidebarMediaDockSeek(10));
@@ -38210,15 +43629,24 @@ class AxisBrowser {
     }
 
     async sidebarMediaDockRequestPip() {
-        const wv = this._getSidebarMediaWebview();
         const dock = this._sidebarMediaDock;
-        if (!wv || !dock || wv.isDestroyed?.()) return;
+        if (!dock) return;
         const tabId = dock.tabId;
+        const tid = this._normalizeTabMapKey(tabId);
+        const tab = tid != null ? this.tabs.get(tid) : null;
+        if (tab) await this._wakeSleepingTab(tid);
+        const wv = this._getSidebarMediaWebview();
+        if (!wv || wv.isDestroyed?.()) return;
         const idx = dock.videoIndex;
         try {
-            const result = await wv.executeJavaScript(
-                AxisBrowser._guestNativePipEnterIndexSrc(idx, false),
-                true
+            try {
+                this._resumeActiveTabGuest(wv, tab || { id: tid });
+            } catch (_) {}
+            const result = await this._withGuestPainting(
+                wv,
+                () =>
+                    wv.executeJavaScript(AxisBrowser._guestNativePipEnterIndexSrc(idx, false), true),
+                { keepAwake: true }
             );
             if (result && result.success) {
                 this.hideSidebarMediaDock();
@@ -39749,6 +45177,9 @@ if (typeof AxisProfileSwipe !== 'undefined') {
 if (typeof AxisUndo !== 'undefined') {
     AxisUndo.attach(AxisBrowser.prototype);
 }
+if (typeof AxisSplitView !== 'undefined' && AxisSplitView?.attach) {
+    AxisSplitView.attach(AxisBrowser.prototype);
+}
 
 // Initialize the browser when DOM is loaded
 // Initialize browser immediately
@@ -39767,8 +45198,12 @@ window.addEventListener('unhandledrejection', (event) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    browserInstance = new AxisBrowser();
-    window.__axisBrowser = browserInstance;
+    const startBrowser = () => {
+        if (browserInstance) return;
+        browserInstance = new AxisBrowser();
+        window.__axisBrowser = browserInstance;
+    };
+    startBrowser();
 });
 
 // Also ensure theme applies on window load as backup
