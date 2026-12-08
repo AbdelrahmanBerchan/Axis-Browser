@@ -1,78 +1,98 @@
 'use strict';
 
-/** Guest script: per-tab volume for media elements. */
+/**
+ * Guest script: per-tab volume / pan / bass / treble / mono / compressor.
+ *
+ * Each media element gets ONE persistent Web Audio chain the first time an effect is needed.
+ * A media element can only ever be captured once, so the chain is never torn down; changes only
+ * move parameters. (Tearing it down used to leave the element captured with nothing connected,
+ * which silenced the page.) Cross-origin media without CORS is left on plain `el.volume`
+ * because routing it through Web Audio would also silence it.
+ */
 const AXIS_TAB_AUDIO_GUEST_SCRIPT = String.raw`(function(){
 if(window.__axisTabAudio)return;
-var S={volume:1,mono:false,eq:'off',targetIndex:null};
-var routes=new WeakMap();
+var S={volume:1,mono:false,pan:0,bass:0,treble:0,compressor:false,targetIndex:null};
 var ctx=null;
-function ac(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')try{ctx.resume();}catch(e){}return ctx;}
-function filters(a,p){
-  var n=[];
-  if(p==='voice'){var f=a.createBiquadFilter();f.type='peaking';f.frequency.value=2800;f.gain.value=5;f.Q.value=0.9;n.push(f);}
-  else if(p==='bass'){var b=a.createBiquadFilter();b.type='lowshelf';b.frequency.value=180;b.gain.value=7;n.push(b);}
-  else if(p==='dark'){var l=a.createBiquadFilter();l.type='lowshelf';l.frequency.value=140;l.gain.value=2;var h=a.createBiquadFilter();h.type='highshelf';h.frequency.value=3800;h.gain.value=-5;n.push(l,h);}
-  return n;
+var graphs=new WeakMap();
+function ac(){
+  if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();
+  if(ctx.state==='suspended'){try{ctx.resume();}catch(e){}}
+  return ctx;
 }
-function needsGraph(){return S.mono||S.eq!=='off'||S.volume>1.001;}
-function detach(el){
-  var r=routes.get(el);if(!r)return;
-  try{if(r.src)r.src.disconnect();}catch(e){}
-  routes.delete(el);
+function wantsGraph(){
+  return S.mono||S.volume>1.001||Math.abs(S.pan)>0.001||Math.abs(S.bass)>0.01||Math.abs(S.treble)>0.01||S.compressor;
+}
+function isActive(){return wantsGraph()||S.volume<0.999;}
+function corsBlocked(el){
+  try{
+    var u=el.currentSrc||el.src||'';
+    if(!u||u.indexOf('blob:')===0||u.indexOf('data:')===0)return false;
+    if(new URL(u,location.href).origin===location.origin)return false;
+    return !el.crossOrigin;
+  }catch(e){return false;}
+}
+function build(el){
+  var a=ac();
+  var src=a.createMediaElementSource(el);
+  var mono=a.createGain();
+  var pan=a.createStereoPanner();
+  var bass=a.createBiquadFilter();bass.type='lowshelf';bass.frequency.value=120;
+  var treble=a.createBiquadFilter();treble.type='highshelf';treble.frequency.value=4200;
+  var comp=a.createDynamicsCompressor();
+  var gain=a.createGain();
+  src.connect(mono);mono.connect(pan);pan.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(gain);gain.connect(a.destination);
+  var g={src:src,mono:mono,pan:pan,bass:bass,treble:treble,comp:comp,gain:gain};
+  graphs.set(el,g);
+  return g;
+}
+function update(g){
+  try{
+    g.mono.channelCountMode=S.mono?'explicit':'max';
+    if(S.mono)g.mono.channelCount=1;
+    g.pan.pan.value=Math.max(-1,Math.min(1,S.pan));
+    g.bass.gain.value=S.bass;
+    g.treble.gain.value=S.treble;
+    if(S.compressor){g.comp.threshold.value=-24;g.comp.knee.value=24;g.comp.ratio.value=4;}
+    else{g.comp.threshold.value=0;g.comp.knee.value=0;g.comp.ratio.value=1;}
+    g.gain.gain.value=S.volume;
+  }catch(e){}
+}
+function plain(el){
+  try{el.volume=Math.max(0,Math.min(1,S.volume));}catch(e){}
 }
 function wire(el){
   if(!el||(el.tagName!=='VIDEO'&&el.tagName!=='AUDIO'))return;
-  detach(el);
-  if(!needsGraph()){
-    try{el.volume=Math.min(1,Math.max(0,S.volume));}catch(e){}
-    routes.set(el,{el:el,plain:true});
-    return;
+  var g=graphs.get(el);
+  if(!g){
+    if(!wantsGraph()||corsBlocked(el)){plain(el);return;}
+    try{g=build(el);}catch(e){plain(el);return;}
+    try{el.volume=1;}catch(e){}
   }
-  try{
-    var a=ac(),src=a.createMediaElementSource(el),gain=a.createGain();
-    gain.gain.value=S.volume;
-    var chain=filters(a,S.eq),head=src,tail=gain;
-    if(S.mono){
-      var split=a.createChannelSplitter(2),merge=a.createChannelMerger(1),gL=a.createGain(),gR=a.createGain();
-      gL.gain.value=0.5;gR.gain.value=0.5;
-      head.connect(split);
-      split.connect(gL,0);split.connect(gR,1);
-      gL.connect(merge,0,0);gR.connect(merge,0,0);
-      head=merge;
-    }
-    var node=head;
-    chain.forEach(function(f){node.connect(f);node=f;});
-    node.connect(tail);tail.connect(a.destination);
-    routes.set(el,{el:el,src:src,gain:gain,plain:false});
-  }catch(e){
-    try{el.volume=Math.min(1,Math.max(0,S.volume));}catch(e2){}
-    routes.set(el,{el:el,plain:true});
-  }
+  update(g);
 }
 function applyAll(){
-  routes.forEach(function(r){if(r.el)wire(r.el);});
-  document.querySelectorAll('video,audio').forEach(function(el){if(!routes.has(el))wire(el);});
-}
-function scan(root){
-  (root||document).querySelectorAll('video,audio').forEach(wire);
+  document.querySelectorAll('video,audio').forEach(wire);
 }
 var mo=new MutationObserver(function(ms){
+  if(!isActive())return;
   ms.forEach(function(m){
     m.addedNodes.forEach(function(n){
       if(n.nodeType!==1)return;
       if(n.tagName==='VIDEO'||n.tagName==='AUDIO')wire(n);
-      else if(n.querySelectorAll)scan(n);
+      else if(n.querySelectorAll)n.querySelectorAll('video,audio').forEach(wire);
     });
   });
 });
 try{mo.observe(document.documentElement,{childList:true,subtree:true});}catch(e){}
-scan();
 window.__axisTabAudio={
   configure:function(c){
     if(!c||typeof c!=='object')return false;
     if(c.volume!=null)S.volume=Math.max(0,Math.min(2,Number(c.volume)||0));
     if(c.mono!=null)S.mono=!!c.mono;
-    if(c.eq!=null)S.eq=String(c.eq||'off');
+    if(c.pan!=null)S.pan=Math.max(-1,Math.min(1,Number(c.pan)||0));
+    if(c.bass!=null)S.bass=Math.max(-12,Math.min(12,Number(c.bass)||0));
+    if(c.treble!=null)S.treble=Math.max(-12,Math.min(12,Number(c.treble)||0));
+    if(c.compressor!=null)S.compressor=!!c.compressor;
     applyAll();
     return true;
   },
@@ -82,7 +102,7 @@ window.__axisTabAudio={
     var list=document.querySelectorAll('video,audio');
     var target=idx!=null&&!isNaN(idx)?list[Number(idx)||0]:null;
     if(target){wire(target);return true;}
-    list.forEach(function(el){wire(el);});
+    list.forEach(wire);
     return true;
   },
   setTargetIndex:function(i){S.targetIndex=i==null?null:Number(i);},
@@ -103,7 +123,17 @@ window.__axisTabAudio={
 })();`;
 
 function defaultTabAudioState() {
-    return { volume: 1, mono: false, eq: 'off' };
+    return {
+        volume: 1,
+        mono: false,
+        eq: 'off',
+        pan: 0,
+        bass: 0,
+        treble: 0,
+        eqBands: [0, 0, 0, 0, 0],
+        compressor: false,
+        gate: 0
+    };
 }
 
 function normalizeTabAudioState(tab) {
@@ -112,12 +142,28 @@ function normalizeTabAudioState(tab) {
     const v = Number(tab.audio.volume);
     tab.audio.volume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
     tab.audio.mono = !!tab.audio.mono;
-    const eq = String(tab.audio.eq || 'off');
-    tab.audio.eq = ['off', 'voice', 'bass', 'dark'].includes(eq) ? eq : 'off';
+    tab.audio.eq = 'off';
+    tab.audio.pan = Math.max(-1, Math.min(1, Number(tab.audio.pan) || 0));
+    tab.audio.bass = Math.max(-12, Math.min(12, Number(tab.audio.bass) || 0));
+    tab.audio.treble = Math.max(-12, Math.min(12, Number(tab.audio.treble) || 0));
+    tab.audio.compressor = !!tab.audio.compressor;
+    tab.audio.gate = 0;
+    tab.audio.eqBands = [0, 0, 0, 0, 0];
+}
+
+function audioNeedsGraph(audio) {
+    if (!audio) return false;
+    if (audio.mono || Number(audio.volume) > 1.001) return true;
+    if (Math.abs(Number(audio.pan) || 0) > 0.001) return true;
+    if (Math.abs(Number(audio.bass) || 0) > 0.01) return true;
+    if (Math.abs(Number(audio.treble) || 0) > 0.01) return true;
+    return !!audio.compressor;
 }
 
 const AxisTabAudio = {
     GUEST_SCRIPT: AXIS_TAB_AUDIO_GUEST_SCRIPT,
+    defaultTabAudioState,
+    audioNeedsGraph,
 
     ensureTabState(tab) {
         normalizeTabAudioState(tab);
@@ -157,16 +203,21 @@ const AxisTabAudio = {
 
     async applyToWebview(webview, audioState, targetIndex = null) {
         if (!webview || !audioState) return;
-        const needsGraph =
-            !!audioState.mono || (audioState.eq && audioState.eq !== 'off') || Number(audioState.volume) > 1.001;
-        if (!needsGraph) {
-            await this.applyVolume(webview, audioState.volume, targetIndex);
+        const hasGuest = await webview
+            .executeJavaScript('!!window.__axisTabAudio', true)
+            .catch(() => false);
+        /* Default settings on a page we never touched: do nothing at all. */
+        if (!audioNeedsGraph(audioState) && !hasGuest) {
+            if (Number(audioState.volume) < 0.999) await this.applyVolume(webview, audioState.volume, targetIndex);
             return;
         }
         const cfg = {
             volume: audioState.volume,
             mono: audioState.mono,
-            eq: audioState.eq
+            pan: audioState.pan,
+            bass: audioState.bass,
+            treble: audioState.treble,
+            compressor: audioState.compressor
         };
         const idx =
             targetIndex != null && Number.isFinite(Number(targetIndex)) ? Number(targetIndex) : null;
