@@ -14,16 +14,45 @@ try {
   _safeStorage = null;
 }
 
-function encryptionAvailable() {
-  try {
-    return !!(
-      _safeStorage &&
-      typeof _safeStorage.isEncryptionAvailable === 'function' &&
-      _safeStorage.isEncryptionAvailable()
-    );
-  } catch (_) {
-    return false;
+let _encKnown = null;
+let _encPromise = null;
+
+/** Resolves once, using the async keychain check so the sync one is not called. */
+function encryptionReady() {
+  if (_encPromise) return _encPromise;
+  const ss = _safeStorage;
+  if (!ss) {
+    _encKnown = false;
+    _encPromise = Promise.resolve(false);
+    return _encPromise;
   }
+  if (typeof ss.isAsyncEncryptionAvailable === 'function') {
+    _encPromise = Promise.resolve()
+      .then(() => ss.isAsyncEncryptionAvailable())
+      .then((ok) => {
+        _encKnown = !!ok;
+        return _encKnown;
+      })
+      .catch(() => {
+        _encKnown = false;
+        return false;
+      });
+    return _encPromise;
+  }
+  try {
+    _encKnown =
+      typeof ss.isEncryptionAvailable === 'function' ? !!ss.isEncryptionAvailable() : false;
+  } catch (_) {
+    _encKnown = false;
+  }
+  _encPromise = Promise.resolve(_encKnown);
+  return _encPromise;
+}
+
+function encryptionAvailable() {
+  if (_encKnown != null) return _encKnown;
+  void encryptionReady();
+  return false;
 }
 
 function isSealedSecret(value) {
@@ -31,15 +60,20 @@ function isSealedSecret(value) {
 }
 
 /** Encrypt a secret for disk. Refuses plaintext when OS encryption is unavailable. */
-function sealSecret(plain) {
+async function sealSecret(plain) {
   const s = String(plain ?? '');
   if (!s || isSealedSecret(s)) return s;
-  if (!encryptionAvailable()) {
+  const ready = await encryptionReady();
+  if (!_safeStorage || !ready) {
     const err = new Error(
       'Cannot save secrets: this device does not provide OS encryption for Axis.'
     );
     err.code = 'AXIS_VAULT_ENCRYPTION_UNAVAILABLE';
     throw err;
+  }
+  if (typeof _safeStorage.encryptStringAsync === 'function') {
+    const buf = await _safeStorage.encryptStringAsync(s);
+    return SECRET_PREFIX + Buffer.from(buf).toString('base64');
   }
   try {
     const buf = _safeStorage.encryptString(s);
@@ -54,14 +88,18 @@ function sealSecret(plain) {
 }
 
 /** Decrypt a secret from disk. Returns '' if ciphertext cannot be opened. */
-function openSecret(stored) {
+async function openSecret(stored) {
   const s = String(stored ?? '');
   if (!s) return '';
   if (!isSealedSecret(s)) return s;
-  if (!encryptionAvailable()) return '';
+  const ready = await encryptionReady();
+  if (!_safeStorage || !ready) return '';
   try {
-    const b64 = s.slice(SECRET_PREFIX.length);
-    return _safeStorage.decryptString(Buffer.from(b64, 'base64'));
+    const buf = Buffer.from(s.slice(SECRET_PREFIX.length), 'base64');
+    if (typeof _safeStorage.decryptStringAsync === 'function') {
+      return await _safeStorage.decryptStringAsync(buf);
+    }
+    return _safeStorage.decryptString(buf);
   } catch (_) {
     return '';
   }
@@ -233,20 +271,20 @@ function createAxisVault(app, _store, profileId = 'personal') {
     return vaultData;
   }
 
-  function persist() {
+  async function persist() {
     const data = ensureLoaded();
     // Lazy-migrate plaintext secrets to sealed form when the OS keychain is available.
     // Never rewrite a vault file that still contains plaintext secrets if encryption is down.
-    if (encryptionAvailable()) {
+    if (await encryptionReady()) {
       for (const row of data.logins) {
         if (row && row.password && !isSealedSecret(row.password)) {
-          row.password = sealSecret(row.password);
+          row.password = await sealSecret(row.password);
         }
       }
       for (const row of data.cards) {
         if (!row) continue;
-        if (row.number && !isSealedSecret(row.number)) row.number = sealSecret(row.number);
-        if (row.cvv && !isSealedSecret(row.cvv)) row.cvv = sealSecret(row.cvv);
+        if (row.number && !isSealedSecret(row.number)) row.number = await sealSecret(row.number);
+        if (row.cvv && !isSealedSecret(row.cvv)) row.cvv = await sealSecret(row.cvv);
       }
     } else {
       const hasPlain =
@@ -278,8 +316,8 @@ function createAxisVault(app, _store, profileId = 'personal') {
     return true;
   }
 
-  function secretsEncryptedAtRest() {
-    return encryptionAvailable();
+  async function secretsEncryptedAtRest() {
+    return encryptionReady();
   }
 
   function listLogins() {
@@ -293,17 +331,17 @@ function createAxisVault(app, _store, profileId = 'personal') {
     }));
   }
 
-  function getLogin(id) {
+  async function getLogin(id) {
     const data = ensureLoaded();
     const entry = data.logins.find((e) => e.id === id);
     if (!entry) throw new Error('Login not found');
     return {
       ...entry,
-      password: openSecret(entry.password)
+      password: await openSecret(entry.password)
     };
   }
 
-  function saveLogin(entry) {
+  async function saveLogin(entry) {
     const data = ensureLoaded();
     const origin = normalizeVaultOrigin(entry.origin);
     if (!origin) throw new Error('Invalid site URL');
@@ -314,9 +352,9 @@ function createAxisVault(app, _store, profileId = 'personal') {
     let password = String(entry.password || '');
     if (!password) {
       if (!row) throw new Error('Password is required');
-      password = openSecret(row.password);
+      password = await openSecret(row.password);
     }
-    const sealed = sealSecret(password);
+    const sealed = await sealSecret(password);
     if (row) {
       row.origin = origin;
       row.username = username;
@@ -345,16 +383,16 @@ function createAxisVault(app, _store, profileId = 'personal') {
       };
       data.logins.push(row);
     }
-    persist();
+    await persist();
     return { id: row.id, origin: row.origin, username: row.username, title: row.title, updatedAt: row.updatedAt };
   }
 
-  function deleteLogin(id) {
+  async function deleteLogin(id) {
     const data = ensureLoaded();
     const before = data.logins.length;
     data.logins = data.logins.filter((e) => e.id !== id);
     if (data.logins.length === before) throw new Error('Login not found');
-    persist();
+    await persist();
     return true;
   }
 
@@ -364,11 +402,12 @@ function createAxisVault(app, _store, profileId = 'personal') {
     return `•••• ${digits.slice(-4)}`;
   }
 
-  function listCards() {
+  async function listCards() {
     const data = ensureLoaded();
-    return data.cards.map((c) => {
-      const number = openSecret(c.number);
-      return {
+    const out = [];
+    for (const c of data.cards) {
+      const number = await openSecret(c.number);
+      out.push({
         id: c.id,
         label: c.label || '',
         cardholder: c.cardholder || '',
@@ -377,27 +416,28 @@ function createAxisVault(app, _store, profileId = 'personal') {
         expMonth: c.expMonth || '',
         expYear: c.expYear || '',
         updatedAt: c.updatedAt || c.createdAt || 0
-      };
-    });
+      });
+    }
+    return out;
   }
 
-  function getCard(id) {
+  async function getCard(id) {
     const data = ensureLoaded();
     const card = data.cards.find((c) => c.id === id);
     if (!card) throw new Error('Card not found');
     return {
       ...card,
-      number: openSecret(card.number),
-      cvv: openSecret(card.cvv)
+      number: await openSecret(card.number),
+      cvv: await openSecret(card.cvv)
     };
   }
 
-  function saveCard(entry) {
+  async function saveCard(entry) {
     const data = ensureLoaded();
     const now = Date.now();
     let row = entry.id ? data.cards.find((c) => c.id === entry.id) : null;
     let number = String(entry.number || '').replace(/\s/g, '');
-    if (!number && row) number = openSecret(row.number);
+    if (!number && row) number = await openSecret(row.number);
     if (!/^\d{13,19}$/.test(number)) throw new Error('Enter a valid card number');
     const cardholder = String(entry.cardholder || '').trim();
     if (!cardholder) throw new Error('Cardholder name is required');
@@ -405,18 +445,19 @@ function createAxisVault(app, _store, profileId = 'personal') {
     const expYear = String(entry.expYear || '').trim();
     if (!expMonth || !expYear) throw new Error('Expiration is required');
     let cvv = String(entry.cvv || '').trim();
-    if (!cvv && row) cvv = openSecret(row.cvv);
-    const sealedNumber = sealSecret(number);
-    const sealedCvv = sealSecret(cvv);
+    if (!cvv && row) cvv = await openSecret(row.cvv);
+    const sealedNumber = await sealSecret(number);
+    const sealedCvv = await sealSecret(cvv);
     if (!row) {
       // Upsert by PAN so "Save card" never creates duplicates of the same number.
-      row = data.cards.find((c) => {
+      for (const c of data.cards) {
         try {
-          return openSecret(c.number) === number;
-        } catch (_) {
-          return false;
-        }
-      });
+          if ((await openSecret(c.number)) === number) {
+            row = c;
+            break;
+          }
+        } catch (_) {}
+      }
     }
     if (row) {
       row.label = String(entry.label || row.label || '').trim();
@@ -442,16 +483,16 @@ function createAxisVault(app, _store, profileId = 'personal') {
       };
       data.cards.push(row);
     }
-    persist();
+    await persist();
     return { id: row.id, masked: maskCardNumber(number), label: row.label };
   }
 
-  function deleteCard(id) {
+  async function deleteCard(id) {
     const data = ensureLoaded();
     const before = data.cards.length;
     data.cards = data.cards.filter((c) => c.id !== id);
     if (data.cards.length === before) throw new Error('Card not found');
-    persist();
+    await persist();
     return true;
   }
 
@@ -508,7 +549,7 @@ function createAxisVault(app, _store, profileId = 'personal') {
     );
   }
 
-  function saveAddress(entry) {
+  async function saveAddress(entry) {
     const data = ensureLoaded();
     const now = Date.now();
     let row = entry.id ? data.addresses.find((a) => a.id === entry.id) : null;
@@ -527,16 +568,16 @@ function createAxisVault(app, _store, profileId = 'personal') {
       };
       data.addresses.push(row);
     }
-    persist();
+    await persist();
     return { id: row.id, label: row.label, summary: formatAddressSummary(row) };
   }
 
-  function deleteAddress(id) {
+  async function deleteAddress(id) {
     const data = ensureLoaded();
     const before = data.addresses.length;
     data.addresses = data.addresses.filter((a) => a.id !== id);
     if (data.addresses.length === before) throw new Error('Address not found');
-    persist();
+    await persist();
     return true;
   }
 
@@ -570,7 +611,7 @@ function createAxisVault(app, _store, profileId = 'personal') {
     }
   }
 
-  function matchLogins(pageOrigin, usernameHint, pageUrl) {
+  async function matchLogins(pageOrigin, usernameHint, pageUrl) {
     const data = ensureLoaded();
     const hint = usernameHint ? String(usernameHint).trim().toLowerCase() : '';
     void pageUrl;
@@ -597,51 +638,61 @@ function createAxisVault(app, _store, profileId = 'personal') {
         if (b.score !== a.score) return b.score - a.score;
         return b.updatedAt - a.updatedAt;
       });
-    return ranked.map(({ entry: e }) => ({
-      id: e.id,
-      origin: e.origin,
-      username: e.username,
-      password: openSecret(e.password),
-      title: e.title || '',
-      updatedAt: e.updatedAt || e.createdAt || 0
-    }));
+    const out = [];
+    for (const { entry: e } of ranked) {
+      out.push({
+        id: e.id,
+        origin: e.origin,
+        username: e.username,
+        password: await openSecret(e.password),
+        title: e.title || '',
+        updatedAt: e.updatedAt || e.createdAt || 0
+      });
+    }
+    return out;
   }
 
-  function matchCards() {
+  async function matchCards() {
     const data = ensureLoaded();
-    return data.cards.map((c) => ({
-      id: c.id,
-      label: c.label || '',
-      cardholder: c.cardholder,
-      number: openSecret(c.number),
-      expMonth: c.expMonth,
-      expYear: c.expYear,
-      cvv: openSecret(c.cvv),
-      billingZip: c.billingZip || '',
-      masked: maskCardNumber(openSecret(c.number))
-    }));
+    const out = [];
+    for (const c of data.cards) {
+      const number = await openSecret(c.number);
+      out.push({
+        id: c.id,
+        label: c.label || '',
+        cardholder: c.cardholder,
+        number,
+        expMonth: c.expMonth,
+        expYear: c.expYear,
+        cvv: await openSecret(c.cvv),
+        billingZip: c.billingZip || '',
+        masked: maskCardNumber(number)
+      });
+    }
+    return out;
   }
 
-  function shouldOfferCardSave(entry) {
+  async function shouldOfferCardSave(entry) {
     const data = ensureLoaded();
     const number = String(entry.number || '').replace(/\D/g, '');
     if (!/^\d{13,19}$/.test(number)) return false;
     const expMonth = String(entry.expMonth || '').padStart(2, '0');
     const expYear = String(entry.expYear || '').trim();
-    return !data.cards.some((c) => {
+    for (const c of data.cards) {
       try {
-        return (
-          openSecret(c.number) === number &&
+        if (
+          (await openSecret(c.number)) === number &&
           String(c.expMonth || '').padStart(2, '0') === expMonth &&
           String(c.expYear || '').trim() === expYear
-        );
-      } catch (_) {
-        return false;
-      }
-    });
+        ) {
+          return false;
+        }
+      } catch (_) {}
+    }
+    return true;
   }
 
-  function shouldOfferLoginSave({ origin, username, password }) {
+  async function shouldOfferLoginSave({ origin, username, password }) {
     const data = ensureLoaded();
     const o = normalizeVaultOrigin(origin);
     if (!o) return false;
@@ -650,20 +701,26 @@ function createAxisVault(app, _store, profileId = 'personal') {
     if (!u || !p) return false;
     const onSite = data.logins.filter((e) => originsMatch(o, e.origin));
     if (!onSite.length) return true;
-    if (onSite.some((e) => e.username === u && openSecret(e.password) === p)) return false;
+    for (const e of onSite) {
+      if (e.username === u && (await openSecret(e.password)) === p) return false;
+    }
     return true;
   }
 
-  function captureLogin({ origin, username, password, title }) {
+  async function captureLogin({ origin, username, password, title }) {
     const data = ensureLoaded();
     const o = normalizeVaultOrigin(origin);
     if (!o) throw new Error('Invalid origin');
     const u = String(username || '').trim();
     const p = String(password || '');
     if (!u || !p) throw new Error('Missing credentials');
-    const exact = data.logins.find(
-      (e) => originsMatch(o, e.origin) && e.username === u && openSecret(e.password) === p
-    );
+    let exact = null;
+    for (const e of data.logins) {
+      if (originsMatch(o, e.origin) && e.username === u && (await openSecret(e.password)) === p) {
+        exact = e;
+        break;
+      }
+    }
     if (exact) {
       return { id: exact.id, updated: false };
     }
@@ -680,19 +737,19 @@ function createAxisVault(app, _store, profileId = 'personal') {
       id: newId(),
       origin: o,
       username: u,
-      password: sealSecret(p),
+      password: await sealSecret(p),
       title: autoTitle,
       notes: '',
       createdAt: now,
       updatedAt: now
     };
     data.logins.push(row);
-    persist();
+    await persist();
     return { id: row.id, updated: false };
   }
 
-  function flushUnlocked() {
-    persist();
+  async function flushUnlocked() {
+    await persist();
   }
 
   return {
@@ -740,5 +797,6 @@ module.exports = {
   openSecret,
   isSealedSecret,
   encryptionAvailable,
+  encryptionReady,
   SECRET_PREFIX
 };
