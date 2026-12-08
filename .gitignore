@@ -8,6 +8,7 @@ yarn-error.log*
 dist/
 build/
 out/
+native/axis-native/target/
 
 # OS generated files
 .DS_Store
