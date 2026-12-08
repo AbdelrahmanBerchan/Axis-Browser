@@ -42,7 +42,7 @@ async function signMacAppBundle(appPath, options = {}) {
     const adhoc = identity === '-';
     const entitlements =
         options.entitlements ||
-        path.join(__dirname, '..', 'build', 'entitlements.mac.plist');
+        path.join(__dirname, '..', 'packaging', 'entitlements.mac.plist');
 
     console.log(`[macos-codesign] signing ${appPath}`);
     console.log(`[macos-codesign] identity: ${adhoc ? 'ad-hoc (-)' : identity}`);
