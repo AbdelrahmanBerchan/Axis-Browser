@@ -17,6 +17,7 @@
     { id: 'pin', label: 'Pin' },
     { id: 'duplicate', label: 'Duplicate' },
     { id: 'undo', label: 'Undo' },
+    { id: 'split', label: 'Split view' },
     { id: 'run', label: 'Run' }
   ];
 
@@ -38,7 +39,6 @@
       { target: 'settings-extensions', label: 'Settings → Extensions', action: 'open-settings-extensions' },
       { target: 'settings-permissions', label: 'Settings → Permissions', action: 'open-settings-permissions' },
       { target: 'settings-profiles', label: 'Settings → Profiles', action: 'open-settings-profiles' },
-      { target: 'settings-newtab', label: 'Settings → New tab', action: 'open-settings-newtab' },
       { target: 'settings-appearance', label: 'Settings → Appearance', action: 'open-settings-customization' },
       { target: 'settings-gestures', label: 'Settings → Gestures', action: 'open-gestures-settings' },
       { target: 'settings-shortcuts', label: 'Settings → Shortcuts', action: 'open-shortcuts-settings' }
@@ -46,13 +46,15 @@
     close: [
       { target: 'tab', label: 'Active tab', action: 'close-tab' },
       { target: 'other-tabs', label: 'Other tabs', action: 'close-other-tabs' },
+      { target: 'same-site', label: 'Other tabs on this site', action: 'close-same-site' },
+      { target: 'tabs-after', label: 'Unpinned tabs after this one', action: 'close-tabs-after' },
       { target: 'popups', label: 'All panels & menus', action: 'close-all-popups' },
       { target: 'find', label: 'Find bar', action: 'toggle-find-bar' }
     ],
     toggle: [
-      { target: 'sidebar', label: 'Sidebar', action: 'toggle-sidebar' },
-      { target: 'sidebar-position', label: 'Sidebar side', action: 'toggle-sidebar-position' },
-      { target: 'sidebar-plus', label: 'Sidebar + menu', action: 'toggle-sidebar-plus' },
+      { target: 'sidebar', label: 'Tab bar', action: 'toggle-sidebar' },
+      { target: 'sidebar-position', label: 'Tab bar side', action: 'toggle-sidebar-position' },
+      { target: 'sidebar-plus', label: 'Tab bar menu', action: 'toggle-sidebar-plus' },
       { target: 'settings', label: 'Settings panel', action: 'settings' },
       { target: 'chat', label: 'AI chat', action: 'toggle-chat' },
       { target: 'notes', label: 'Notes', action: 'toggle-notes' },
@@ -63,7 +65,11 @@
       { target: 'mute-tab', label: 'Tab mute', action: 'toggle-mute-tab' },
       { target: 'tab-mono', label: 'Tab mono audio', action: 'toggle-tab-mono' },
       { target: 'fullscreen', label: 'Page fullscreen', action: 'toggle-fullscreen' },
-      { target: 'pin-tab', label: 'Tab pin', action: 'pin-tab' }
+      { target: 'pin-tab', label: 'Tab pin', action: 'pin-tab' },
+      { target: 'mute-others', label: 'Mute every other tab', action: 'mute-other-tabs' },
+      { target: 'float-address', label: 'Floating address bar', action: 'toggle-float-address' },
+      { target: 'tab-bar-place', label: 'Tab bar place', action: 'cycle-tab-bar-layout' },
+      { target: 'mini-player', label: 'Mini player', action: 'media-play-pause' }
     ],
     navigate: [
       { target: 'back', label: 'Back', action: 'go-back' },
@@ -93,7 +99,8 @@
       { target: 'url-markdown', label: 'URL as Markdown', action: 'copy-url-markdown' },
       { target: 'title', label: 'Page title', action: 'copy-title' },
       { target: 'title-and-url', label: 'Title + URL', action: 'copy-page-url-and-title' },
-      { target: 'selection', label: 'Selection', action: 'copy-selection' }
+      { target: 'selection', label: 'Selection', action: 'copy-selection' },
+      { target: 'open-urls', label: 'Every open tab address', action: 'copy-open-tab-urls' }
     ],
     paste: [
       { target: 'page', label: 'Into page field', action: 'paste-to-page' },
@@ -116,7 +123,9 @@
       { target: 'tab-8', label: 'Tab 8', action: 'switch-tab-8' },
       { target: 'tab-9', label: 'Tab 9', action: 'switch-tab-9' },
       { target: 'next-profile', label: 'Next profile', action: 'next-profile' },
-      { target: 'previous-profile', label: 'Previous profile', action: 'previous-profile' }
+      { target: 'previous-profile', label: 'Previous profile', action: 'previous-profile' },
+      { target: 'last-tab', label: 'Tab you were just on', action: 'jump-last-tab' },
+      { target: 'playing-tab', label: 'Tab that is playing', action: 'jump-playing-tab' }
     ],
     zoom: [
       { target: 'in', label: 'Zoom in', action: 'zoom-in' },
@@ -128,6 +137,14 @@
     undo: [
       { target: 'close-tab', label: 'Closed tab', action: 'recover-tab' },
       { target: 'reopen-tab', label: 'Last closed tab', action: 'reopen-closed-tab' }
+    ],
+    split: [
+      { target: 'new-pane', label: 'Add new pane', action: 'split-view-new-pane' },
+      { target: 'with-previous', label: 'With previous tab', action: 'split-view-with-previous' },
+      { target: 'unsplit', label: 'Unsplit current tab', action: 'split-view-unsplit' },
+      { target: 'close', label: 'Close all panes', action: 'split-view-close' },
+      { target: 'next-pane', label: 'Focus next pane', action: 'split-view-next-pane' },
+      { target: 'prev-pane', label: 'Focus previous pane', action: 'split-view-prev-pane' }
     ],
     run: [
       { target: 'find-selection', label: 'Find selection', action: 'search-selection' },
@@ -142,7 +159,11 @@
       { target: 'copy', label: 'Copy in page', action: 'guest-copy' },
       { target: 'paste', label: 'Paste in page', action: 'guest-paste' },
       { target: 'undo-edit', label: 'Undo edit', action: 'guest-undo' },
-      { target: 'redo-edit', label: 'Redo edit', action: 'guest-redo' }
+      { target: 'redo-edit', label: 'Redo edit', action: 'guest-redo' },
+      { target: 'tidy', label: 'Tidy loose tabs', action: 'tidy-loose-tabs' },
+      { target: 'wake-tabs', label: 'Wake sleeping tabs', action: 'wake-sleeping-tabs' },
+      { target: 'sleep-tabs', label: 'Sleep background tabs', action: 'sleep-background-tabs' },
+      { target: 'pip', label: 'Picture in picture', action: 'media-picture-in-picture' }
     ]
   };
 
