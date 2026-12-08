@@ -1,6 +1,6 @@
 'use strict';
 
-/** Notify the Axis shell when this page enters or leaves HTML fullscreen. */
+/** Tell the shell when this page really enters or leaves fullscreen. Do not replace the site's fullscreen API. */
 (function axisGuestFullscreenHostSync() {
   try {
     const { ipcRenderer } = require('electron');
