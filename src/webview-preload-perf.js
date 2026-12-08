@@ -1,5 +1,15 @@
 'use strict';
 
+/** Drop this guest's decoded-image cache while the tab is asleep. The document stays loaded. */
+try {
+    const { ipcRenderer, webFrame } = require('electron');
+    ipcRenderer.on('axis-trim-memory', () => {
+        try {
+            if (webFrame && typeof webFrame.clearCache === 'function') webFrame.clearCache();
+        } catch (_) {}
+    });
+} catch (_) {}
+
 /** Low-cost navigation warmup - dns-prefetch / preconnect on link hover only. */
 (function axisWebviewPerfHints() {
     try {
