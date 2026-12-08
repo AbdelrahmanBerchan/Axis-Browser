@@ -5,14 +5,14 @@
     const AXIS_ONBOARDING_FORCE_EVERY_LAUNCH = false;
 
     const FLOW_STEPS = [
-        { id: 'language', labelKey: 'onboarding.language.label', titleId: 'ob-language-title' },
-        { id: 'default', labelKey: 'onboarding.default.label', titleId: 'ob-default-title' },
-        { id: 'search', labelKey: 'onboarding.search.label', titleId: 'ob-search-title' },
+        { id: 'license', labelKey: 'onboarding.license.label', titleId: 'ob-license-title' },
         { id: 'data', labelKey: 'onboarding.data.label', titleId: 'ob-data-title' },
-        { id: 'import', labelKey: 'onboarding.import.label', titleId: 'ob-import-title', when: (s) => s.dataMode === 'import' },
-        { id: 'look', labelKey: 'onboarding.look.label', titleId: 'ob-look-title' },
-        { id: 'you', labelKey: 'onboarding.you.label', titleId: 'ob-you-title' },
-        { id: 'features', labelKey: 'onboarding.features.label', titleId: 'ob-features-title' },
+        {
+            id: 'personalize',
+            labelKey: 'onboarding.personalize.label',
+            titleId: 'ob-personalize-title'
+        },
+        { id: 'tabs', labelKey: 'onboarding.tabLayout.title', titleId: 'ob-tabs-title' },
         { id: 'ready', labelKey: 'onboarding.ready.label', titleId: 'ob-ready-title' }
     ];
 
@@ -25,13 +25,6 @@
         return key;
     }
 
-    const UNPINNED_CLEAR_LABELS = {
-        'app-close': 'When Axis closes',
-        custom: 'Custom interval',
-        '24h': 'Every day',
-        never: 'Never'
-    };
-
     const UNPINNED_CLEAR_PRESET_MINUTES = {
         '30m': 30,
         '1h': 60,
@@ -39,14 +32,6 @@
         '12h': 720,
         '24h': 1440,
         '7d': 10080
-    };
-
-    const SEARCH_LABELS = {
-        google: 'Google',
-        duckduckgo: 'DuckDuckGo',
-        bing: 'Bing',
-        yahoo: 'Yahoo',
-        yandex: 'Yandex'
     };
 
     const IMPORT_OPTION_DEFS = [
@@ -134,18 +119,29 @@
 
         const welcome = root.querySelector('[data-ob-screen="welcome"]');
         const flowScreen = root.querySelector('[data-ob-screen="flow"]');
+        const licenseDeclineOverlay = document.getElementById('ob-license-decline-overlay');
+        const licenseDeclineCancel = document.getElementById('ob-license-decline-cancel');
+        const licenseDeclineConfirm = document.getElementById('ob-license-decline-confirm');
+        const licenseAcceptBtn = document.getElementById('ob-license-accept');
+        const licenseDeclineBtn = document.getElementById('ob-license-decline');
+        const licenseText = document.getElementById('ob-license-text');
+        const importInline = document.getElementById('ob-import-inline');
+        const importPicker = document.getElementById('ob-import-picker');
+        const importSetup = document.getElementById('ob-import-setup');
+        const importPreview = document.getElementById('ob-import-preview');
+        const importRunBtn = document.getElementById('ob-import-run-btn');
+        const importRunStatus = document.getElementById('ob-import-run-status');
+        const sidebarSideRow = document.getElementById('ob-sidebar-side-row');
         const stepper = document.getElementById('ob-stepper');
         const browserList = document.getElementById('ob-browser-list');
         const browserSelected = document.getElementById('ob-browser-selected');
-        const profilesWrap = document.getElementById('ob-profiles-wrap');
         const profileList = document.getElementById('ob-profile-list');
         const importOptionsList = document.getElementById('ob-import-options');
-        const defaultHint = document.getElementById('ob-default-hint');
+        let importPreviewTimer = 0;
         const readySummary = document.getElementById('ob-ready-summary');
         const readyStatus = document.getElementById('ob-ready-status');
         const themeColorInput = document.getElementById('ob-theme-color');
         const themeHexInput = document.getElementById('ob-theme-hex');
-        const greetingNameInput = document.getElementById('ob-greeting-name');
         const progressFill = document.getElementById('ob-progress-fill');
         const stepCaption = document.getElementById('ob-step-caption');
         const startBtn = document.getElementById('ob-start-btn');
@@ -156,31 +152,39 @@
         const backBtn = document.getElementById('ob-back-btn');
         const nextBtn = document.getElementById('ob-next-btn');
         const nextLabel = document.getElementById('ob-next-label');
-        const unpinnedCustomRow = document.getElementById('ob-unpinned-custom-row');
-        const unpinnedCustomMinutesInput = document.getElementById('ob-unpinned-custom-minutes');
-
         let visible = false;
         let step = 'welcome';
         let flowIndex = 0;
         let busy = false;
         let skipConfirmOpen = false;
         let skipConfirmCloseTimer = 0;
+        let licenseAcceptedSession = false;
+        let licenseDeclineOpen = false;
+        let licenseDeclineCloseTimer = 0;
+        let licenseLoaded = false;
+        let profilesLoading = false;
+        let browsersLoading = false;
+        let browsersFetchPromise = null;
+        let browsersKnownLoaded = false;
+        let browsersDiscoverDone = false;
         let browsersCache = [];
         let profilesCache = [];
-        let defaultStatusChecked = false;
-
         const FEATURE_KEYS = ['adBlockerEnabled', 'aiFeaturesEnabled'];
 
         const state = {
-            wantDefault: null,
             searchEngine: 'google',
             dataMode: null,
             browserId: null,
+            customProfilePath: null,
+            importComposerOpen: false,
+            importFinished: false,
             profileMode: 'all',
             selectedProfileIds: [],
             themeColor: '#1a1a1a',
             uiTheme: 'dark',
             sidebarPosition: 'left',
+            tabBarLayout: 'side',
+            urlBarStyle: 'standard',
             greetingName: '',
             uiLanguage: 'en',
             universalBrowserLanguage: false,
@@ -262,67 +266,279 @@
                 const stateEl = el.querySelector('.ob-feature-state');
                 if (stateEl) stateEl.textContent = on ? tr('common.on') : tr('common.off');
             });
-            const mode = state.unpinnedClearMode || 'never';
-            setPressed('[data-ob-unpinned]', mode, 'data-ob-unpinned');
-            if (unpinnedCustomRow) unpinnedCustomRow.hidden = mode !== 'custom';
-            if (
-                unpinnedCustomMinutesInput &&
-                mode === 'custom' &&
-                document.activeElement !== unpinnedCustomMinutesInput
-            ) {
-                unpinnedCustomMinutesInput.value = String(clampUnpinnedCustomMinutes(state.unpinnedClearCustomMinutes));
-            }
-            if (greetingNameInput && document.activeElement !== greetingNameInput) {
-                greetingNameInput.value = state.greetingName || '';
-            }
         }
 
         function renderImportOptions() {
             if (!importOptionsList) return;
             importOptionsList.innerHTML = IMPORT_OPTION_DEFS.map((opt) => {
                 const on = state.importOpts[opt.key] !== false;
-                return `<button type="button" class="ob-import-chip ${on ? 'is-selected' : ''}" data-ob-import-opt="${opt.key}" aria-pressed="${on ? 'true' : 'false'}">
-  <span class="ob-import-chip-title">${escapeHtml(tr(opt.labelKey))}</span>
-  <span class="ob-import-chip-desc">${escapeHtml(tr(opt.descKey))}</span>
+                return `<button type="button" class="ob-import-opt ${on ? 'is-selected' : ''}" data-ob-import-opt="${opt.key}" aria-pressed="${on ? 'true' : 'false'}">
+  <span class="ob-import-opt-title">${escapeHtml(tr(opt.labelKey))}</span>
+  <span class="ob-import-opt-desc">${escapeHtml(tr(opt.descKey))}</span>
 </button>`;
             }).join('');
         }
 
+        function renderProfileList() {
+            if (!profileList) return;
+            if (!profilesCache.length) {
+                profileList.innerHTML = '';
+                profileList.hidden = true;
+                return;
+            }
+            if (profilesCache.length === 1) {
+                profileList.innerHTML = '';
+                profileList.hidden = true;
+                state.selectedProfileIds = [profilesCache[0].id];
+                return;
+            }
+            profileList.hidden = false;
+            profileList.innerHTML = profilesCache
+                .map((p) => {
+                    const id = escapeHtml(p.id);
+                    const name = escapeHtml(p.name || p.id);
+                    const on = state.selectedProfileIds.includes(p.id);
+                    return `<button type="button" class="ob-profile-chip ${on ? 'is-selected' : ''}" data-ob-profile="${id}" aria-pressed="${on ? 'true' : 'false'}">${name}</button>`;
+                })
+                .join('');
+        }
+
+        function showImportComposer(open) {
+            state.importComposerOpen = !!open;
+            if (importPicker) importPicker.hidden = !!open;
+            if (importSetup) importSetup.hidden = !open;
+        }
+
+        function markImportNeedsRerun() {
+            if (!state.importFinished) return;
+            state.importFinished = false;
+            setImportRunStatus('');
+            updateNextEnabled();
+        }
+
+        function resetImportSelection() {
+            state.browserId = null;
+            state.customProfilePath = null;
+            state.importComposerOpen = false;
+            state.importFinished = false;
+            profilesCache = [];
+            state.selectedProfileIds = [];
+            if (importPreview) importPreview.textContent = '';
+            setImportRunStatus('');
+            showImportComposer(false);
+            updateBrowserSelectionUi();
+        }
+
+        function buildOnboardingImportPayload(profile) {
+            const opts = state.importOpts || {};
+            const payload = {
+                profileName: profile?.name || profile?.id || 'Imported',
+                importFavorites: opts.importFavorites !== false,
+                importBookmarks: opts.importBookmarks !== false,
+                importFolders: opts.importFolders !== false,
+                importOpenTabs: opts.importOpenTabs === true,
+                importHistory: opts.importHistory !== false,
+                importPasswords: opts.importPasswords !== false,
+                importCards: opts.importCards !== false,
+                importAddresses: opts.importAddresses !== false,
+                importSitePermissions: opts.importSitePermissions !== false,
+                importExtensions: opts.importExtensions !== false
+            };
+            if (state.customProfilePath) {
+                payload.customProfilePath = state.customProfilePath;
+            } else {
+                payload.browserId = state.browserId;
+                payload.sourceProfileId = profile?.id;
+            }
+            return payload;
+        }
+
+        const IMPORT_PREVIEW_NUMERIC_KEYS = [
+            'favorites',
+            'pinnedTabs',
+            'tabGroups',
+            'openTabs',
+            'history',
+            'passwords',
+            'cards',
+            'addresses',
+            'extensions',
+            'sitePermissions'
+        ];
+
+        function mergeImportPreviewTotals(base, add) {
+            const out = Object.assign({}, base || {});
+            if (!add) return out;
+            for (const key of IMPORT_PREVIEW_NUMERIC_KEYS) {
+                out[key] = (Number(out[key]) || 0) + (Number(add[key]) || 0);
+            }
+            return out;
+        }
+
+        function formatOnboardingImportPreview(p) {
+            if (!p) return '';
+            const opts = state.importOpts || {};
+            const rows = [];
+            const add = (labelKey, count, optKey) => {
+                if (optKey && opts[optKey] === false) return;
+                const n = Number(count) || 0;
+                if (n <= 0) return;
+                rows.push(tr(labelKey, { count: n, n }));
+            };
+            add('onboarding.import.preview.favorites', p.favorites, 'importFavorites');
+            add('onboarding.import.preview.pinned', p.pinnedTabs, 'importBookmarks');
+            add('onboarding.import.preview.groups', p.tabGroups, 'importFolders');
+            add('onboarding.import.preview.tabs', p.openTabs, 'importOpenTabs');
+            add('onboarding.import.preview.history', p.history, 'importHistory');
+            add('onboarding.import.preview.passwords', p.passwords, 'importPasswords');
+            add('onboarding.import.preview.cards', p.cards, 'importCards');
+            add('onboarding.import.preview.addresses', p.addresses, 'importAddresses');
+            add('onboarding.import.preview.extensions', p.extensions, 'importExtensions');
+            add('onboarding.import.preview.permissions', p.sitePermissions, 'importSitePermissions');
+            if (!rows.length) return tr('onboarding.import.preview.none');
+            return tr('onboarding.import.previewFound', { summary: rows.join(' · ') });
+        }
+
+        function scheduleImportPreview() {
+            if (!state.importComposerOpen || !importPreview) return;
+            if (importPreviewTimer) window.clearTimeout(importPreviewTimer);
+            importPreviewTimer = window.setTimeout(() => void refreshImportPreview(), 280);
+        }
+
+        async function refreshImportPreview() {
+            if (!importPreview || !state.importComposerOpen) return;
+            const profiles = profilesToImport();
+            if (!profiles.length) {
+                importPreview.textContent = '';
+                return;
+            }
+            importPreview.textContent = tr('onboarding.import.scanning');
+            try {
+                let merged = null;
+                let lastError = '';
+                for (const profile of profiles) {
+                    const payload = buildOnboardingImportPayload(profile);
+                    if (!payload.customProfilePath && (!payload.browserId || !payload.sourceProfileId)) {
+                        continue;
+                    }
+                    const preview = await window.electronAPI?.previewBrowserImport?.(payload);
+                    if (preview?.ok && preview.preview) {
+                        merged = mergeImportPreviewTotals(merged, preview.preview);
+                    } else if (preview?.error) {
+                        lastError = String(preview.error);
+                    }
+                }
+                if (merged) {
+                    const n = profiles.length;
+                    const summary = formatOnboardingImportPreview(merged);
+                    importPreview.textContent =
+                        n > 1
+                            ? `${tr('onboarding.import.previewAcrossProfiles', { count: n, n })} ${summary}`
+                            : summary;
+                } else {
+                    importPreview.textContent = lastError || tr('onboarding.import.previewEmpty');
+                }
+            } catch (_) {
+                importPreview.textContent = tr('onboarding.import.previewFail');
+            }
+        }
+
+        async function pickOtherBrowser() {
+            if (busy) return;
+            busy = true;
+            updateNextEnabled();
+            try {
+                const picked = await window.electronAPI?.pickBrowserApplication?.();
+                if (picked?.cancelled) return;
+                if (!picked?.ok || !picked.browserId) {
+                    if (importPreview && picked?.error) {
+                        importPreview.textContent =
+                            picked.error || tr('onboarding.import.otherAppFail');
+                    }
+                    return;
+                }
+                state.customProfilePath = null;
+                state.browserId = picked.browserId;
+                browsersCache = mergeBrowserLists(browsersCache, [
+                    {
+                        id: picked.browserId,
+                        name: picked.name || picked.browserId,
+                        profileCount: Number(picked.profileCount) || 0
+                    }
+                ]);
+                await loadProfiles(picked.browserId);
+            } finally {
+                busy = false;
+                updateNextEnabled();
+            }
+        }
+
+        function openImportComposerAfterProfiles() {
+            renderProfileList();
+            renderImportOptions();
+            showImportComposer(true);
+            updateBrowserSelectionUi();
+            scheduleImportPreview();
+            updateNextEnabled();
+        }
+
         function updateBrowserSelectionUi() {
-            const hasBrowser = !!state.browserId;
-            if (browserList) browserList.hidden = hasBrowser;
+            if (browserList) {
+                browserList.hidden = false;
+                browserList.querySelectorAll('[data-ob-browser]').forEach((el) => {
+                    const on = el.getAttribute('data-ob-browser') === state.browserId;
+                    el.classList.toggle('is-selected', on);
+                    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+                });
+            }
             if (browserSelected) {
-                browserSelected.hidden = !hasBrowser;
-                if (hasBrowser) {
-                    const b = browsersCache.find((x) => x.id === state.browserId);
-                    const name = escapeHtml(b?.name || state.browserId);
-                    const count = Number(b?.profileCount) || profilesCache.length || 0;
-                    browserSelected.innerHTML = `<div class="ob-browser-selected-bar">
-  ${browserIconHtml(state.browserId)}
-  <div class="ob-browser-card-text">
-    <span class="ob-browser-card-name">${name}</span>
-    <span class="ob-browser-card-meta">${escapeHtml(tr(count === 1 ? 'onboarding.import.profileCount' : 'onboarding.import.profileCountPlural', { count, n: count }))}</span>
-  </div>
-  <button type="button" class="ob-browser-change" data-ob-change-browser>${escapeHtml(tr('common.change'))}</button>
+                if (state.browserId && state.dataMode === 'import' && state.importComposerOpen) {
+                    const meta = browsersCache.find((b) => b.id === state.browserId);
+                    const name = escapeHtml(
+                        meta?.name ||
+                            (state.browserId === 'custom' ? tr('onboarding.import.otherTitle') : state.browserId)
+                    );
+                    let statusKey = 'onboarding.import.pickBrowser';
+                    if (profilesLoading) statusKey = 'onboarding.import.loadingProfiles';
+                    else if (profilesCache.length > 0) statusKey = 'onboarding.import.profilesReady';
+                    else if (!profilesLoading && profilesCache.length === 0) {
+                        statusKey = 'onboarding.import.noProfiles';
+                    }
+                    const count = profilesToImport().length || profilesCache.length;
+                    const status =
+                        statusKey === 'onboarding.import.profilesReady'
+                            ? tr(statusKey, { count, n: count })
+                            : tr(statusKey);
+                    browserSelected.hidden = false;
+                    browserSelected.innerHTML = `<div class="ob-browser-selected-card" role="status">
+  <span class="ob-browser-selected-name">${name}</span>
+  <span class="ob-browser-selected-meta">${escapeHtml(status)}</span>
 </div>`;
                 } else {
+                    browserSelected.hidden = true;
                     browserSelected.innerHTML = '';
                 }
-            }
-            if (profilesWrap) {
-                const wasHidden = profilesWrap.hidden;
-                profilesWrap.hidden = !hasBrowser;
-                if (hasBrowser && wasHidden) pulseEnter(profilesWrap);
             }
         }
 
         function syncChoiceUi() {
-            setPressed('[data-ob-default]', state.wantDefault === true ? 'yes' : state.wantDefault === false ? 'no' : '', 'data-ob-default');
-            setPressed('[data-ob-search]', state.searchEngine || 'google', 'data-ob-search');
             setPressed('[data-ob-data]', state.dataMode || '', 'data-ob-data');
             setPressed('[data-ob-profile-mode]', state.profileMode || 'all', 'data-ob-profile-mode');
             setPressed('[data-ob-ui-theme]', state.uiTheme || 'dark', 'data-ob-ui-theme');
             setPressed('[data-ob-sidebar]', state.sidebarPosition || 'left', 'data-ob-sidebar');
+            setPressed('[data-ob-tab-layout]', state.tabBarLayout || 'side', 'data-ob-tab-layout');
+            setPressed('[data-ob-url-bar]', state.urlBarStyle || 'standard', 'data-ob-url-bar');
+            root.querySelectorAll('.ob-layout-opt').forEach((el) => {
+                const tab = el.getAttribute('data-ob-tab-layout');
+                const url = el.getAttribute('data-ob-url-bar');
+                const on =
+                    (tab && tab === state.tabBarLayout) || (url && url === state.urlBarStyle);
+                el.classList.toggle('is-selected', !!on);
+                el.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+            if (sidebarSideRow) {
+                sidebarSideRow.hidden = state.tabBarLayout !== 'side';
+            }
             syncFeatureChecks();
             setThemeColor(state.themeColor);
             syncTheme();
@@ -333,8 +549,7 @@
                 el.classList.toggle('is-selected', on);
             });
 
-            if (profileList) {
-                profileList.hidden = state.profileMode !== 'pick';
+            if (profileList && state.importComposerOpen) {
                 profileList.querySelectorAll('[data-ob-profile]').forEach((el) => {
                     const id = el.getAttribute('data-ob-profile');
                     const on = state.selectedProfileIds.includes(id);
@@ -351,6 +566,62 @@
                     el.setAttribute('aria-pressed', on ? 'true' : 'false');
                 });
             }
+            syncDataImportUi();
+        }
+
+        function mergeBrowserLists(base, extra) {
+            const out = Array.isArray(base) ? base.slice() : [];
+            const indexById = new Map();
+            for (const row of out) {
+                if (row?.id) indexById.set(row.id, row);
+            }
+            for (const item of Array.isArray(extra) ? extra : []) {
+                if (!item || !item.id) continue;
+                const prev = indexById.get(item.id);
+                if (prev) {
+                    const nextCount = Number(item.profileCount) || 0;
+                    const prevCount = Number(prev.profileCount) || 0;
+                    if (nextCount > prevCount) prev.profileCount = nextCount;
+                    if (item.name && !prev.name) prev.name = item.name;
+                    if (item.userDataPath && !prev.userDataPath) prev.userDataPath = item.userDataPath;
+                    continue;
+                }
+                out.push(item);
+                indexById.set(item.id, item);
+            }
+            return out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        }
+
+        function renderBrowserListFromCache() {
+            if (!browserList) return;
+            if (!browsersCache.length) return;
+            browserList.innerHTML = browsersCache
+                .map((b) => {
+                    const id = escapeHtml(b.id);
+                    const name = escapeHtml(b.name || id);
+                    const count =
+                        Number(b.profileCount) > 0
+                            ? ` <span class="ob-browser-pick-meta">${escapeHtml(
+                                  tr(
+                                      b.profileCount === 1
+                                          ? 'onboarding.import.profileCount'
+                                          : 'onboarding.import.profileCountPlural',
+                                      { count: b.profileCount, n: b.profileCount }
+                                  )
+                              )}</span>`
+                            : '';
+                    return `<button type="button" class="ob-browser-pick" data-ob-browser="${id}" aria-pressed="false"><span class="ob-browser-pick-name">${name}</span>${count}</button>`;
+                })
+                .join('');
+            browserList.innerHTML += `<button type="button" class="ob-browser-pick ob-browser-pick--other" data-ob-browser="other" aria-pressed="false">
+  <span class="ob-browser-pick-name">${escapeHtml(tr('onboarding.import.otherTitle'))}</span>
+  <span class="ob-browser-pick-meta">${escapeHtml(tr('onboarding.import.otherMeta'))}</span>
+</button>`;
+            updateBrowserSelectionUi();
+        }
+
+        function syncDataImportUi() {
+            if (importInline) importInline.hidden = state.dataMode !== 'import';
         }
 
         function pulseEnter(el) {
@@ -372,7 +643,9 @@
             if (progressFill) progressFill.style.width = `${pct}%`;
             if (stepCaption) {
                 const cur = steps[flowIndex];
-                stepCaption.textContent = cur ? `${flowIndex + 1} / ${total} · ${tr(cur.labelKey)}` : '';
+                stepCaption.textContent = cur
+                    ? tr('onboarding.stepProgress', { current: flowIndex + 1, total })
+                    : '';
             }
             if (!stepper) return;
             stepper.innerHTML = steps
@@ -398,32 +671,24 @@
         function canContinue() {
             const cur = activeSteps()[flowIndex];
             if (!cur) return false;
-            if (cur.id === 'default') return state.wantDefault !== null;
-            if (cur.id === 'search') return !!state.searchEngine;
-            if (cur.id === 'data') return state.dataMode === 'import' || state.dataMode === 'fresh';
-            if (cur.id === 'import') {
-                if (!state.browserId) return false;
-                if (state.profileMode === 'all') return profilesCache.length > 0;
-                return state.selectedProfileIds.length > 0;
+            if (cur.id === 'license') return hasLicenseAccepted();
+            if (cur.id === 'data') {
+                if (state.dataMode === 'fresh') return true;
+                if (state.dataMode !== 'import') return false;
+                return state.importFinished === true;
             }
-            if (cur.id === 'look') return !!state.themeColor && !!state.uiTheme;
-            if (cur.id === 'you') return true;
-            if (cur.id === 'features') {
-                const mode = state.unpinnedClearMode || 'never';
-                if (mode === 'custom') {
-                    return (
-                        state.unpinnedClearCustomMinutes >= 1 &&
-                        state.unpinnedClearCustomMinutes <= 10080
-                    );
-                }
-                return !!mode;
+            if (cur.id === 'personalize') {
+                return !!state.uiLanguage && !!state.themeColor && !!state.uiTheme && !!state.urlBarStyle;
             }
+            if (cur.id === 'tabs') return !!state.tabBarLayout && !!state.sidebarPosition;
             return true;
         }
 
         function setSkipConfirmOpen(open) {
             const next = !!open;
             if (next === skipConfirmOpen) return;
+            if (next && !hasLicenseAccepted()) return;
+            if (next && licenseDeclineOpen) setLicenseDeclineOpen(false);
             skipConfirmOpen = next;
             if (skipConfirmCloseTimer) {
                 window.clearTimeout(skipConfirmCloseTimer);
@@ -475,7 +740,9 @@
                         const current =
                             step === 'welcome'
                                 ? 'ob-welcome-title'
-                                : activeSteps()[flowIndex]?.titleId || 'ob-welcome-title';
+                                : step === 'license'
+                                  ? 'ob-license-title'
+                                  : activeSteps()[flowIndex]?.titleId || 'ob-welcome-title';
                         root.setAttribute('aria-labelledby', current);
                         skipBtn?.focus?.();
                     }
@@ -494,44 +761,211 @@
             // Keep covering setup until the whole overlay is gone; cleaned in finishHide.
         }
 
+        function hasLicenseAccepted() {
+            return licenseAcceptedSession === true;
+        }
+
+        function syncSkipVisibility() {
+            const ok = hasLicenseAccepted();
+            if (skipBtn) {
+                skipBtn.hidden = false;
+                skipBtn.disabled = busy || !ok;
+                skipBtn.setAttribute('aria-disabled', !ok ? 'true' : 'false');
+                skipBtn.title = ok ? '' : tr('onboarding.license.skipBlocked');
+            }
+        }
+
         function updateNextEnabled() {
             if (nextBtn) nextBtn.disabled = busy || !canContinue();
             if (backBtn) backBtn.disabled = busy;
-            if (skipBtn) skipBtn.disabled = busy;
+            if (licenseAcceptBtn) licenseAcceptBtn.disabled = busy;
+            if (licenseDeclineBtn) licenseDeclineBtn.disabled = busy;
+            const onLicense = activeSteps()[flowIndex]?.id === 'license';
+            const onData = activeSteps()[flowIndex]?.id === 'data';
+            if (onLicense && nextBtn && !hasLicenseAccepted()) {
+                nextBtn.title = tr('onboarding.license.skipBlocked');
+            } else if (
+                onData &&
+                nextBtn &&
+                state.dataMode === 'import' &&
+                !state.importFinished
+            ) {
+                nextBtn.title = tr('onboarding.import.continueBlocked');
+            } else if (nextBtn) {
+                nextBtn.title = '';
+            }
+            syncSkipVisibility();
             if (skipConfirmBtn) skipConfirmBtn.disabled = busy;
             if (skipContinueBtn) skipContinueBtn.disabled = busy;
         }
 
-        async function refreshDefaultStatus() {
-            if (!defaultHint || defaultStatusChecked) return;
-            defaultStatusChecked = true;
+        function syncLicenseActionUi() {
+            const ok = hasLicenseAccepted();
+            if (licenseAcceptBtn) {
+                licenseAcceptBtn.classList.toggle('is-selected', ok);
+                licenseAcceptBtn.setAttribute('aria-pressed', ok ? 'true' : 'false');
+                licenseAcceptBtn.textContent = tr('onboarding.license.accept');
+            }
+            if (licenseDeclineBtn) {
+                licenseDeclineBtn.classList.remove('is-selected');
+                licenseDeclineBtn.setAttribute('aria-pressed', 'false');
+            }
+        }
+
+        function revokeLicenseSession() {
+            licenseAcceptedSession = false;
+            syncLicenseActionUi();
+            syncSkipVisibility();
+        }
+
+        async function loadLicenseText() {
+            if (!licenseText || licenseLoaded) return;
             try {
-                const status = await window.electronAPI?.getDefaultBrowserStatus?.();
-                if (status?.isDefault) {
-                    defaultHint.hidden = false;
-                    defaultHint.textContent = tr('onboarding.default.already');
-                    if (state.wantDefault === null) {
-                        state.wantDefault = true;
-                        syncChoiceUi();
-                        updateNextEnabled();
-                    }
+                const fromMain = await window.electronAPI?.readLicenseMarkdown?.();
+                const text = String(fromMain || '').trim();
+                if (text) {
+                    licenseText.textContent = text;
+                    licenseLoaded = true;
+                    return;
                 }
+            } catch (_) {}
+            try {
+                const url = new URL('../LICENSE.md', window.location.href).href;
+                const res = await fetch(url, { cache: 'force-cache' });
+                if (!res.ok) throw new Error(String(res.status));
+                licenseText.textContent = String(await res.text()).trim();
+                licenseLoaded = true;
+            } catch (_) {
+                licenseText.textContent = tr('onboarding.license.loadError');
+            }
+        }
+
+        async function ensureBrowsersCache() {
+            if (browsersKnownLoaded && browsersDiscoverDone) return browsersCache;
+            if (browsersFetchPromise) return browsersFetchPromise;
+            browsersLoading = true;
+            browsersFetchPromise = (async () => {
+                try {
+                    if (!browsersKnownLoaded) {
+                        const known =
+                            (await window.electronAPI?.listImportableBrowsers?.()) || [];
+                        browsersCache = mergeBrowserLists(browsersCache, known);
+                        browsersKnownLoaded = true;
+                        renderBrowserListFromCache();
+                    }
+                    if (!browsersDiscoverDone) {
+                        const discovered =
+                            (await window.electronAPI?.listImportableBrowsersDiscovered?.()) ||
+                            [];
+                        browsersCache = mergeBrowserLists(browsersCache, discovered);
+                        browsersDiscoverDone = true;
+                        renderBrowserListFromCache();
+                    }
+                } catch (_) {
+                    if (!browsersKnownLoaded) browsersCache = [];
+                } finally {
+                    browsersLoading = false;
+                    browsersFetchPromise = null;
+                }
+                return browsersCache;
+            })();
+            return browsersFetchPromise;
+        }
+
+        function prefetchBrowsers() {
+            void ensureBrowsersCache();
+        }
+
+        function setLicenseDeclineOpen(open) {
+            const next = !!open;
+            if (next === licenseDeclineOpen) return;
+            if (!licenseDeclineOverlay) {
+                if (next) void window.electronAPI?.quitApplication?.();
+                return;
+            }
+            if (next && skipConfirmOpen) setSkipConfirmOpen(false);
+            licenseDeclineOpen = next;
+            if (licenseDeclineCloseTimer) {
+                window.clearTimeout(licenseDeclineCloseTimer);
+                licenseDeclineCloseTimer = 0;
+            }
+            const shell = root.querySelector('.ob-shell');
+
+            if (licenseDeclineOpen) {
+                licenseDeclineOverlay.classList.remove('is-leaving');
+                licenseDeclineOverlay.hidden = false;
+                licenseDeclineOverlay.setAttribute('aria-hidden', 'false');
+                root.classList.add('is-license-decline');
+                if (shell) {
+                    shell.setAttribute('inert', '');
+                    shell.setAttribute('aria-hidden', 'true');
+                }
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => {
+                        if (!licenseDeclineOpen || !licenseDeclineOverlay) return;
+                        licenseDeclineOverlay.classList.add('is-open');
+                    });
+                });
+                root.setAttribute('aria-labelledby', 'ob-license-decline-title');
+                window.setTimeout(() => {
+                    if (licenseDeclineOpen) licenseDeclineCancel?.focus?.({ preventScroll: true });
+                }, 120);
+            } else {
+                licenseDeclineOverlay.classList.add('is-leaving');
+                licenseDeclineOverlay.setAttribute('aria-hidden', 'true');
+                licenseDeclineCloseTimer = window.setTimeout(() => {
+                    licenseDeclineCloseTimer = 0;
+                    licenseDeclineOverlay.classList.remove('is-open', 'is-leaving');
+                    if (!licenseDeclineOpen) licenseDeclineOverlay.hidden = true;
+                    root.classList.remove('is-license-decline');
+                    if (shell) {
+                        shell.removeAttribute('inert');
+                        shell.removeAttribute('aria-hidden');
+                    }
+                    if (visible) {
+                        const steps = activeSteps();
+                        const current =
+                            step === 'welcome'
+                                ? 'ob-welcome-title'
+                                : steps[flowIndex]?.titleId || 'ob-welcome-title';
+                        root.setAttribute('aria-labelledby', current);
+                        licenseAcceptBtn?.focus?.({ preventScroll: true });
+                    }
+                }, 320);
+            }
+        }
+
+        async function recordLicenseAcceptance() {
+            try {
+                const at = Date.now();
+                await host.saveSetting?.('licenseAccepted', true);
+                await host.saveSetting?.('licenseAcceptedAt', at);
+                if (host.settings) {
+                    host.settings.licenseAccepted = true;
+                    host.settings.licenseAcceptedAt = at;
+                }
+                licenseAcceptedSession = true;
+                syncLicenseActionUi();
+                syncSkipVisibility();
             } catch (_) {}
         }
 
         function showScreen(name, { animate = true } = {}) {
             setSkipConfirmOpen(false);
+            setLicenseDeclineOpen(false);
             const prev = step;
             step = name;
             const isWelcome = name === 'welcome';
+            const isFlow = name === 'flow';
             welcome?.classList.toggle('hidden', !isWelcome);
-            flowScreen?.classList.toggle('hidden', isWelcome);
+            flowScreen?.classList.toggle('hidden', !isFlow);
             if (welcome) welcome.hidden = !isWelcome;
-            if (flowScreen) flowScreen.hidden = isWelcome;
+            if (flowScreen) flowScreen.hidden = !isFlow;
 
             if (isWelcome) {
                 root.setAttribute('aria-labelledby', 'ob-welcome-title');
                 if (animate) pulseEnter(welcome);
+                void refreshOnboardingI18n();
                 return;
             }
 
@@ -548,96 +982,73 @@
             }
             root.setAttribute('aria-labelledby', current.titleId);
 
-            if (current.id === 'default') void refreshDefaultStatus();
-            if (current.id === 'you') {
-                window.requestAnimationFrame(() => greetingNameInput?.focus?.());
+            if (current.id === 'license') {
+                void loadLicenseText();
+                window.setTimeout(() => licenseAcceptBtn?.focus?.({ preventScroll: true }), 80);
             }
-            if (current.id === 'import') {
-                renderImportOptions();
+            if (current.id === 'data' && state.dataMode === 'import') {
                 void loadBrowsers();
             }
-            if (current.id === 'ready') prepareReady();
+            if (current.id === 'personalize') {
+                bindLanguageControls();
+                void refreshOnboardingI18n();
+            }
+            if (current.id === 'ready') {
+                void refreshOnboardingI18n().then(() => prepareReady());
+            } else {
+                void refreshOnboardingI18n();
+            }
             if (animate && prev === 'welcome') pulseEnter(flowScreen);
         }
 
         function goFlow(index) {
             const steps = activeSteps();
+            const licenseIdx = steps.findIndex((s) => s.id === 'license');
+            if (licenseIdx >= 0 && !hasLicenseAccepted() && index > licenseIdx) {
+                index = licenseIdx;
+            }
             flowIndex = Math.max(0, Math.min(steps.length - 1, index));
             showScreen('flow');
         }
 
         async function loadBrowsers() {
             if (!browserList) return;
-            if (!state.browserId) {
-                browserList.innerHTML = `<div class="ob-empty">${escapeHtml(tr('onboarding.import.looking'))}</div>`;
-                browserList.hidden = false;
-                if (browserSelected) {
-                    browserSelected.hidden = true;
-                    browserSelected.innerHTML = '';
-                }
-                if (profilesWrap) profilesWrap.hidden = true;
-            }
-            let list = [];
-            try {
-                list = (await window.electronAPI?.listImportableBrowsers?.()) || [];
-            } catch (_) {
-                list = [];
-            }
-            browsersCache = Array.isArray(list) ? list : [];
+            browserList.hidden = false;
             if (!browsersCache.length) {
-                // Keep an existing choice if a transient scan comes back empty.
+                browserList.innerHTML = `<div class="ob-empty">${escapeHtml(tr('onboarding.import.looking'))}</div>`;
+            }
+            await ensureBrowsersCache();
+            if (!browsersCache.length) {
                 if (!state.browserId) {
-                    browserList.hidden = false;
                     browserList.innerHTML = `<div class="ob-empty">${escapeHtml(tr('onboarding.import.none'))}</div>`;
                     if (browserSelected) {
                         browserSelected.hidden = true;
                         browserSelected.innerHTML = '';
                     }
-                    if (profilesWrap) profilesWrap.hidden = true;
                 }
                 updateNextEnabled();
                 return;
             }
-            browserList.innerHTML = browsersCache
-                .map((b) => {
-                    const id = escapeHtml(b.id);
-                    const name = escapeHtml(b.name || id);
-                    const count = Number(b.profileCount) || 0;
-                    const icon = browserIconHtml(b.id);
-                    return `<button type="button" class="ob-browser-card" data-ob-browser="${id}">
-  ${icon}
-  <span class="ob-browser-card-text">
-    <span class="ob-browser-card-name">${name}</span>
-    <span class="ob-browser-card-meta">${escapeHtml(tr(count === 1 ? 'onboarding.import.profileCount' : 'onboarding.import.profileCountPlural', { count, n: count }))}</span>
-  </span>
-</button>`;
-                })
-                .join('');
-            pulseEnter(browserList);
+            renderBrowserListFromCache();
             if (state.browserId && !browsersCache.some((b) => b.id === state.browserId)) {
                 state.browserId = null;
                 profilesCache = [];
             }
             if (state.browserId) void loadProfiles(state.browserId);
-            else {
-                updateBrowserSelectionUi();
-                updateNextEnabled();
-            }
-            syncChoiceUi();
             updateNextEnabled();
         }
 
         async function loadProfiles(browserId) {
-            if (!profilesWrap || !profileList) return;
             profilesCache = [];
             state.selectedProfileIds = [];
+            profilesLoading = !!browserId;
             updateBrowserSelectionUi();
+            updateNextEnabled();
             if (!browserId) {
+                profilesLoading = false;
                 updateNextEnabled();
                 return;
             }
-            profileList.innerHTML = `<div class="ob-empty">${escapeHtml(tr('onboarding.import.loadingProfiles'))}</div>`;
-            if (state.profileMode === 'pick') profileList.hidden = false;
             let list = [];
             try {
                 list = (await window.electronAPI?.listBrowserImportProfiles?.(browserId)) || [];
@@ -645,25 +1056,31 @@
                 list = [];
             }
             profilesCache = Array.isArray(list) ? list : [];
-            updateBrowserSelectionUi();
+            profilesLoading = false;
             if (!profilesCache.length) {
-                profileList.innerHTML = `<div class="ob-empty">${escapeHtml(tr('onboarding.import.noProfiles'))}</div>`;
+                updateBrowserSelectionUi();
                 updateNextEnabled();
                 return;
             }
+            state.profileMode = profilesCache.length > 1 ? 'pick' : 'all';
             state.selectedProfileIds = profilesCache.map((p) => p.id);
-            profileList.innerHTML = profilesCache
-                .map((p) => {
-                    const id = escapeHtml(p.id);
-                    const name = escapeHtml(p.name || id);
-                    return `<button type="button" class="ob-profile-chip is-selected" data-ob-profile="${id}" aria-pressed="true">
-  <span class="ob-profile-chip-name">${name}</span>
-</button>`;
-                })
-                .join('');
-            pulseEnter(profileList);
-            syncChoiceUi();
-            updateNextEnabled();
+            openImportComposerAfterProfiles();
+        }
+
+        function layoutSummaryLabel() {
+            const tab =
+                state.tabBarLayout === 'top'
+                    ? tr('onboarding.tabLayout.top')
+                    : state.tabBarLayout === 'bottom'
+                      ? tr('onboarding.tabLayout.bottom')
+                      : tr('onboarding.tabLayout.side');
+            const url =
+                state.urlBarStyle === 'float' ? tr('onboarding.urlBar.float') : tr('onboarding.urlBar.standard');
+            const side =
+                state.tabBarLayout === 'side'
+                    ? tr(state.sidebarPosition === 'right' ? 'common.right' : 'common.left')
+                    : '';
+            return side ? `${tab} · ${side} · ${url}` : `${tab} · ${url}`;
         }
 
         function prepareReady() {
@@ -672,27 +1089,24 @@
                 (global.AxisI18n && typeof global.AxisI18n.languageLabel === 'function'
                     ? global.AxisI18n.languageLabel(state.uiLanguage)
                     : '') || state.uiLanguage || 'English';
-            rows.push({
-                label: tr('onboarding.ready.language'),
-                value: langName
-            });
-            rows.push({
-                label: tr('onboarding.ready.defaultBrowser'),
-                value: state.wantDefault ? tr('onboarding.ready.setDefault') : tr('onboarding.ready.keepDefault')
-            });
-            rows.push({
-                label: tr('onboarding.ready.search'),
-                value: SEARCH_LABELS[state.searchEngine] || state.searchEngine
-            });
+            rows.push({ label: tr('onboarding.ready.language'), value: langName });
+            if (state.universalBrowserLanguage) {
+                rows.push({ label: tr('onboarding.language.universalTitle'), value: tr('common.on') });
+            }
             if (state.dataMode === 'import' && state.browserId) {
                 const browser = browsersCache.find((b) => b.id === state.browserId);
-                const n =
-                    state.profileMode === 'all'
-                        ? profilesCache.length
-                        : state.selectedProfileIds.length;
+                const n = profilesToImport().length || state.selectedProfileIds.length;
+                let importVal = `${browser?.name || state.browserId}${
+                    n > 0
+                        ? ` (${tr(n === 1 ? 'onboarding.import.profileCount' : 'onboarding.import.profileCountPlural', { count: n, n })})`
+                        : ''
+                }`;
+                if (state.importFinished) {
+                    importVal += ` — ${tr('onboarding.ready.importDone')}`;
+                }
                 rows.push({
                     label: tr('onboarding.ready.import'),
-                    value: `${browser?.name || state.browserId} · ${tr(n === 1 ? 'onboarding.import.profileCount' : 'onboarding.import.profileCountPlural', { n })}`
+                    value: importVal
                 });
             } else {
                 rows.push({ label: tr('onboarding.ready.data'), value: tr('onboarding.ready.fresh') });
@@ -703,77 +1117,51 @@
                     : state.uiTheme === 'light'
                       ? tr('common.light')
                       : tr('common.dark');
+            rows.push({ label: tr('onboarding.ready.theme'), value: look });
+            const hex = String(state.themeColor || '#1a1a1a').toUpperCase();
             rows.push({
-                label: tr('onboarding.ready.look'),
-                value: `${look} · ${state.themeColor.toUpperCase()} · ${tr('onboarding.ready.sidebar', {
-                    side: tr(state.sidebarPosition === 'right' ? 'common.right' : 'common.left')
-                })}`
+                label: tr('onboarding.look.themeColor'),
+                value: hex,
+                swatch: normalizeHexColor(state.themeColor)
             });
-            const name = String(state.greetingName || '').trim();
             rows.push({
-                label: tr('onboarding.ready.name'),
-                value: name || tr('onboarding.ready.notSet')
+                label: tr('onboarding.urlBar.title'),
+                value:
+                    state.urlBarStyle === 'float'
+                        ? tr('onboarding.urlBar.float')
+                        : tr('onboarding.urlBar.standard')
             });
-            const featureBits = [];
-            if (state.adBlockerEnabled) featureBits.push(tr('onboarding.features.adblock'));
-            if (state.aiFeaturesEnabled) featureBits.push(tr('chrome.aiChat'));
-            rows.push({
-                label: tr('onboarding.ready.features'),
-                value: featureBits.length ? featureBits.join(' · ') : tr('onboarding.ready.allOff')
-            });
-            const unpinnedMode = state.unpinnedClearMode || 'never';
-            const unpinnedValue =
-                unpinnedMode === 'custom'
-                    ? tr('onboarding.ready.everyMinutes', { n: state.unpinnedClearCustomMinutes })
-                    : tr(
-                          unpinnedMode === 'app-close'
-                              ? 'onboarding.features.appClose'
-                              : unpinnedMode === '24h'
-                                ? 'onboarding.features.daily'
-                                : unpinnedMode === 'never'
-                                  ? 'onboarding.features.never'
-                                  : 'onboarding.features.custom'
-                      );
-            rows.push({
-                label: tr('onboarding.ready.clearTabs'),
-                value: unpinnedValue
-            });
+            const tab =
+                state.tabBarLayout === 'top'
+                    ? tr('onboarding.tabLayout.top')
+                    : state.tabBarLayout === 'bottom'
+                      ? tr('onboarding.tabLayout.bottom')
+                      : tr('onboarding.tabLayout.side');
+            rows.push({ label: tr('onboarding.tabLayout.title'), value: tab });
+            if (state.tabBarLayout === 'side') {
+                rows.push({
+                    label: tr('onboarding.look.sidebar'),
+                    value:
+                        state.sidebarPosition === 'right' ? tr('common.right') : tr('common.left')
+                });
+            }
 
             if (readySummary) {
                 readySummary.innerHTML = rows
-                    .map(
-                        (r) => `<div class="ob-summary-row">
+                    .map((r) => {
+                        const valueHtml = r.swatch
+                            ? `<span class="ob-summary-value ob-summary-value--swatch"><span class="ob-ready-swatch" style="background:${escapeHtml(r.swatch)}" aria-hidden="true"></span>${escapeHtml(r.value)}</span>`
+                            : `<span class="ob-summary-value">${escapeHtml(r.value)}</span>`;
+                        return `<div class="ob-summary-row">
   <span class="ob-summary-label">${escapeHtml(r.label)}</span>
-  <span class="ob-summary-value">${escapeHtml(r.value)}</span>
-</div>`
-                    )
+  ${valueHtml}
+</div>`;
+                    })
                     .join('');
             }
             if (readyStatus) {
                 readyStatus.hidden = true;
                 readyStatus.textContent = '';
-            }
-        }
-
-        async function applyDefaultBrowserChoice() {
-            if (state.wantDefault !== true) return;
-            try {
-                const result = await window.electronAPI?.setAsDefaultBrowser?.();
-                if (!result?.isDefault) {
-                    await window.electronAPI?.openDefaultBrowserSettings?.();
-                    if (defaultHint) {
-                        defaultHint.hidden = false;
-                        defaultHint.textContent =
-                            'If Axis isn’t listed yet, pick it in your system default-browser settings.';
-                    }
-                } else if (defaultHint) {
-                    defaultHint.hidden = false;
-                    defaultHint.textContent = 'Axis is set as your default browser.';
-                }
-            } catch (_) {
-                try {
-                    await window.electronAPI?.openDefaultBrowserSettings?.();
-                } catch (__) {}
             }
         }
 
@@ -783,36 +1171,45 @@
             return profilesCache.filter((p) => set.has(p.id));
         }
 
-        async function runImports() {
+        function setImportRunStatus(text, { ok = false, err = false } = {}) {
+            if (!importRunStatus) return;
+            if (!text) {
+                importRunStatus.hidden = true;
+                importRunStatus.textContent = '';
+                importRunStatus.classList.remove('is-ok', 'is-err');
+                return;
+            }
+            importRunStatus.hidden = false;
+            importRunStatus.textContent = text;
+            importRunStatus.classList.toggle('is-ok', !!ok);
+            importRunStatus.classList.toggle('is-err', !!err);
+        }
+
+        async function runImports(statusEl) {
             if (state.dataMode !== 'import' || !state.browserId) return { ok: true, count: 0 };
             const list = profilesToImport();
-            if (!list.length) return { ok: false, error: 'No profiles selected' };
+            if (!list.length) return { ok: false, error: tr('onboarding.import.errorNoProfiles') };
             let okCount = 0;
             const errors = [];
             const importWarnings = [];
-            const opts = state.importOpts || {};
             for (let i = 0; i < list.length; i++) {
                 const p = list[i];
-                if (readyStatus) {
+                const progress = tr('onboarding.import.running', {
+                    name: p.name || p.id,
+                    current: i + 1,
+                    total: list.length
+                });
+                if (statusEl) {
+                    statusEl.hidden = false;
+                    statusEl.textContent = progress;
+                } else if (readyStatus) {
                     readyStatus.hidden = false;
-                    readyStatus.textContent = `Importing ${p.name || p.id} (${i + 1}/${list.length})…`;
+                    readyStatus.textContent = progress;
                 }
                 const payload = {
-                    browserId: state.browserId,
-                    sourceProfileId: p.id,
-                    profileName: p.name || p.id,
+                    ...buildOnboardingImportPayload(p),
                     themeColor: state.themeColor,
-                    searchEngine: state.searchEngine,
-                    importFavorites: opts.importFavorites !== false,
-                    importBookmarks: opts.importBookmarks !== false,
-                    importFolders: opts.importFolders !== false,
-                    importOpenTabs: opts.importOpenTabs === true,
-                    importHistory: opts.importHistory !== false,
-                    importPasswords: opts.importPasswords !== false,
-                    importCards: opts.importCards !== false,
-                    importAddresses: opts.importAddresses !== false,
-                    importSitePermissions: opts.importSitePermissions !== false,
-                    importExtensions: opts.importExtensions !== false
+                    searchEngine: state.searchEngine
                 };
                 try {
                     const result = await window.electronAPI?.importBrowserProfile?.(payload);
@@ -823,12 +1220,53 @@
                                 if (warn && !importWarnings.includes(warn)) importWarnings.push(warn);
                             }
                         }
-                    } else errors.push(result?.error || `Could not import ${p.name || p.id}`);
+                    } else {
+                        errors.push(
+                            result?.error ||
+                                tr('onboarding.import.errorProfileFailed', { name: p.name || p.id })
+                        );
+                    }
                 } catch (e) {
                     errors.push(String(e?.message || e));
                 }
             }
             return { ok: okCount > 0, count: okCount, errors, warnings: importWarnings };
+        }
+
+        async function runImportOnDataStep() {
+            if (busy || state.dataMode !== 'import' || !state.importComposerOpen) return;
+            busy = true;
+            if (importRunBtn) importRunBtn.disabled = true;
+            setImportRunStatus(tr('onboarding.import.runningShort'), { ok: false, err: false });
+            updateNextEnabled();
+            try {
+                const result = await runImports(importRunStatus);
+                if (result.ok) {
+                    state.importFinished = true;
+                    let text =
+                        result.count > 0
+                            ? tr(
+                                  result.count === 1
+                                      ? 'onboarding.import.complete'
+                                      : 'onboarding.import.completePlural',
+                                  { count: result.count }
+                              )
+                            : tr('onboarding.import.completeGeneric');
+                    if (Array.isArray(result.warnings) && result.warnings.length > 0) {
+                        text += ` ${result.warnings[0]}`;
+                    }
+                    setImportRunStatus(text, { ok: true, err: false });
+                } else {
+                    setImportRunStatus(
+                        result.errors?.[0] || result.error || tr('onboarding.import.failed'),
+                        { ok: false, err: true }
+                    );
+                }
+            } finally {
+                busy = false;
+                if (importRunBtn) importRunBtn.disabled = false;
+                updateNextEnabled();
+            }
         }
 
         async function persistSettings() {
@@ -847,6 +1285,8 @@
                 ['themeColor', state.themeColor],
                 ['uiTheme', state.uiTheme],
                 ['sidebarPosition', state.sidebarPosition],
+                ['tabBarLayout', state.tabBarLayout],
+                ['urlBarStyle', state.urlBarStyle],
                 ['ntpGreetingName', name],
                 ['unpinnedClearMode', state.unpinnedClearMode || 'never'],
                 ['unpinnedClearCustomMinutes', state.unpinnedClearCustomMinutes || 60],
@@ -870,6 +1310,13 @@
         }
 
         function flushShellAfterOnboarding() {
+            try {
+                host.applyTabBarLayout?.();
+            } catch (_) {}
+            try {
+                if (host.settings) host.settings.urlBarStyle = state.urlBarStyle || 'standard';
+                document.body?.classList.toggle('url-bar-float', state.urlBarStyle === 'float');
+            } catch (_) {}
             try {
                 host.applySidebarPosition?.();
             } catch (_) {}
@@ -901,9 +1348,8 @@
             busy = true;
             updateNextEnabled();
             try {
-                await applyDefaultBrowserChoice();
                 await persistSettings();
-                if (state.dataMode === 'import') {
+                if (state.dataMode === 'import' && !state.importFinished) {
                     const result = await runImports();
                     if (readyStatus) {
                         readyStatus.hidden = false;
@@ -935,6 +1381,7 @@
         }
 
         function finishSkip() {
+            if (!hasLicenseAccepted()) return;
             void (async () => {
                 try {
                     await host.saveSetting?.('onboardingCompleted', true);
@@ -945,71 +1392,112 @@
         }
 
         let langSelectBound = false;
+        let onboardingI18nRefresh = 0;
 
-        function applyLanguage() {
-            // When setup is hidden, the shell owns ui language. Calling setLocale here
-            // from applyUiLanguage used to stomp every non-English switch back to the
-            // onboarding state's default ("en") until the next app restart.
+        async function commitOnboardingLanguage(code) {
+            const I = global.AxisI18n;
+            if (!I) return;
+            const next = I.sanitizeLocale(code) || 'en';
+            const resolvedNow = I.getResolvedLocale?.() || 'en';
+            const resolvedWant = I.resolveLocale?.(next) || next;
+            const sameStored = state.universalBrowserLanguage
+                ? next === state.universalUiLanguage
+                : next === state.uiLanguage;
+            if (sameStored && resolvedNow === resolvedWant && (next === 'en' || I.hasPack?.(next))) {
+                return;
+            }
+            if (state.universalBrowserLanguage) {
+                state.universalUiLanguage = next;
+                state.uiLanguage = next;
+            } else {
+                state.uiLanguage = next;
+                state.universalUiLanguage = next;
+            }
+            const wasBusy = busy;
+            busy = true;
+            try {
+                await refreshOnboardingI18n({ locale: next, persist: true });
+                try {
+                    host.applyUiLanguage?.(next, { skipNtpWidgets: true });
+                } catch (_) {}
+                try {
+                    host.refreshTranslatedTabTitles?.();
+                    host.updateNewTabHero?.();
+                } catch (_) {}
+            } finally {
+                busy = wasBusy;
+                updateNextEnabled();
+            }
+        }
+
+        async function refreshOnboardingI18n(opts = {}) {
             if (!visible) return;
             const I = global.AxisI18n;
-            const effective = state.universalBrowserLanguage
-                ? state.universalUiLanguage || state.uiLanguage || 'en'
-                : state.uiLanguage || 'en';
-            if (I) {
-                I.setLocale(effective);
-                I.applyToDom(document);
+            if (!I) return;
+            const gen = ++onboardingI18nRefresh;
+            const effective =
+                I.sanitizeLocale(opts.locale) ||
+                (state.universalBrowserLanguage
+                    ? state.universalUiLanguage || state.uiLanguage || 'en'
+                    : state.uiLanguage || 'en');
+            state.uiLanguage = effective;
+            if (state.universalBrowserLanguage) state.universalUiLanguage = effective;
+            if (typeof I.ensureLocale === 'function') await I.ensureLocale(effective);
+            if (gen !== onboardingI18nRefresh) return;
+            I.setLocale(effective);
+            if (host.settings) host.settings.uiLanguage = effective;
+            I.applyToDom(document);
+            if (opts.persist) {
+                await host.saveSetting?.('uiLanguage', effective);
             }
+            if (gen !== onboardingI18nRefresh) return;
             const langSelect = document.getElementById('ob-ui-language-select');
-            if (I && langSelect && typeof I.fillSelect === 'function') {
-                const value = state.universalBrowserLanguage
+            if (langSelect && typeof I.fillSelect === 'function') {
+                const pick = state.universalBrowserLanguage
                     ? state.universalUiLanguage || state.uiLanguage
                     : state.uiLanguage;
-                const onPick = (code) => {
-                    const next = I.sanitizeLocale(code) || 'en';
-                    if (state.universalBrowserLanguage) {
-                        if (next === state.universalUiLanguage) return;
-                        state.universalUiLanguage = next;
-                        state.uiLanguage = next;
-                        I.setLocale(next);
-                        I.applyToDom(document);
-                        void host.saveSetting?.('universalUiLanguage', next);
-                        if (host.settings) {
-                            host.settings.universalUiLanguage = next;
-                            host.settings.uiLanguage = next;
-                        }
-                        host.applyUiLanguage?.(next);
-                        applyLanguage();
-                        return;
-                    }
-                    if (next === state.uiLanguage) return;
-                    state.uiLanguage = next;
-                    state.universalUiLanguage = next;
-                    I.setLocale(next);
-                    I.applyToDom(document);
-                    void host.saveSetting?.('uiLanguage', next);
-                    if (host.settings) host.settings.uiLanguage = next;
-                    host.applyUiLanguage?.(next);
-                    applyLanguage();
-                };
-                I.fillSelect(langSelect, value);
-                if (!langSelectBound) {
-                    langSelectBound = true;
-                    langSelect.addEventListener('change', () => {
-                        if (langSelect._axisI18nFilling) return;
-                        onPick(langSelect.value);
-                    });
+                I.fillSelect(langSelect, pick);
+            }
+            renderImportOptions();
+            renderProfileList();
+            renderStepper();
+            syncFeatureChecks();
+            syncLicenseActionUi();
+            updateBrowserSelectionUi();
+            if (browsersCache.length) renderBrowserListFromCache();
+            if (nextLabel) {
+                const cur = activeSteps()[flowIndex];
+                if (cur) {
+                    nextLabel.textContent =
+                        cur.id === 'ready' ? tr('onboarding.openAxis') : tr('onboarding.continue');
                 }
             }
+            if (activeSteps()[flowIndex]?.id === 'ready') prepareReady();
+            if (state.importComposerOpen) {
+                scheduleImportPreview();
+                if (importPreview) {
+                    void refreshImportPreview();
+                }
+            }
+        }
+
+        function bindLanguageControls() {
+            if (!visible) return;
+            const langSelect = document.getElementById('ob-ui-language-select');
+            if (langSelect && !langSelectBound) {
+                langSelectBound = true;
+                langSelect.addEventListener('change', () => {
+                    if (langSelect._axisI18nFilling) return;
+                    void commitOnboardingLanguage(langSelect.value);
+                });
+            }
             const uni = document.getElementById('ob-universal-language');
-            const uniOpt = document.getElementById('ob-universal-language-option');
             if (uni) {
                 uni.checked = !!state.universalBrowserLanguage;
-                uniOpt?.classList.toggle('is-checked', !!uni.checked);
                 if (!uni._axisBound) {
                     uni._axisBound = true;
                     uni.addEventListener('change', () => {
                         state.universalBrowserLanguage = !!uni.checked;
-                        uniOpt?.classList.toggle('is-checked', !!uni.checked);
                         if (state.universalBrowserLanguage) {
                             state.universalUiLanguage = state.uiLanguage || 'en';
                         }
@@ -1028,14 +1516,15 @@
                             }
                             host.applyUiLanguage?.(host.settings.uiLanguage);
                         }
-                        applyLanguage();
+                        void refreshOnboardingI18n();
                     });
                 }
             }
-            renderImportOptions();
-            renderStepper();
-            syncFeatureChecks();
-            if (activeSteps()[flowIndex]?.id === 'ready') prepareReady();
+        }
+
+        function applyLanguage() {
+            bindLanguageControls();
+            void refreshOnboardingI18n();
         }
 
         function show() {
@@ -1046,13 +1535,10 @@
                 busy = false;
                 browsersCache = [];
                 profilesCache = [];
-                defaultStatusChecked = false;
-                state.wantDefault = null;
                 {
                     const I = global.AxisI18n;
                     const stored = I?.sanitizeLocale?.(host.settings?.uiLanguage) || '';
                     state.uiLanguage = stored || I?.detectSystemLocale?.() || 'en';
-                    I?.setLocale?.(state.uiLanguage);
                 }
                 state.universalBrowserLanguage = host.settings?.universalBrowserLanguage === true;
                 state.universalUiLanguage =
@@ -1062,6 +1548,8 @@
                 state.searchEngine = host.settings?.searchEngine || 'google';
                 state.dataMode = null;
                 state.browserId = null;
+                state.customProfilePath = null;
+                state.importComposerOpen = false;
                 state.profileMode = 'all';
                 state.selectedProfileIds = [];
                 state.uiTheme =
@@ -1069,6 +1557,12 @@
                         ? host.settings.uiTheme
                         : 'dark';
                 state.sidebarPosition = host.settings?.sidebarPosition === 'right' ? 'right' : 'left';
+                {
+                    const rawLayout = host.settings?.tabBarLayout;
+                    state.tabBarLayout =
+                        rawLayout === 'top' || rawLayout === 'bottom' ? rawLayout : 'side';
+                }
+                state.urlBarStyle = host.settings?.urlBarStyle === 'float' ? 'float' : 'standard';
                 {
                     const raw = String(host.settings?.ntpGreetingName ?? '').trim();
                     state.greetingName = !raw || raw === 'User' ? '' : raw;
@@ -1108,14 +1602,22 @@
                 renderImportOptions();
                 syncTheme();
                 syncChoiceUi();
-                applyLanguage();
+                void refreshOnboardingI18n().then(() => applyLanguage());
+                licenseAcceptedSession = false;
+                browsersCache = [];
+                browsersKnownLoaded = false;
+                browsersDiscoverDone = false;
+                browsersFetchPromise = null;
+                syncLicenseActionUi();
+                syncSkipVisibility();
+                void loadLicenseText();
+                void prefetchBrowsers();
                 showScreen('welcome', { animate: true });
                 root.classList.remove('hidden');
                 root.hidden = false;
                 root.classList.add('is-visible');
                 document.body.classList.add('axis-onboarding-active');
                 setAppShellSuppressed(true);
-                startBtn?.focus?.();
             } catch (err) {
                 console.error('Onboarding show failed:', err);
                 visible = false;
@@ -1203,7 +1705,33 @@
             return host.settings?.onboardingCompleted !== true;
         }
 
+        importRunBtn?.addEventListener('click', () => void runImportOnDataStep());
         startBtn?.addEventListener('click', () => goFlow(0));
+        licenseAcceptBtn?.addEventListener('click', () => {
+            if (busy || hasLicenseAccepted()) return;
+            void (async () => {
+                busy = true;
+                try {
+                    await recordLicenseAcceptance();
+                    updateNextEnabled();
+                    nextBtn?.focus?.({ preventScroll: true });
+                } finally {
+                    busy = false;
+                    updateNextEnabled();
+                }
+            })();
+        });
+        licenseDeclineBtn?.addEventListener('click', () => {
+            if (busy) return;
+            if (!hasLicenseAccepted()) return;
+            revokeLicenseSession();
+            updateNextEnabled();
+            licenseAcceptBtn?.focus?.({ preventScroll: true });
+        });
+        licenseDeclineCancel?.addEventListener('click', () => setLicenseDeclineOpen(false));
+        licenseDeclineConfirm?.addEventListener('click', () => {
+            void window.electronAPI?.quitApplication?.();
+        });
         backBtn?.addEventListener('click', () => {
             if (busy) return;
             if (flowIndex <= 0) {
@@ -1213,7 +1741,7 @@
             goFlow(flowIndex - 1);
         });
         skipBtn?.addEventListener('click', () => {
-            if (busy) return;
+            if (busy || !hasLicenseAccepted()) return;
             setSkipConfirmOpen(true);
         });
         skipConfirmBtn?.addEventListener('click', () => {
@@ -1227,11 +1755,14 @@
         nextBtn?.addEventListener('click', () => {
             if (busy || !canContinue()) return;
             const steps = activeSteps();
-            if (flowIndex >= steps.length - 1) {
-                void finishAndClose();
-                return;
-            }
-            goFlow(flowIndex + 1);
+            const cur = steps[flowIndex];
+            void (async () => {
+                if (flowIndex >= steps.length - 1) {
+                    void finishAndClose();
+                    return;
+                }
+                goFlow(flowIndex + 1);
+            })();
         });
 
         root.addEventListener('click', (e) => {
@@ -1242,41 +1773,41 @@
                 if (Number.isFinite(idx) && idx <= flowIndex) goFlow(idx);
                 return;
             }
-            const defBtn = e.target.closest('[data-ob-default]');
-            if (defBtn) {
-                state.wantDefault = defBtn.getAttribute('data-ob-default') === 'yes';
-                syncChoiceUi();
-                updateNextEnabled();
-                return;
-            }
-            const searchBtn = e.target.closest('[data-ob-search]');
-            if (searchBtn) {
-                state.searchEngine = searchBtn.getAttribute('data-ob-search') || 'google';
-                syncChoiceUi();
-                updateNextEnabled();
-                return;
-            }
             const dataBtn = e.target.closest('[data-ob-data]');
             if (dataBtn) {
-                state.dataMode = dataBtn.getAttribute('data-ob-data') === 'import' ? 'import' : 'fresh';
+                const mode = dataBtn.getAttribute('data-ob-data') === 'import' ? 'import' : 'fresh';
+                state.dataMode = mode;
+                if (mode === 'fresh') {
+                    resetImportSelection();
+                    state.importFinished = false;
+                } else {
+                    resetImportSelection();
+                    state.importFinished = false;
+                    void loadBrowsers();
+                }
                 syncChoiceUi();
                 updateNextEnabled();
                 return;
             }
             const browserBtn = e.target.closest('[data-ob-browser]');
             if (browserBtn) {
-                state.browserId = browserBtn.getAttribute('data-ob-browser');
-                syncChoiceUi();
+                const nextId = browserBtn.getAttribute('data-ob-browser');
+                if (!nextId) return;
+                if (nextId === 'other') {
+                    void pickOtherBrowser();
+                    return;
+                }
+                state.customProfilePath = null;
+                state.browserId = nextId;
+                updateBrowserSelectionUi();
                 void loadProfiles(state.browserId);
                 return;
             }
-            const changeBrowser = e.target.closest('[data-ob-change-browser]');
+            const changeBrowser =
+                e.target.closest('[data-ob-change-browser]') ||
+                e.target.closest('#ob-import-change-browser');
             if (changeBrowser) {
-                state.browserId = null;
-                profilesCache = [];
-                state.selectedProfileIds = [];
-                if (profileList) profileList.innerHTML = '';
-                syncChoiceUi();
+                resetImportSelection();
                 updateNextEnabled();
                 return;
             }
@@ -1286,7 +1817,9 @@
                 if (state.profileMode === 'all') {
                     state.selectedProfileIds = profilesCache.map((p) => p.id);
                 }
+                markImportNeedsRerun();
                 syncChoiceUi();
+                scheduleImportPreview();
                 updateNextEnabled();
                 return;
             }
@@ -1298,9 +1831,27 @@
                 updateNextEnabled();
                 return;
             }
+            const tabLayoutBtn = e.target.closest('[data-ob-tab-layout]');
+            if (tabLayoutBtn) {
+                const layout = tabLayoutBtn.getAttribute('data-ob-tab-layout');
+                state.tabBarLayout =
+                    layout === 'top' || layout === 'bottom' ? layout : 'side';
+                syncChoiceUi();
+                updateNextEnabled();
+                return;
+            }
+            const urlBarBtn = e.target.closest('[data-ob-url-bar]');
+            if (urlBarBtn) {
+                state.urlBarStyle =
+                    urlBarBtn.getAttribute('data-ob-url-bar') === 'float' ? 'float' : 'standard';
+                syncChoiceUi();
+                updateNextEnabled();
+                return;
+            }
             const sideBtn = e.target.closest('[data-ob-sidebar]');
             if (sideBtn) {
-                state.sidebarPosition = sideBtn.getAttribute('data-ob-sidebar') === 'right' ? 'right' : 'left';
+                state.sidebarPosition =
+                    sideBtn.getAttribute('data-ob-sidebar') === 'right' ? 'right' : 'left';
                 syncChoiceUi();
                 updateNextEnabled();
                 return;
@@ -1315,19 +1866,6 @@
                 }
                 return;
             }
-            const unpinnedBtn = e.target.closest('[data-ob-unpinned]');
-            if (unpinnedBtn) {
-                const mode = unpinnedBtn.getAttribute('data-ob-unpinned') || 'never';
-                if (mode === 'custom') {
-                    state.unpinnedClearMode = 'custom';
-                    state.unpinnedClearCustomMinutes = clampUnpinnedCustomMinutes(state.unpinnedClearCustomMinutes);
-                } else {
-                    state.unpinnedClearMode = UNPINNED_CLEAR_LABELS[mode] ? mode : 'never';
-                }
-                syncChoiceUi();
-                updateNextEnabled();
-                return;
-            }
             const profileChip = e.target.closest('[data-ob-profile]');
             if (profileChip) {
                 const id = profileChip.getAttribute('data-ob-profile');
@@ -1339,7 +1877,9 @@
                     state.selectedProfileIds.push(id);
                 }
                 state.profileMode = 'pick';
-                syncChoiceUi();
+                markImportNeedsRerun();
+                renderProfileList();
+                scheduleImportPreview();
                 updateNextEnabled();
                 return;
             }
@@ -1348,15 +1888,11 @@
                 const key = importChip.getAttribute('data-ob-import-opt');
                 if (!key || !(key in state.importOpts)) return;
                 state.importOpts[key] = state.importOpts[key] === false;
-                syncChoiceUi();
+                markImportNeedsRerun();
+                renderImportOptions();
+                scheduleImportPreview();
                 updateNextEnabled();
             }
-        });
-
-        greetingNameInput?.addEventListener('input', () => {
-            if (busy) return;
-            state.greetingName = greetingNameInput.value || '';
-            updateNextEnabled();
         });
 
         themeColorInput?.addEventListener('input', () => {
@@ -1377,35 +1913,35 @@
             updateNextEnabled();
         });
 
-        unpinnedCustomMinutesInput?.addEventListener('input', () => {
-            if (busy) return;
-            if (state.unpinnedClearMode !== 'custom') return;
-            const raw = String(unpinnedCustomMinutesInput.value || '');
-            if (!raw.trim()) return;
-            state.unpinnedClearCustomMinutes = clampUnpinnedCustomMinutes(raw);
-            unpinnedCustomMinutesInput.value = String(state.unpinnedClearCustomMinutes);
-            updateNextEnabled();
-        });
-
-        unpinnedCustomMinutesInput?.addEventListener('blur', () => {
-            if (!unpinnedCustomMinutesInput) return;
-            if (state.unpinnedClearMode !== 'custom') return;
-            const raw = String(unpinnedCustomMinutesInput.value || '');
-            if (!raw.trim()) unpinnedCustomMinutesInput.value = String(state.unpinnedClearCustomMinutes);
-            state.unpinnedClearCustomMinutes = clampUnpinnedCustomMinutes(unpinnedCustomMinutesInput.value);
-            unpinnedCustomMinutesInput.value = String(state.unpinnedClearCustomMinutes);
-            updateNextEnabled();
-        });
-
         document.addEventListener('keydown', (e) => {
             if (!visible || busy) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
+                if (licenseDeclineOpen) {
+                    setLicenseDeclineOpen(false);
+                    return;
+                }
                 if (skipConfirmOpen) {
                     setSkipConfirmOpen(false);
                     return;
                 }
-                setSkipConfirmOpen(true);
+                if (hasLicenseAccepted()) setSkipConfirmOpen(true);
+                return;
+            }
+            if (licenseDeclineOpen && licenseDeclineOverlay) {
+                if (e.key === 'Tab') {
+                    const focusables = [licenseDeclineCancel, licenseDeclineConfirm].filter(Boolean);
+                    if (focusables.length < 2) return;
+                    const first = focusables[0];
+                    const last = focusables[focusables.length - 1];
+                    if (e.shiftKey && document.activeElement === first) {
+                        e.preventDefault();
+                        last.focus();
+                    } else if (!e.shiftKey && document.activeElement === last) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
                 return;
             }
             if (!skipConfirmOpen) return;
@@ -1431,6 +1967,8 @@
             finish: finishSkip,
             syncTheme,
             applyLanguage,
+            bindLanguageControls,
+            refreshOnboardingI18n,
             syncUiLanguage: (code) => {
                 const I = global.AxisI18n;
                 const next = I?.sanitizeLocale?.(code) || code || 'en';
